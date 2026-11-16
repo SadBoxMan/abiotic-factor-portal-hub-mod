@@ -98,6 +98,14 @@ to a save.
 A probe that logs the player's `ThermalReceiver.AmbientTemperature` and `TargetTemperature` would show the number itself. It needs new
 code, so it isn't worth a card unless the HUD check above leaves doubt.
 
+**Run on 16 November, 14:19 to 14:20, World D (LuciDin): confirmed.** The lab logged `Alps` -3, `Anteverse` 0 and `Anteverse_B` +3, then
+NUMPAD . (14:20:20). LuciDin saw the HUD bar move towards cold on `Alps` and towards hot on `Anteverse_B`, then settle back after NUMPAD .
+No probe is needed.
+
+In World D, NUMPAD . went "back to None / None": after a save loads there, the game has set no lighting row yet. With no row, the game
+uses its built-in fallback lighting (`SetNewEnvironmentFXVariables`), whose `AmbientTemperature` is 0. So the restore lands on neutral,
+which is where the bar started.
+
 ## 6. What it means
 
 - **The 1.0 hub:** nothing to fix. It doesn't touch temperature in the game's worlds.
