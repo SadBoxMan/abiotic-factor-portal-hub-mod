@@ -26,7 +26,8 @@ before you play on (see Known issues). The hub works without it; you then restar
 ## 2. Install the Portal Hub
 
 1. Open the `PortalHub 1.0.0` folder in this zip and copy its **`AbioticFactor`** folder into `<game>`, merging it with the folder that
-   is already there. This puts the hub in `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\`.
+   is already there. This puts the hub in `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\` and its content pak (the three
+   `PortalHubLooks_P` files: the Geo portal rings) in `<game>\AbioticFactor\Content\Paks\~mods\`. Do this with the game closed.
 2. Open `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\mods.txt` in Notepad and add this line **above** the `Keybinds : 1` line:
 
        PortalHub : 1
@@ -37,19 +38,41 @@ before you play on (see Known issues). The hub works without it; you then restar
    preset pack (section 7). The hub portals appear when the portal room loads.
 
 **Upgrading from an earlier copy:** your `config.lua` holds your portals. Back it up, install, then put it back. `manual_exits.lua` holds
-the Manual Hub Exit spots (section 5): keep yours if you recorded or edited any.
+the Manual Hub Exit spots (section 5): keep yours if you recorded or edited any. `designs.lua` holds your saved portal designs: keep yours
+too.
 
 ## 3. The config editor
 
 Double-click `PortalHubConfig.bat`. The editor finds the game through Steam (or asks you for the folder) and checks the install first:
 UE4SS, the hub's files and the `mods.txt` line. If something is missing it says what to do, and it won't edit anything until the hub
-is installed. It only ever edits the hub's `config.lua`.
+is installed. It only ever edits the hub's `config.lua` and `designs.lua` (your saved designs).
 
 - **Slots:** click an open slot to give it a world, a look, a light colour and brightness, and an exit mode (M.H.E., GAME, HUB or
   DYNAMIC; picking a world sets M.H.E.). A-1, A-2 and B-3 are the game's own Stone Garden, Torii and Cabin portals and are locked.
+- **Portal Designer tab:** build your own portal designs, save them under a name, and pick them for any slot (below).
 - **Hub Exits tab:** an on/off switch for each world's Manual Hub Exit.
 - **Custom Worlds tab:** connect a world that comes in its own pak (advanced, see section 7).
 - **Save**, then restart the game to apply it. **Restart All Mods** in the UE4SS window works for a quick try (see Known issues).
+
+### The Portal Designer
+
+A design is a portal ring of your own, under a name you choose. It replaces the pad's own look. Click **NEW**, then pick:
+
+- **Ring:** one of the 24 Geo rings (Arched door, Gothic arch, Square, Door, Round, Oval, each as Conchoidal, Colloform, Reniform or
+  Prismatic: from an opaque swirl to a clear window) or one of the game's own ring materials. Geo rings come from the content pak; without
+  it, those portals keep the plain look.
+- **Size:** the ring's width and height in metres, as you see it.
+- **Colour:** grey until you pick one. **Scene:** the picture seen through the ring (for the rings that show one).
+- **Height above the pad:** where the ring's centre sits, in cm; left on its usual place, the ring stands just above the pad. An MHE
+  (section 5) takes the same height unless you give it its own.
+
+The right side shows a **still** of the ring in your colour and a **scale preview**: the ring beside a scientist the height of the game's
+own player character, both to the same scale.
+
+**Duplicate**, **Rename** and **Delete** (it asks first) work on the selected design. Renaming updates every slot that uses it; deleting
+puts those slots back on the Default Portal look. Your designs appear at the bottom of every slot's **Portal look** list. **Save** writes
+them to `designs.lua` beside `config.lua`; a slot that uses one says `design = "Your name"` in `config.lua`. A portal's Manual Hub Exit
+always takes that portal's design.
 
 **The exe is not signed.** Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**. To stop it
 asking, right-click the downloaded zip **before extracting it** > Properties > tick **Unblock** > OK, then extract again. Some antivirus
@@ -155,12 +178,15 @@ player's own machine.
 - **Loading a save made inside a custom world** may put you on its arrival pad rather than where you saved.
 - **Not yet tried in the game:** the **hub** exit mode, the **Buffs** switch, and the true-exit buffs of worlds other than Far Garden.
   The Botanical Wing's return trip is untested (its two pads are the game's own link between the two halves).
-- **Multiplayer:** see section 8. Portal looks and light colours you set may show differently on a joining player's screen.
+- **Multiplayer:** see section 8. Portal looks and light colours you set may show differently on a joining player's screen. Saved
+  designs are drawn on each player's own screen from their own `designs.lua`; a player without the content pak sees the plain look. Not
+  yet tried with two players.
 - **The old PowerShell editor** (`PortalHubConfig.ps1`) is retired. It knew nothing of exit modes or MHEs; use the new editor.
 
 ## 11. Removing it
 
-Delete `Mods\PortalHub\`, its line in `mods.txt` and, if you installed them, the twelve `World?_P.*` files in `Content\Paks\~mods\`.
+Delete `Mods\PortalHub\`, its line in `mods.txt`, the three `PortalHubLooks_P.*` files in `Content\Paks\~mods\` and, if you installed
+them, the twelve `World?_P.*` files there.
 Delete the editor's folder. It keeps one small file in `%APPDATA%\PortalHubConfig\` (the game folder it found); delete that too if you like.
 
 ## Credits and licence
@@ -169,7 +195,9 @@ Delete the editor's folder. It keeps one small file in `%APPDATA%\PortalHubConfi
   not a real company.
 - **UE4SS** by the UE4SS team, which this mod runs on. **Abiotic Factor** by Deep Field Games; this mod is not made or endorsed by them.
 - The world pictures in the config editor come from the Abiotic Factor wiki and are the game developers' art, shown for recognition only.
-- Everything else, meaning the mod, the config editor and the teaser worlds, is released under **CC0 1.0** (public domain; see
+  The editor's still pictures of the portal designs are screenshots from the game too (the Geo rings in them are ours), included with
+  the author's OK.
+- Everything else, meaning the mod, its content pak (the Geo rings: our own material), the config editor and the teaser worlds, is released under **CC0 1.0** (public domain; see
   `LICENSE.txt`). Take it apart, change it, reuse it. Credit is welcome but not required.
 
 Bugs and questions: the mod's Nexus page (Posts and Bugs tabs).
