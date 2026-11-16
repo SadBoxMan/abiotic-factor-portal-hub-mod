@@ -7,6 +7,11 @@ shot with the same 4:3 box, sizes it alike and writes one PNG per design into to
     python tools/dev/make_previews.py                       # the last run, found in the installed lab; game screenshots folder
     python tools/dev/make_previews.py --check               # only list the pairing, write nothing
     python tools/dev/make_previews.py --box 0.25,0.05,0.5,0.9 --size 400    # own box (fractions), 400 x 300
+    python tools/dev/make_previews.py --key none            # a rings run without the green key
+
+Rings run (the lab's rings mode, CRD-047): the 34 ring stills shot grey in front of a green screen. The run line in stills.txt says
+"rings", and then the green is keyed out to transparency (PNG alpha) by default (--key auto); the editor (CRD-044) multiplies the grey
+pixels by the chosen colour, so no green may be left in them.
 
 Game assets (LuciDin, 15 Nov): the pictures show the game's own looks, rings, scenery and cube maps; he OK'd committing and shipping
 all of them ("Commit all the shots ... 4:3"). Anything new that ships game assets needs his OK first.
@@ -29,17 +34,21 @@ GAME_FILE = os.path.join(os.environ.get("APPDATA", ""), "PortalHubConfig", "game
 GEO_SHAPES = ("Arch", "Gothic", "Square", "Door", "Round", "Oval")     # the lab's LK.GEO_SHAPES / LK.GEO_TYPES order
 GEO_TYPES = ("Con", "Col", "Ren", "Pri")
 # the game's ring materials on the mesh ring (the lab's LK.TINT_RINGS without the plain window; CRD-044's optional ring stills)
+# M_Portal_Arch (Night Realm's arch) is out: it draws nothing on the flat ring, and LuciDin dropped it from the designer (16 Nov, CRD-044)
 RINGS = ("M_Portal_Friendly_White", "M_Portal_Friendly", "M_Portal_Garden", "M_Portal_Torii", "M_Portal_Salem", "M_Portal_Shadowgate2",
-         "M_Portal_Shadowgate_Blue", "M_Portal_Botanical_Green", "M_Portal_Botanical_Red", "M_WorldPortal_Warehouse", "M_Portal_Arch")
+         "M_Portal_Shadowgate_Blue", "M_Portal_Botanical_Green", "M_Portal_Botanical_Red", "M_WorldPortal_Warehouse")
 SIZE = 320      # picture width in pixels; the height follows the 4:3 shape (LuciDin, 15 Nov: "a 4:3 perspective")
 ASPECT = (4, 3)
-# designs whose shot shows nothing: no picture (the editor falls back to the base look's, CRD-044)
-NO_PICTURE = {"M_Portal_Arch": "the Night Realm arch's ring material draws nothing on the flat mesh ring (first run, 15 Nov)"}
+# green key (CRD-047): a pixel is green screen as far as its green rises above its red and blue; the screen's own colour is read from
+# the picture's border. Below KEY_MIN of the screen's green excess a pixel stays whole, above KEY_MAX it is gone.
+KEY_MIN, KEY_MAX = 0.06, 0.94
+KEY_BORDER = 3          # pixels of the border the screen colour is read from
+KEY_GREEN = 40          # a border pixel counts as green screen when its green is this much above its red and blue (0-255)
 SKEW = 1.0      # seconds: the lab's os.time() is whole seconds; a file may carry a time a little before the note's
 
 
 def design_keys():
-    """Every design in the lab's run order: the game's 32 looks (the editor's DESIGN_NAMES), the 24 Geo rings, the 11 game rings."""
+    """Every design in the lab's run order: the game's 32 looks (the editor's DESIGN_NAMES), the 24 Geo rings, the 10 game rings."""
     return list(hubdata.DESIGN_NAMES) + ["Geo_%s_%s" % (s, t) for s in GEO_SHAPES for t in GEO_TYPES] + list(RINGS)
 
 
@@ -71,13 +80,14 @@ def find_stills():
 
 def read_run(path, run=-1):
     """The shot and skip notes of one run in stills.txt (the last by default): a list of dicts (i, key, kind, t, skip), plus the run's
-    start time. The test shot (kind 'test') is left out."""
+    start time and its mode ("stills", or "rings" for the grey rings pass; runs before CRD-047 have none: "stills"). The test shot
+    (kind 'test') is left out."""
     runs = []
     with open(path, encoding="utf-8") as f:
         for raw in f:
             parts = raw.rstrip("\r\n").split("\t")
             if parts[0] == "run" and len(parts) >= 2:
-                runs.append({"t": int(parts[1]), "entries": []})
+                runs.append({"t": int(parts[1]), "entries": [], "mode": parts[5] if len(parts) >= 6 and parts[5] else "stills"})
             elif parts[0] in ("shot", "skip") and len(parts) >= 5 and runs:
                 if parts[3] == "test":
                     continue
@@ -85,7 +95,7 @@ def read_run(path, run=-1):
                                             "skip": parts[0] == "skip"})
     if not runs:
         raise SystemExit("no run in %s (the lab writes one on the 4th SCROLL LOCK in stills mode)" % path)
-    return runs[run]["entries"], runs[run]["t"]
+    return runs[run]["entries"], runs[run]["t"], runs[run]["mode"]
 
 
 def list_shots(folder, since):
@@ -138,24 +148,107 @@ def out_size(size=SIZE):
     return (size, size * ASPECT[1] // ASPECT[0])
 
 
-def make_picture(src, dst, size=SIZE, box=None):
+def screen_colour(im):
+    """The green screen's colour: the median of the border pixels that are clearly green, or None when the border has none."""
+    w, h = im.size
+    px = im.load()
+    found = []
+    for y in range(h):
+        for x in range(w):
+            if KEY_BORDER <= x < w - KEY_BORDER and KEY_BORDER <= y < h - KEY_BORDER:
+                continue
+            r, g, b = px[x, y][:3]
+            if g - max(r, b) >= KEY_GREEN:
+                found.append((r, g, b))
+    if not found:
+        return None, 0.0
+    n = (w * h) - max(0, w - 2 * KEY_BORDER) * max(0, h - 2 * KEY_BORDER)
+    mid = len(found) // 2
+    return tuple(sorted(c[i] for c in found)[mid] for i in range(3)), len(found) / n
+
+
+def key_green(im, screen):
+    """RGBA picture with the green screen keyed out. A pixel is taken as a mix of the (grey) ring and the screen: its green excess over
+    red and blue, against the screen's, gives how much screen is in it; that share of the screen is taken out of its colour, and any
+    green left over in a part-keyed pixel is cut back to its red / blue (despill). Returns (picture, share of pixels fully keyed)."""
+    from PIL import Image
+    kr, kg, kb = screen
+    kex = float(kg - max(kr, kb))
+    src = list(im.convert("RGB").getdata())
+    out = []
+    gone = 0
+    for r, g, b in src:
+        a = 1.0 - (g - max(r, b)) / kex
+        if a <= KEY_MIN:
+            out.append((0, 0, 0, 0))
+            gone += 1
+            continue
+        if a >= KEY_MAX:
+            out.append((r, g, b, 255))
+            continue
+        fr, fg, fb = ((v - (1.0 - a) * k) / a for v, k in ((r, kr), (g, kg), (b, kb)))
+        fg = min(fg, max(fr, fb))
+        out.append(tuple(max(0, min(255, int(round(v)))) for v in (fr, fg, fb)) + (int(round(a * 255)),))
+    res = Image.new("RGBA", im.size)
+    res.putdata(out)
+    return res, gone / len(src)
+
+
+def make_picture(src, dst, size=SIZE, box=None, key=False, grey=False):
+    """Crops and sizes one shot; with key, keys the green screen out (after sizing: a sized pixel is still a mix of ring and screen);
+    with grey, turns it fully grey. Returns a note for the listing ("" with neither)."""
     from PIL import Image
     with Image.open(src) as im:
         im = im.convert("RGB")
         out = im.crop(crop_box(im.width, im.height, box)).resize(out_size(size), Image.LANCZOS)
-        out.save(dst, "PNG", optimize=True)
+    note = ""
+    if key:
+        screen, share = screen_colour(out)
+        if screen is None:
+            note = "NO green on the border: not keyed"
+        else:
+            out, gone = key_green(out, screen)
+            note = "keyed: screen %d,%d,%d (%.0f%% of the border), %.0f%% transparent" % (screen + (share * 100, gone * 100))
+            if share < 0.9:
+                note += "; WARNING: border not all green (something else in the frame?)"
+    if grey:
+        out = to_grey(out)
+        note = (note + "; " if note else "") + "grey"
+    out.save(dst, "PNG", optimize=True)
+    return note
+
+
+def to_grey(im):
+    """Every pixel to its own grey (Rec. 709 luminance), alpha kept: LuciDin, 16 Nov, the ring stills fully grey ("it makes the shots
+    easier"), so a colour baked into a ring's texture or the window rings' scene doesn't get tinted twice in the editor."""
+    from PIL import Image
+    bands = im.split()
+    grey = Image.merge("RGB", bands[:3]).convert("L", (0.2126, 0.7152, 0.0722, 0))
+    if len(bands) == 4:
+        return Image.merge("RGBA", (grey, grey, grey, bands[3]))
+    return Image.merge("RGB", (grey, grey, grey))
 
 
 def write_index(out_dir, size=SIZE):
     """index.json: every design that has a picture in out_dir, in the lab's order."""
+    from PIL import Image
     designs = []
     for key in design_keys():
         name = key + ".png"
-        if os.path.isfile(os.path.join(out_dir, name)):
-            designs.append({"key": key, "file": name, "kind": kind_of(key), "licence": licence_of(key)})
+        path = os.path.join(out_dir, name)
+        if os.path.isfile(path):
+            d = {"key": key, "file": name, "kind": kind_of(key), "licence": licence_of(key)}
+            try:
+                with Image.open(path) as im:
+                    if "A" in im.getbands():
+                        d["alpha"] = True     # green screen keyed out: a grey ring for the editor to tint (CRD-047)
+            except OSError:
+                pass
+            designs.append(d)
     index = {"version": 1, "size": list(out_size(size)), "designs": designs,
              "note": "Screenshots from the game (its looks, rings, scenery and cube maps; Geo = our own ring on that scenery), "
-                     "committed and shipped with LuciDin's OK (15 Nov 2026). Made by tools/dev/make_previews.py from the lab's stills run (CRD-046)."}
+                     "committed and shipped with LuciDin's OK (15 Nov 2026). Made by tools/dev/make_previews.py from the lab's stills run (CRD-046). "
+                     "alpha = a ring shot grey on a green screen with the green keyed out, for the editor to tint (CRD-047)."}
     with open(os.path.join(out_dir, "index.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(index, f, indent=1)
         f.write("\n")
@@ -171,6 +264,10 @@ def main(argv=None):
     ap.add_argument("--box", help="crop box as fractions of the frame: left,top,width,height (default: the centred 4:3 box)")
     ap.add_argument("--run", type=int, default=-1, help="which run in stills.txt (default: -1, the last)")
     ap.add_argument("--check", action="store_true", help="list the pairing only, write nothing")
+    ap.add_argument("--key", choices=("auto", "green", "none"), default="auto",
+                    help="green screen key: auto = for a rings run (CRD-047), green = always, none = never (default: %(default)s)")
+    ap.add_argument("--grey", choices=("auto", "on", "off"), default="auto",
+                    help="turn the pictures fully grey: auto = for a rings run (LuciDin, 16 Nov), on = always, off = never (default: %(default)s)")
     a = ap.parse_args(argv)
     stills = a.stills or find_stills()
     if not stills or not os.path.isfile(stills):
@@ -180,11 +277,14 @@ def main(argv=None):
     if box and (len(box) != 4 or min(box) < 0 or box[0] + box[2] > 1 or box[1] + box[3] > 1):
         print("--box needs four fractions left,top,width,height inside the frame")
         return 2
-    entries, started = read_run(stills, a.run)
+    entries, started, mode = read_run(stills, a.run)
+    keyed = a.key == "green" or (a.key == "auto" and mode == "rings")
+    grey = a.grey == "on" or (a.grey == "auto" and mode == "rings")
     shots = list_shots(a.shots, started)
     got, problems = pair(entries, shots)
     unknown = sorted(set(got) - set(design_keys()))
-    print("run with %d notes, %d screenshots since it started, %d paired" % (len(entries), len(shots), len(got)))
+    print("%s run with %d notes, %d screenshots since it started, %d paired%s" % (mode, len(entries), len(shots), len(got),
+                                                                                  ("; green screen keyed out" if keyed else "") + ("; made grey" if grey else "")))
     for key in design_keys():
         if key in got:
             print("  %-34s <- %s" % (key, os.path.basename(got[key])))
@@ -196,16 +296,14 @@ def main(argv=None):
         return 0 if not problems else 1
     os.makedirs(a.out, exist_ok=True)
     written = 0
-    for key, path in got.items():
-        if key in unknown:
+    for design, path in got.items():
+        if design in unknown:
             continue
-        if key in NO_PICTURE:
-            print("  - %s: no picture (%s)" % (key, NO_PICTURE[key]))
-            stale = os.path.join(a.out, key + ".png")
-            if os.path.isfile(stale):
-                os.remove(stale)
-            continue
-        make_picture(path, os.path.join(a.out, key + ".png"), a.size, box)
+        note = make_picture(path, os.path.join(a.out, design + ".png"), a.size, box, keyed, grey)
+        if note:
+            print("  %-34s %s" % (design, note))
+            if "NO green" in note or "WARNING" in note:
+                problems.append("%s: %s" % (design, note))
         written += 1
     designs = write_index(a.out, a.size)
     print("wrote %d picture(s) and index.json (%d designs listed) in %s" % (written, len(designs), a.out))

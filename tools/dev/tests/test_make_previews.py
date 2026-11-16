@@ -1,7 +1,8 @@
 # Checks tools/dev/make_previews.py (CRD-046) on a made-up stills run: notes in stills.txt paired with screenshots by time (the last
 # run only, the test shot and older screenshots left out, a skipped design and a missing shot reported), every picture cropped with
 # the same 4:3 box and sized alike (320 x 240), file names = design keys, index.json with the licence per design, --check writes
-# nothing, a design with a known-empty shot gets no picture.
+# nothing, M_Portal_Arch (dropped, CRD-047) is no design any more. CRD-047: a rings run (run line ends in "rings") is keyed:
+# the green screen goes transparent, grey ring pixels stay grey, half-mixed edge pixels come out grey and part see-through.
 import io
 import json
 import os
@@ -42,16 +43,16 @@ def run(argv):
 
 print("=== names")
 keys = mp.design_keys()
-check("67 designs, no repeats", len(keys) == 67 and len(set(keys)) == 67, len(keys))
+check("66 designs, no repeats", len(keys) == 66 and len(set(keys)) == 66, len(keys))
 check("game looks first, by their DESIGN_NAMES key", keys[0] == "Niagara_Portal" and keys[31] == "Niagara_Portal_Torii", keys[:2])
 check("then Geo_<Shape>_<Type>, shape by shape", keys[32:36] == ["Geo_Arch_Con", "Geo_Arch_Col", "Geo_Arch_Ren", "Geo_Arch_Pri"] and keys[55] == "Geo_Oval_Pri", keys[32:36])
-check("then the game rings M_<name> (CRD-044's optional stills)", keys[56] == "M_Portal_Friendly_White" and keys[-1] == "M_Portal_Arch", keys[56:])
+check("then the game rings M_<name> (CRD-044's optional stills)", keys[56] == "M_Portal_Friendly_White" and keys[-1] == "M_WorldPortal_Warehouse", keys[56:])
 check("licence notes: game looks and rings are game screenshots, Geo our ring on game scenery", mp.licence_of("Geo_Door_Pri") == "own ring on game scenery"
       and mp.licence_of("Niagara_Portal_Rift") == "game screenshot" and mp.licence_of("M_Portal_Torii") == "game screenshot" and mp.kind_of("M_Portal_Torii") == "ring")
 check("default crop: the centred 4:3 box of the full height (LuciDin: 4:3)", mp.crop_box(1920, 1080) == (240, 0, 1680, 1080), mp.crop_box(1920, 1080))
 check("... also from a 4:3 or a narrow frame", mp.crop_box(1600, 1200) == (0, 0, 1600, 1200) and mp.crop_box(1000, 1000) == (0, 125, 1000, 875), mp.crop_box(1000, 1000))
 check("pictures 320 x 240 by default", mp.out_size() == (320, 240))
-check("M_Portal_Arch gets no picture (draws nothing on the flat ring)", "M_Portal_Arch" in mp.NO_PICTURE)
+check("M_Portal_Arch is out (draws nothing on the flat ring; dropped from the designer, CRD-047)", "M_Portal_Arch" not in keys)
 check("crop box as fractions", mp.crop_box(1000, 500, (0.25, 0.1, 0.5, 0.8)) == (250, 50, 750, 450), mp.crop_box(1000, 500, (0.25, 0.1, 0.5, 0.8)))
 
 tmp = tempfile.mkdtemp(prefix="crd046-")
@@ -120,10 +121,72 @@ with open(stills, "a", encoding="utf-8", newline="\n") as f:
     f.write("run\t%d\t2026-11-15 20:40:00\thub_B1\t56\n" % (T + 200))
     f.write("shot\t67\tM_Portal_Arch\tring\t%d\n" % (T + 203))
 shot(shots, "ScreenShot00006.png", T + 203.5)
-open(os.path.join(out, "M_Portal_Arch.png"), "wb").close()   # a stale one from an earlier run
 code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out])
-check("a known-empty design: no picture, an old one removed, said why", not os.path.exists(os.path.join(out, "M_Portal_Arch.png"))
-      and "M_Portal_Arch: no picture" in text and "M_Portal_Arch" not in open(os.path.join(out, "index.json"), encoding="utf-8").read(), text)
+check("an old run's M_Portal_Arch shot: left out as no known design, no picture, not in the index", not os.path.exists(os.path.join(out, "M_Portal_Arch.png"))
+      and "M_Portal_Arch: not a known design" in text and "M_Portal_Arch" not in open(os.path.join(out, "index.json"), encoding="utf-8").read(), text)
+print("=== rings run (CRD-047): grey rings on a green screen, keyed out")
+GREEN = (40, 180, 45)
+
+
+def green_shot(name, when, grey=180, size=(1920, 1080)):
+    """Green all over; a grey ring in the middle third, with a band at its left edge that is half ring, half screen."""
+    im = Image.new("RGB", size, GREEN)
+    w, h = size
+    im.paste((grey,) * 3, (w // 2 - h // 6, h // 3, w // 2 + h // 6, 2 * h // 3))
+    mix = tuple((grey + g) // 2 for g in GREEN)
+    im.paste(mix, (w // 2 - h // 6 - 60, h // 3, w // 2 - h // 6, 2 * h // 3))
+    p = os.path.join(shots, name)
+    im.save(p)
+    os.utime(p, (when, when))
+    return p
+
+
+with open(stills, "a", encoding="utf-8", newline="\n") as f:
+    f.write("run\t%d\t2026-11-16 02:00:00\tcordona_stills\t34\trings\n" % (T + 300))
+    f.write("shot\t1\tGeo_Arch_Con\tgeo\t%d\n" % (T + 303))
+    f.write("shot\t2\tM_Portal_Torii\tring\t%d\n" % (T + 306))
+green_shot("ScreenShot00007.png", T + 303.4)
+green_shot("ScreenShot00008.png", T + 306.4, grey=90)
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out])
+check("a rings run is keyed by default (said in the listing)", "rings run with 2 notes" in text and "green screen keyed out" in text and code == 0, text)
+im = Image.open(os.path.join(out, "Geo_Arch_Con.png"))
+check("keyed picture: RGBA, 320 x 240", im.mode == "RGBA" and im.size == (320, 240), (im.mode, im.size))
+check("the screen is transparent (corners alpha 0)", all(im.getpixel(p)[3] == 0 for p in ((2, 2), (317, 2), (2, 237), (317, 237), (60, 120))), im.getpixel((2, 2)))
+r, g, b, a = im.getpixel((160, 120))
+check("the ring stays whole and grey", a == 255 and abs(r - 180) <= 2 and abs(g - 180) <= 2 and abs(b - 180) <= 2, (r, g, b, a))
+r, g, b, a = im.getpixel((113, 120))   # in the half-and-half band, left of the ring
+check("a half ring / half screen pixel: about half see-through, its colour the ring's grey, no green left", 100 <= a <= 155
+      and abs(r - 180) <= 12 and g <= max(r, b), (r, g, b, a))
+dark = Image.open(os.path.join(out, "M_Portal_Torii.png")).getpixel((160, 120))
+check("a darker grey ring keyed alike (game ring, grey 90)", dark[3] == 255 and abs(dark[0] - 90) <= 2, dark)
+check("listing says the screen colour and how much went", "keyed: screen 40,180,45" in text and "% transparent" in text, text)
+idx = json.load(open(os.path.join(out, "index.json"), encoding="utf-8"))
+by = {d["key"]: d for d in idx["designs"]}
+check("index marks the keyed ones alpha (and not the game looks)", by["Geo_Arch_Con"].get("alpha") is True and by["M_Portal_Torii"].get("alpha") is True
+      and "alpha" not in by["Niagara_Portal"], by["Geo_Arch_Con"])
+check("a rings run is made grey by default (LuciDin, 16 Nov), said in the listing", "made grey" in text, text)
+with open(stills, "a", encoding="utf-8", newline="\n") as f:
+    f.write("run\t%d\t2026-11-16 03:30:00\tcordona_stills\t34\trings\n" % (T + 400))
+    f.write("shot\t1\tM_Portal_Salem\tring\t%d\n" % (T + 403))
+cs = Image.new("RGB", (1920, 1080), GREEN)
+cs.paste((200, 100, 50), (960 - 180, 360, 960 + 180, 720))
+cs.save(os.path.join(shots, "ScreenShot00009.png"))
+os.utime(os.path.join(shots, "ScreenShot00009.png"), (T + 403.4, T + 403.4))
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out])
+px = Image.open(os.path.join(out, "M_Portal_Salem.png")).getpixel((160, 120))
+check("a ring colour left in the shot (texture, scene) comes out grey: its own luminance, whole", px[0] == px[1] == px[2] and abs(px[0] - 118) <= 2 and px[3] == 255, px)
+check("... and the screen still transparent", Image.open(os.path.join(out, "M_Portal_Salem.png")).getpixel((3, 3))[3] == 0)
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--grey", "off"])
+px = Image.open(os.path.join(out, "M_Portal_Salem.png")).getpixel((160, 120))
+check("--grey off keeps the colour", px[0] > px[1] > px[2], px)
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--run", "-2", "--key", "none"])
+check("--key none: plain RGB, index without alpha", Image.open(os.path.join(out, "Geo_Arch_Con.png")).mode == "RGB"
+      and "alpha" not in json.load(open(os.path.join(out, "index.json"), encoding="utf-8"))["designs"][2], text)
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--run", "-4"])
+check("a run line from before CRD-047 (no mode) counts as stills: not keyed", text.startswith("stills run") and "keyed" not in text
+      and Image.open(os.path.join(out, "Geo_Door_Pri.png")).mode == "RGB", text)
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--run", "-4", "--key", "green"])
+check("--key green on a shot with no green: not keyed, reported (exit 1)", code == 1 and "NO green on the border: not keyed" in text, text)
 code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--box", "0.5,0.5,0.6,0.1"])
 check("a box outside the frame is refused", code == 2 and "--box" in text, text)
 code, text = run(["--stills", os.path.join(tmp, "none.txt"), "--out", out])

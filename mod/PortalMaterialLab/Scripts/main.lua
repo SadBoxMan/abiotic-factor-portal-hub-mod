@@ -2471,7 +2471,7 @@ end
 -- Enum values (UE 5.4): mesh FacingMode 0 Default, 1 Velocity, 2 CameraPosition, 3 CameraPlane; sprite FacingMode 0 FaceCamera,
 -- 1 FaceCameraPlane, 2 CustomFacingVector, 3 FaceCameraPosition, 4 FaceCameraDistanceBlend; sprite Alignment 0 Unaligned,
 -- 1 VelocityAligned, 2 CustomAlignment, 3 Automatic.
-LK.MODES = { "overlay", "own", "tint", "mesh", "stills" }   -- stills: CRD-046 (below the mode switch)
+LK.MODES = { "overlay", "own", "tint", "mesh", "stills", "rings" }   -- stills: CRD-046; rings: its grey rings-only pass, CRD-047 (below the mode switch)
 LK.mode = 1
 LK.mode_name = function() return LK.MODES[LK.mode] end
 LK.next_mode = function()
@@ -2483,6 +2483,7 @@ LK.next_mode = function()
         tint = "SCROLL LOCK next ring in a window look, . next tint, , picture in that ring, M / N ring size",
         mesh = "SCROLL LOCK builds a ring on a plain 3D shape (SM_Portal) step by step, then next ring; . tint, , picture, M/N scale and LEFT/RIGHT turn (I = axis), O/P height, L next shape (oval / square), U back face on / off, Shift + U removes it",
         stills = "SCROLL LOCK: camera at the nearest pad, its view, one test shot, then every design shot in turn; M/N distance, O/P height, LEFT/RIGHT other side, PAUSE ends (CRD-046)",
+        rings = "as stills, but only the 34 rings (24 Geo + 10 game rings), each grey (its colours at their own grey levels, as the hub draws a design with no colour), camera starting at 439 cm / -20 cm (CRD-047)",
     }
     log("---- LOOK KEYS MODE ([): " .. m .. ": " .. help[m])
     say("Look keys: " .. m)
@@ -3185,7 +3186,7 @@ end)
 --   SCROLL LOCK 4  the run: each design in turn on that pad, settled LK.ST_SETTLE_MS, then one shot: the 32 game looks (SetAsset, at the
 --                  look's height: this session's ; heights, else portal-heights.csv, else the picks) and the 24 Geo rings (engine plane
 --                  as square C at the effect's place and the shape's starting size, the pad's own look hidden, as PAUSE does) and
---                  the game's 11 ring materials on that same surface at 1.8 x 1.8 m (CRD-044's optional M_Portal_<name> stills);
+--                  the game's 10 ring materials (no Night Realm arch, CRD-047) on that same surface at 1.8 x 1.8 m (CRD-044's optional M_Portal_<name> stills);
 --                  SCROLL LOCK during the run stops it
 --   M / N          camera distance x1.1 / /1.1 (Shift: x1.01); O / P camera height +-10 cm (Shift: 1 cm); LEFT / RIGHT the other side of
 --                  the pad (untried on the first move: Actor:K2_SetActorLocationAndRotation)
@@ -3197,19 +3198,35 @@ LK.SHOT_CMD = "shot"            -- the game's screenshot without the HUD ("shot 
 LK.ST_SETTLE_MS = 2500          -- a design on -> its shot (the effect fills in, the exposure settles)
 LK.ST_AFTER_MS = 800            -- a shot -> the next design (shots >= 3 s apart, so make_previews.py can pair them by time)
 LK.STILLS_FILE = "ue4ss/Mods/PortalMaterialLab/stills.txt"
+-- rings mode (CRD-047; LuciDin, 16 Nov: the Portal Designer is rings only, rings grey by default so the editor tints their stills):
+-- the same steps and keys as stills, but only the 24 Geo rings and the game's ring materials (no Night Realm arch: it draws nothing on
+-- the flat ring and is out of the designer's pool), each with PortalCenterColor / 2, PortalEdge and DistortionEdge set to its own grey
+-- level x (1, 1, 1), the hub's formula (Designs.GREY: luminance of the read colour, 1.0 if it can't be read). The camera starts where
+-- CRD-046's run framed it (439 cm, -20 cm), as CRD-044's scale preview counts on about 45 px per metre. Background: a green spot
+-- LuciDin made in World D; tools/dev/make_previews.py keys the green out.
+LK.ST_RING_DIST = 439
+LK.ST_RING_UP = -20
+LK.ST_SKIP = { M_Portal_Arch = true }   -- both modes: draws nothing on the flat ring, out of the designer (CRD-047)
+LK.st_rings_mode = function() return LK.mode_name() == "rings" end
 LK.ST_EMPTY = function()
     return { step = 0, pad = nil, pl = nil, look0 = nil, base = nil, cam = nil, viewing = false, dist = 300, up = 0, side = 1,
-        running = false, i = 0, list = nil, ring = nil, hidden = false, standin = nil }
+        running = false, i = 0, list = nil, ring = nil, hidden = false, standin = nil, grey = false }
 end
 LK.st = LK.ST_EMPTY()
 LK.st_gen = 0   -- bumped on every start, stop and end: a delayed step of an old run sees the change and does nothing
-LK.stills_list = function()
+LK.stills_list = function(grey)
     local list = {}
-    for _, look in ipairs(LK.LOOKS) do list[#list + 1] = { kind = "game", key = look } end
+    if not grey then
+        for _, look in ipairs(LK.LOOKS) do list[#list + 1] = { kind = "game", key = look } end
+    end
     for _, g in ipairs(LK.GEO) do list[#list + 1] = { kind = "geo", key = (g.name:gsub("^MI_Geo", "Geo_")), mi = g.name, w = g.w, h = g.h } end
     -- the game's ring materials on the same surface (CRD-044, optional: "if cheap in the same run"), untinted, every ring but the plain
     -- window (as the mesh ring), at 1.8 x 1.8 m (the Round Geo's size)
-    for i = 1, #LK.TINT_RINGS - 1 do list[#list + 1] = { kind = "ring", key = LK.TINT_RINGS[i], mi = LK.TINT_RINGS[i], w = 1.8, h = 1.8 } end
+    for i = 1, #LK.TINT_RINGS - 1 do
+        if not LK.ST_SKIP[LK.TINT_RINGS[i]] then
+            list[#list + 1] = { kind = "ring", key = LK.TINT_RINGS[i], mi = LK.TINT_RINGS[i], w = 1.8, h = 1.8 }
+        end
+    end
     return list
 end
 LK.st_note = function(line)
@@ -3303,7 +3320,23 @@ LK.st_show = function(d)
     if not okM then log("  SetMaterial: " .. one_line(err)) return false end
     pcall(function() s.ring:SetRelativeScale3D({ X = d.w, Y = d.h, Z = 1.0 }) end)
     d.note = string.format("%.2f x %.2f m", d.w, d.h)
+    if s.grey then d.note = d.note .. ", grey: " .. LK.st_grey(mid) end
     return true
+end
+-- grey: each tint colour at its own grey level x (1, 1, 1), exactly as the hub's Designs code does it for a design with no colour
+-- (both calls tried since CRD-042)
+LK.st_grey = function(mid)
+    local out = {}
+    for _, p in ipairs(LK.TINT_PARAMS) do
+        local g = 1.0
+        pcall(function()
+            local c = mid:K2_GetVectorParameterValue(FName(p))
+            if type(c) ~= "nil" and type(c) ~= "string" and c.R then g = 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B end
+        end)
+        local ok = pcall(function() mid:SetVectorParameterValue(FName(p), { R = g, G = g, B = g, A = 1.0 }) end)
+        out[#out + 1] = string.format("%s %.3f%s", p, g, ok and "" or " FAILED")
+    end
+    return table.concat(out, ", ")
 end
 LK.st_shoot = function(key, kind, i)
     local pc = player_controller()
@@ -3381,9 +3414,10 @@ LK.stills_press = function()
         LK.st = LK.ST_EMPTY()
         s = LK.st
         s.pad, s.pl, s.look0, s.base, s.standin = pad, pl, look, b, standin
+        if LK.st_rings_mode() then s.grey, s.dist, s.up = true, LK.ST_RING_DIST, LK.ST_RING_UP end
         local loc, rot = LK.st_cam_spot()
         if not loc then return fail("stills: the pad's place can't be read") end
-        log("---- STILLS step 1/3 (SCROLL LOCK in stills mode): a camera for pad " .. tostring(pad_id(pad)) .. " (" .. look .. ") at " .. LK.st_spot_text(loc, rot))
+        log("---- STILLS step 1/3 (SCROLL LOCK in " .. (s.grey and "rings" or "stills") .. " mode): a camera for pad " .. tostring(pad_id(pad)) .. " (" .. look .. ") at " .. LK.st_spot_text(loc, rot))
         LK.untried("World:SpawnActor(CameraActor)")
         local ok, cam = pcall(function() return world:SpawnActor(cls, loc, rot) end)
         if not (ok and valid(cam)) then return fail("  no camera (" .. one_line(cam) .. ")") end
@@ -3409,7 +3443,7 @@ LK.stills_press = function()
         log("---- STILLS step 3/3 (SCROLL LOCK): one test shot, console command '" .. LK.SHOT_CMD .. "'")
         if not LK.st_shoot("test", "test", 0) then return end
         s.step = 3
-        log("  sent. Look in %LOCALAPPDATA%\\AbioticFactor\\Saved\\Screenshots for the picture (no HUD in it?); next SCROLL LOCK: shoot all " .. #LK.stills_list() .. " designs")
+        log("  sent. Look in %LOCALAPPDATA%\\AbioticFactor\\Saved\\Screenshots for the picture (no HUD in it?); next SCROLL LOCK: shoot all " .. #LK.stills_list(s.grey) .. (s.grey and " rings, grey" or " designs"))
         say("Test shot taken: next SCROLL LOCK shoots every design")
         return
     end
@@ -3418,9 +3452,9 @@ end
 LK.stills_run = function()
     local s = LK.st
     LK.st_gen = LK.st_gen + 1
-    s.running, s.i, s.list = true, 0, LK.stills_list()
+    s.running, s.i, s.list = true, 0, LK.stills_list(s.grey)
     local secs = #s.list * (LK.ST_SETTLE_MS + LK.ST_AFTER_MS) / 1000
-    LK.st_note(string.format("run\t%d\t%s\t%s\t%d", os.time(), os.date("%Y-%m-%d %H:%M:%S"), tostring(pad_id(s.pad)), #s.list))
+    LK.st_note(string.format("run\t%d\t%s\t%s\t%d\t%s", os.time(), os.date("%Y-%m-%d %H:%M:%S"), tostring(pad_id(s.pad)), #s.list, s.grey and "rings" or "stills"))
     log(string.format("---- STILLS RUN: %d designs on %s, about %.0f s; SCROLL LOCK stops it, PAUSE ends it", #s.list, tostring(pad_id(s.pad)), secs))
     say(string.format("Shooting %d designs (about %.0f s): hands off", #s.list, secs))
     LK.stills_next(LK.st_gen)
@@ -3503,11 +3537,12 @@ LK.stills_side = function()
     LK.st.side = -LK.st.side
     LK.st_move("LEFT/RIGHT")
 end
--- In stills mode these keys do the above; every other mode is unchanged. Leaving stills mode with [ ends the stills.
+-- In stills and rings mode these keys do the above; every other mode is unchanged. Leaving either with [ ends the stills.
 LK.in_stills = function(name, fn)
     local base = LK[name]
     LK[name] = function(...)
-        if LK.mode_name() == "stills" then return fn(...) end
+        local m = LK.mode_name()
+        if m == "stills" or m == "rings" then return fn(...) end
         return base(...)
     end
 end
@@ -3520,7 +3555,7 @@ LK.next_mode_base = LK.next_mode
 LK.next_mode = function()
     local was = LK.mode_name()
     LK.next_mode_base()
-    if was == "stills" and LK.st.step > 0 then LK.stills_end("[") end
+    if (was == "stills" or was == "rings") and LK.st.step > 0 then LK.stills_end("[") end
 end
 
 if not pcall(function() RegisterKeyBind(Key.O, function() ExecuteInGameThread(function() LK.step_press(10) end) end) end) then log("O could not be bound") end
@@ -3562,7 +3597,7 @@ log("look keys (CRD-039, visual only): / = look survey, SCROLL LOCK = material i
 log("look heights (CRD-041, visual only): ; = next look on the nearest pad (all 32), then O / P = that look's height up / down 10 cm, Shift + O / P 1 cm (kept per look)")
 if not pcall(function() RegisterKeyBind(Key.OEM_FOUR, function() ExecuteInGameThread(LK.next_mode) end) end) then log("[ could not be bound") end
 log("look modes (CRD-042, visual only): [ = overlay / own / tint. own: M / N scale and LEFT / RIGHT turn the pad's own look (I = axis), O / P height, SCROLL LOCK reset, / renderers, U ring facing (whole look). tint: SCROLL LOCK grey ring in a window look, . tint, , picture, M / N ring size. mesh: SCROLL LOCK builds a ring on SM_Portal (4 steps), then as tint plus M/N/LEFT/RIGHT/O/P, L shape, U back face, Shift + U removes, Shift + SCROLL LOCK next Geo ring (24: 6 shapes x Con / Col / Ren / Pri), PAUSE hides / shows the pad's own look; in every mode Shift + M / N scale in fine steps (x1.01) (CRD-043)")
-log("stills (CRD-046, [ to stills mode): SCROLL LOCK = camera at the nearest pad (none within 15 m: a stand-in pad 4.5 m ahead first), then its view, then one test shot, then every design (32 game looks + 24 Geo rings + 11 game ring materials) shot in turn (SCROLL LOCK stops); M / N camera distance, O / P height, LEFT / RIGHT other side, PAUSE ends; shots listed in stills.txt next to the lab")
+log("stills (CRD-046, [ to stills mode): SCROLL LOCK = camera at the nearest pad (none within 15 m: a stand-in pad 4.5 m ahead first), then its view, then one test shot, then every design (32 game looks + 24 Geo rings + 10 game ring materials) shot in turn (SCROLL LOCK stops); M / N camera distance, O / P height, LEFT / RIGHT other side, PAUSE ends; shots listed in stills.txt next to the lab; [ once more = rings mode (CRD-047): the same keys, only the 34 rings, grey, camera from 439 cm / -20 cm")
 
 if not pcall(function() RegisterKeyBind(Key.PAGE_UP, function() ExecuteInGameThread(flag_registry_survey) end) end) then log("PAGE UP could not be bound") end
 if not pcall(function() RegisterKeyBind(Key.PAGE_DOWN, function() ExecuteInGameThread(flag_native_probe) end) end) then log("PAGE DOWN could not be bound") end
