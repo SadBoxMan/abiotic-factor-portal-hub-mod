@@ -1,5 +1,6 @@
 """PORTAL DESIGNER (CRD-044): designs.lua edited in place, the Designer tab driven as a player would, saved designs in each slot's
-PORTAL LOOK list, rename and delete reaching config.lua, the still previews (with a placeholder) and the scale preview's maths.
+PORTAL LOOK list, rename and delete reaching config.lua, the still previews (coloured with the design's colour, a placeholder when missing)
+and the scale preview's maths. A design is a ring, grey by default (LuciDin, 16 Nov).
 Run:  python tools\\PortalHubConfig\\tests\\test_designer.py
 """
 import csv
@@ -16,7 +17,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 import PortalHubConfig as gui  # noqa: E402
 import hubdata as hd  # noqa: E402
 import preview as pv  # noqa: E402
-from luaconfig import Design, DesignsFile, HubConfig, Parser, plain  # noqa: E402
+from luaconfig import Design, DesignsFile, Parser, plain  # noqa: E402
 
 ROOT = os.path.join(HERE, "..", "..", "..")
 SCRIPTS = os.path.join(ROOT, "mod", "PortalHub", "Scripts")
@@ -41,8 +42,8 @@ def designs_of(path):
     return plain(Parser(text(path)).find_return_table())
 
 
-def png(path, w, h):
-    rows = b"".join(b"\x00" + b"\x80\x40\xff" * w for _ in range(h))
+def png(path, w, h, rgb=(0x80, 0x80, 0x80)):
+    rows = b"".join(b"\x00" + bytes(rgb) * w for _ in range(h))
 
     def chunk(kind, data):
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
@@ -54,19 +55,22 @@ def model_tests():
     shipped = os.path.join(SCRIPTS, "designs.lua")
     f = DesignsFile(shipped)
     check(f.render() == f.text, "the shipped designs.lua: no edits gives back the same text")
-    check(f.names() == ["Cordona Arch", "Big Friendly Red", "Mall Door"], "the shipped examples are read in file order")
-    check(not any(d.raw for d in f.designs), "every shipped example is editable")
+    check(f.names() == ["Cordona Arch", "Mall Door", "Garden Ring"], "the shipped examples are read in file order", f.names())
+    check(not any(d.raw or d.extras for d in f.designs), "every shipped example is a plain ring design")
+    check(all(hd.parse_ring(d.ring) for d in f.designs), "every shipped example names a ring the hub draws")
     raw = open(shipped, "rb").read()
     check(not raw.startswith(b"\xef\xbb\xbf") and b"\r\n" not in raw, "the shipped designs.lua has no BOM and LF line ends")
 
     d = tempfile.mkdtemp()
     p = os.path.join(d, "designs.lua")
     with open(p, "w", encoding="utf-8", newline="\n") as fh:
-        fh.write('-- my notes\nreturn {\n    -- the arch\n    ["Old Arch"] = { look = "none", ring = "Arch_Con", height = 120, params = { SwirlSpeed = 1 } },\n'
-                 '    Plain = { look = "Niagara_Portal_Dark" },\n    Weird = { look = "Niagara_Portal", height = "tall" },\n    count = 3,\n}\n')
+        fh.write('-- my notes\nreturn {\n    -- the arch\n    ["Old Arch"] = { ring = "Arch_Con", height = 120, params = { SwirlSpeed = 1 } },\n'
+                 '    Plain = { ring = "M_Portal_Garden" },\n    Weird = { ring = "Arch_Col", height = "tall" },\n'
+                 '    First = { look = "Niagara_Portal_Dark", ring = "Round_Pri", scale = { 1, 1, 1 } },\n    count = 3,\n}\n')
     f = DesignsFile(p)
-    check(f.names() == ["Old Arch", "Plain", "Weird"], "string-keyed tables are designs; other entries are left alone")
+    check(f.names() == ["Old Arch", "Plain", "Weird", "First"], "string-keyed tables are designs; other entries are left alone")
     check(f.get("Old Arch").extras == ["params"], "an unknown field is kept as an extra")
+    check(f.get("First").extras == ["look", "scale"] and not f.get("First").raw, "the first designer's look / scale fields are kept as extras")
     check(f.get("Weird").raw, "a field the editor can't read makes the design read-only")
     a = f.get("Old Arch")
     a.tint_hex = "#FF8000"
@@ -75,22 +79,22 @@ def model_tests():
     a.name = "New Arch"
     f.get("Weird").name = "Odd"
     f.remove("Plain")
-    f.add(Design(name='Quote "Q"', look="Niagara_Portal_Friendly_Blue", scale=[1.5, 1.5, 1.0], hide=["sparks"]))
+    f.add(Design(name='Quote "Q"', ring="M_Portal_Salem", size=[1.6, 1.6], mhe_height=150))
     f.save()
     out = text(p)
     data = designs_of(p)
     check("-- my notes" in out and "-- the arch" in out, "comments stay")
-    check(set(data) == {"New Arch", "Odd", 'Quote "Q"', "count"}, "renamed, removed and added designs land in the file", sorted(data))
+    check(set(data) == {"New Arch", "Odd", 'Quote "Q"', "First", "count"}, "renamed, removed and added designs land in the file", sorted(data))
     check(data["New Arch"]["tint"] == [1.0, 0.502, 0.0] and data["New Arch"]["size"] == [1.2, 2.4], "edited values written (tint as 0-1 RGB)")
-    check("height" not in data["New Arch"], "a height set back to the look's usual is removed")
+    check("height" not in data["New Arch"], "a height set back to the usual place is removed")
     check(data["New Arch"]["params"] == {"SwirlSpeed": 1.0}, "an unknown field survives an edit")
-    check('Odd = { look = "Niagara_Portal", height = "tall" }' in out, "a read-only design is kept exactly as written, only renamed")
-    check(data['Quote "Q"'] == {"look": "Niagara_Portal_Friendly_Blue", "scale": [1.5, 1.5, 1.0], "hide": ["sparks"]}, "a new design is written whole")
+    check('Odd = { ring = "Arch_Col", height = "tall" }' in out, "a read-only design is kept exactly as written, only renamed")
+    check(data['Quote "Q"'] == {"ring": "M_Portal_Salem", "size": [1.6, 1.6], "mheHeight": 150.0}, "a new design is written whole")
     check(os.path.exists(p + ".bak") and not open(p, "rb").read().startswith(b"\xef\xbb\xbf"), "saving keeps a .bak and writes no BOM")
     check(DesignsFile(p).render() == out, "the saved file reads back with nothing left to write")
 
     with open(p, "wb") as fh:
-        fh.write(b"\xef\xbb\xbf" + "return {\r\n    A = { look = \"none\", ring = \"Round_Pri\" },\r\n}\r\n".encode())
+        fh.write(b"\xef\xbb\xbf" + "return {\r\n    A = { ring = \"Round_Pri\" },\r\n}\r\n".encode())
     f = DesignsFile(p)
     f.get("A").scene = "TC_H_Cabin"
     f.save()
@@ -98,54 +102,51 @@ def model_tests():
     check(not out.startswith(b"\xef\xbb\xbf") and b"\r\n" in out and b"\n" not in out.replace(b"\r\n", b""), "a CRLF file keeps CRLF; the BOM goes")
     f = DesignsFile(os.path.join(d, "missing.lua"))
     check(f.names() == [] and not f.exists and not f.is_dirty(), "no designs.lua: an empty list, nothing to save")
-    f.add(Design(name="First", look="none", ring="Gothic_Ren", size=[1.0, 2.0]))
+    f.add(Design(name="First", ring="Gothic_Ren", size=[1.0, 2.0]))
     f.save()
-    check(designs_of(f.path)["First"]["ring"] == "Gothic_Ren", "the first save creates designs.lua")
-    nr = Design(name="X", look="Niagara_Portal", ring="", tint_hex="#FF0000", scene="TC_H_Cabin", size=[2, 2])
-    vals = DesignsFile.field_values(nr)
+    check(designs_of(f.path)["First"] == {"ring": "Gothic_Ren", "size": [1.0, 2.0]}, "the first save creates designs.lua")
+    vals = DesignsFile.field_values(Design(name="X", ring="", tint_hex="#FF0000", scene="TC_H_Cabin", size=[2, 2]))
     check(vals["tint"] is None and vals["scene"] is None and vals["size"] is None, "ring settings are not written without a ring")
 
 
 def data_tests():
     rows = {r["look"]: float(r["LuciDin's height cm"]) for r in csv.DictReader(open(os.path.join(ROOT, "docs", "portal-heights.csv"), encoding="utf-8"))}
     check({k: float(v) for k, v in hd.LOOK_HEIGHTS.items()} == rows, "the editor's heights are LuciDin's sheet")
-    check(set(hd.LOOK_HEIGHTS) == set(hd.DESIGN_NAMES), "a height for every look in the list")
     check(hd.parse_ring("Arch_Col") == ("geo", "Arch", "Col") and hd.parse_ring("M_Portal_Garden") == ("game", "M_Portal_Garden")
           and hd.parse_ring("Spiral_Big") is None and hd.parse_ring("") is None, "rings are read as Geo, game or nothing")
-    check(len([1 for s in hd.GEO_SHAPES for t in hd.GEO_TYPES]) == 24, "24 Geo rings")
+    check(hd.parse_ring("M_Portal_Arch") is None and "M_Portal_Arch" not in hd.GAME_RING_FILL, "the Night Realm arch is not offered (LuciDin, 16 Nov)")
+    check(len(hd.GAME_RINGS) == 10 and len([1 for s in hd.GEO_SHAPES for t in hd.GEO_TYPES]) == 24, "10 game rings and 24 Geo rings")
+    check(hd.ring_size("M_Portal_Garden") == (1.01, 1.01) and hd.ring_size("M_Portal_Salem") == (1.6, 1.6)
+          and hd.ring_size("M_WorldPortal_Warehouse") == (1.42, 1.42), "a game ring starts at its size in the stills (1.8 m plane x fill)")
+    check(hd.ring_shape("M_WorldPortal_Warehouse") == "rect" and hd.ring_shape("M_Portal_Salem") == "round" and hd.ring_shape("Gothic_Con") == "gothic"
+          and hd.ring_shape("Door_Pri") == "rect" and hd.ring_shape("Oval_Col") == "oval", "each ring's outline shape matches its still")
     check(hd.ring_takes_scene("Arch_Ren") and not hd.ring_takes_scene("Arch_Con") and not hd.ring_takes_scene("M_Portal_Salem")
           and hd.ring_takes_scene("M_Portal_Garden"), "which rings take a scene")
+    check(hd.PLAYER_HEIGHT_CM == 192 and "96" in hd.PLAYER_HEIGHT_SOURCE, "the player is the game's capsule: 2 x 96 cm")
     check(hd.design_name_problem("") and hd.design_name_problem("/Game/x") and hd.design_name_problem("x" * 41)
           and hd.design_name_problem("ARCH", ["Arch"]) and not hd.design_name_problem("My Arch", ["Arch"]), "name rules")
 
 
 def preview_tests():
-    arch = Design(name="a", look="none", ring="Arch_Col", size=[1.0, 2.0], height=128)
+    arch = Design(name="a", ring="Arch_Col", size=[1.0, 2.0], height=128)
     e = pv.extent(arch)
-    check(e.exact and (e.width, e.height, e.centre) == (1.0, 2.0, 1.28), "a ring's outline is its own size at its height")
+    check((e.width, e.height, e.centre, e.shape) == (1.0, 2.0, 1.28, "arch"), "a ring's outline: its size, its height, its shape")
     check(abs(e.bottom - 0.28) < 1e-9 and abs(e.top - 2.28) < 1e-9, "bottom and top from the centre")
-    lay = pv.layout(e, 176, 274, 248, margin=14, top_room=26)
+    lay = pv.layout(e, 192, 274, 248, margin=14, top_room=26)
     feet, top, ph = lay.person
-    check(abs(ph - lay.scale * 1.76) < 1e-6 and abs(top - (lay.floor - ph)) < 1e-6, "the scientist stands 1.76 m tall at the preview's scale")
+    check(abs(ph - lay.scale * 1.92) < 1e-6 and abs(top - (lay.floor - ph)) < 1e-6, "the scientist stands 1.92 m tall at the preview's scale")
     x0, y0, x1, y1 = lay.portal
-    check(abs((x1 - x0) - lay.scale * 1.0) < 1e-6 and abs((y1 - y0) - lay.scale * 2.0) < 1e-6, "the portal outline is 1 x 2 m at the same scale")
+    check(abs((x1 - x0) - lay.scale * 1.0) < 1e-6 and abs((y1 - y0) - lay.scale * 2.0) < 1e-6, "the outline is 1 x 2 m at the same scale")
     check(abs(y1 - (lay.floor - lay.scale * 0.28)) < 1e-6, "the outline starts 0.28 m above the floor")
-    check(x0 > feet and y0 >= 26 and lay.floor <= 248, "player left of the portal, both inside the box")
-    big = Design(name="b", look="none", ring="Door_Pri", size=[3.5, 6.0], height=350)
-    lay2 = pv.layout(pv.extent(big), 176, 274, 248, margin=14, top_room=26)
-    check(lay2.scale < lay.scale and lay2.portal[1] >= 26 - 1e-6, "a bigger portal: the scale shrinks so it still fits")
-    check(abs(lay2.person[2] / (lay2.portal[3] - lay2.portal[1]) - 1.76 / 6.0) < 1e-6, "player and portal keep their real ratio at any scale")
-    auto = Design(name="c", look="none", ring="Door_Pri", size=[1.75, 3.0])
-    check(pv.design_height(auto) == 178, "a ring with no look and no height: bottom 28 cm above the pad (as the hub)")
-    plain_look = Design(name="d", look="Niagara_Portal_Friendly_Red")
-    e = pv.extent(plain_look)
-    check(not e.exact and e.centre == 1.08, "a game look: an estimate, at its sheet height")
-    scaled = Design(name="e", look="Niagara_Portal_Friendly_Red", scale=[1.0, 2.0, 1.5])
-    e2 = pv.extent(scaled)
-    check(abs(e2.width - e.width * 2.0) < 1e-9 and abs(e2.height - e.height * 1.5) < 1e-9, "a Friendly look's scale: Y = width, Z = height")
-    door = Design(name="f", look="Niagara_Portal_Door", scale=[2, 2, 2])
-    check(pv.extent(door).width == hd.look_size("Niagara_Portal_Door")[0], "a look that doesn't scale ignores the scale")
-    check("0.97 x" in pv.ratio_text(pv.extent(Design(name="g", look="none", ring="Square_Pri", size=[1, 1.7])), 176), "ratio to the player in words")
+    check(x0 > feet and y0 >= 26 and lay.floor <= 248, "player left of the ring, both inside the box")
+    big = Design(name="b", ring="Door_Pri", size=[3.5, 6.0], height=350)
+    lay2 = pv.layout(pv.extent(big), 192, 274, 248, margin=14, top_room=26)
+    check(lay2.scale < lay.scale and lay2.portal[1] >= 26 - 1e-6, "a bigger ring: the scale shrinks so it still fits")
+    check(abs(lay2.person[2] / (lay2.portal[3] - lay2.portal[1]) - 1.92 / 6.0) < 1e-6, "player and ring keep their real ratio at any scale")
+    check(pv.design_height(Design(name="c", ring="Door_Pri", size=[1.75, 3.0])) == 178, "no height: the ring's bottom 28 cm above the pad (as the hub)")
+    g = pv.extent(Design(name="d", ring="M_WorldPortal_Warehouse"))
+    check((g.width, g.height, g.shape) == (1.42, 1.42, "rect"), "a game ring with no size: as in its still, in its shape")
+    check("1.04 x" in pv.ratio_text(pv.extent(Design(name="e", ring="Square_Pri", size=[1, 2.0])), 192), "ratio to the player in words")
 
 
 def gui_tests():
@@ -158,7 +159,7 @@ def gui_tests():
     shutil.copy(os.path.join(SCRIPTS, "manual_exits.lua"), os.path.join(d, "manual_exits.lua"))
     prev = os.path.join(d, "previews")
     os.makedirs(prev)
-    png(os.path.join(prev, "Geo_Arch_Col.png"), 600, 300)
+    png(os.path.join(prev, "Geo_Arch_Col.png"), 320, 240)              # grey, 4:3 (the stills card's size)
     gui.PREVIEW_DIRS = [prev]
     root = tk.Tk()
     root.withdraw()
@@ -177,30 +178,31 @@ def gui_tests():
     check(app.design_sel == "Cordona Arch" and app.d_title.cget("text") == "Cordona Arch", "the designer opens on the first design")
     check("A-3" in app.d_used.cget("text"), "it says which slots use the design")
     check(app.tab_btns["designer"].cget("text") == "PORTAL DESIGNER  3", "the tab shows how many designs there are")
+    check(not hasattr(app, "d_look") and not hasattr(app, "d_scale"), "no base look or look scale in the designer: designs are rings")
+    vals = [v for _, _, v in app.d_ring_items() if v is not None]
+    check(len(vals) == 34 and "M_Portal_Arch" not in vals and "" not in vals, "the ring list: 24 Geo + 10 game rings, no 'no ring', no Night Realm arch")
 
     # the slot's look list offers the saved designs
     app.show_tab("room")
     app.select("A-4")
-    items = app.look_items()
-    vals = [v for _, _, v in items if v is not None]
-    check(all(n in vals for n in ("Cordona Arch", "Big Friendly Red", "Mall Door")), "each saved design is in the PORTAL LOOK list")
+    vals = [v for _, _, v in app.look_items() if v is not None]
+    check(all(n in vals for n in ("Cordona Arch", "Mall Door", "Garden Ring")), "each saved design is in the PORTAL LOOK list")
     check(hd.DEFAULT_DESIGN in vals and vals.index(hd.DEFAULT_DESIGN) < vals.index("Cordona Arch"), "the game's looks stay, listed first")
     app.pick_look("Mall Door")
     check(app.cfg.portals["A-4"].design == "Mall Door" and "your design" in app.look.label.cget("text"), "a slot takes a design by name")
     app.select("A-3")
-    check(app.look.label.cget("text").startswith("Cordona Arch"), "a slot that uses a design shows its name")
-    check(app.fx.cget("text") == "IN DESIGNER", "EFFECTS points to the designer for a design")
+    check(app.look.label.cget("text").startswith("Cordona Arch") and app.fx.cget("text") == "IN DESIGNER", "a slot that uses a design shows its name")
 
     # build a new design
     app.show_tab("designer")
     app.d_new()
-    check(app.design_sel == "New design" and app.designs.get("New design") is not None, "NEW makes 'New design'")
+    dsg = app.design()
+    check(app.design_sel == "New design" and dsg.ring == "Arch_Col" and dsg.size == [1.0, 2.0], "NEW makes 'New design', starting from the Arch Colloform ring")
     app.d_new()
+    dsg = app.design()
     check(app.design_sel == "New design 2", "a second NEW gets a free name")
     app.d_pick_ring("Gothic_Ren")
-    dsg = app.design()
-    check(dsg.ring == "Gothic_Ren" and dsg.size == [1.0, 2.0], "picking a Geo ring sets its shape's size")
-    app.d_pick_look("none")
+    check(dsg.ring == "Gothic_Ren" and dsg.size == [1.0, 2.0], "picking another Geo ring sets its shape's size")
     app.d_size_set(1, 2.6)
     app.d_pick_tint("#2EE65C")
     app.d_pick_scene("TC_Portal_Alps")
@@ -210,25 +212,21 @@ def gui_tests():
     check(dsg.size == [1.0, 2.6] and dsg.tint_hex == "#2EE65C" and dsg.scene == "TC_Portal_Alps" and dsg.height == 160 and dsg.mhe_height == 140,
           "size, colour, scene, height and MHE height are set")
     app.d_pick_ring("Gothic_Con")
-    check(dsg.scene == "", "a ring with no scene clears the scene")
-    check(dsg.size == [1.0, 2.6], "another type of the same shape keeps the size")
-    app.d_pick_ring("Round_Con")
-    check(dsg.size == [1.8, 1.8], "another shape starts at its own size")
+    check(dsg.scene == "" and app.d_scene.enabled is False, "a ring with no scene clears the scene; its scene list is off")
+    check(dsg.size == [1.0, 2.6], "another type of the same Geo shape keeps the size")
+    app.d_pick_ring("M_Portal_Salem")
+    check(dsg.size == [1.6, 1.6] and dsg.tint_hex == "#2EE65C", "a game ring starts at its size in its still; the colour stays")
     app.d_pick_ring("Gothic_Con")
     app.d_size_set(1, 2.6)
-    check(app.d_scene.enabled is False, "... and the scene list is off for it")
-    app.d_pick_look("Niagara_Portal_Friendly_Lime")
-    app.d_scale_set(1, 1.4)
-    check(dsg.scale == [1.0, 1.4, 1.0], "a Friendly look takes a scale")
-    app.d_pick_look("Niagara_Portal_Door")
-    check(dsg.scale is None and app.d_scale[0].field.entry.cget("state") == "disabled", "a look that doesn't scale drops the scale; its boxes are off")
+    app.d_pick_tint("")
+    check(dsg.tint_hex == "", "the first colour box puts the ring back to grey")
 
-    # duplicate, rename (portals follow), delete (with a confirm; users fall back to its look)
+    # duplicate, rename (portals follow), delete (with a confirm; users fall back to the default look)
     app.d_pick("Cordona Arch")
     app.d_duplicate()
     check(app.design_sel == "Cordona Arch copy" and app.design().ring == "Arch_Col", "DUPLICATE copies the design under a new name")
     app.d_pick("Cordona Arch")
-    texts.append("Big Friendly Red")
+    texts.append("Mall Door")
     app.d_rename()
     check(app.design_sel == "Cordona Arch", "renaming to a taken name is refused")
     texts.append("Purple Arch")
@@ -242,39 +240,50 @@ def gui_tests():
     answers.append(1)
     app.d_delete()
     check(app.designs.get("Mall Door") is None, "DELETE removes the design after the confirm")
-    check(app.cfg.portals["A-4"].design == hd.DEFAULT_DESIGN, "a portal that used it falls back to its look (none here: the default look)")
+    check(app.cfg.portals["A-4"].design == hd.DEFAULT_DESIGN, "a portal that used it falls back to the default look")
 
-    # preview panel
+    # preview panel: the grey still in the design's colour
     app.d_pick("Purple Arch")
     root.update()
     check(app.preview_file(app.design()).endswith("Geo_Arch_Col.png"), "the still is the ring's picture from the previews folder")
-    check(any(app.d_still.type(i) == "image" for i in app.d_still.find_all()), "the still is drawn")
-    img = next(iter(app.d_images.values()))
-    check(img.width() <= gui.px(274) and img.height() <= gui.px(132), "the still is shrunk to fit its box, keeping its shape")
-    app.d_pick("Big Friendly Red")
+    ids = [i for i in app.d_still.find_all() if app.d_still.type(i) == "image"]
+    check(len(ids) == 1, "the still is drawn")
+    img = app.d_images[(app.preview_file(app.design()), app.design().tint_hex.upper())]
+    check(img.height() == gui.px(128) and abs(img.width() / img.height() - 4 / 3) < 0.02, "a 4:3 still fills the box's height and stays 4:3",
+          (img.width(), img.height()))
+    r, g, b = (int(x) for x in img.get(img.width() // 2, img.height() // 2))
+    tr, tg, tb = (int(app.design().tint_hex[i:i + 2], 16) for i in (1, 3, 5))
+    check(abs(r - 0x80 * tr // 255) <= 2 and abs(g - 0x80 * tg // 255) <= 2 and abs(b - 0x80 * tb // 255) <= 2,
+          "the grey still is shown in the design's colour (grey x RGB)", ((r, g, b), app.design().tint_hex))
+    check("shown in your colour" in app.d_still_note.cget("text"), "the note says the still is coloured")
+    app.d_pick("New design 2")
     root.update()
-    check(not any(app.d_still.type(i) == "image" for i in app.d_still.find_all()) and "Niagara_Portal_Friendly_Red.png" in app.d_still_note.cget("text"),
-          "a missing still: a placeholder naming the file it looked for")
+    still = [i for i in app.d_still.find_all() if app.d_still.type(i) == "image"]
+    check(not still and "Geo_Gothic_Con.png" in app.d_still_note.cget("text"), "a missing still: a placeholder naming the file it looked for")
     app.d_pick("Purple Arch")
+    app.d_pick_tint("")
     root.update()
-    n_before = len(app.d_scale_cv.find_all())
+    img = app.d_images[(app.preview_file(app.design()), "")]
+    check(tuple(int(x) for x in img.get(5, 5)) == (0x80, 0x80, 0x80) and "grey" in app.d_still_note.cget("text"), "no colour: the still as it is (grey)")
     app.d_size_set(1, 3.0)
     root.update()
-    lay = pv.layout(pv.extent(app.design()), hd.PLAYER_HEIGHT_CM, gui.px(274), gui.px(248), margin=gui.px(14), top_room=gui.px(26))
-    check("1.00 x 3.00 m" in app.d_scale_txt.cget("text") and len(app.d_scale_cv.find_all()) > 10 and n_before > 10,
-          "the scale preview redraws with the new size")
-    check("player 1.76 m" in [app.d_scale_cv.itemcget(i, "text") for i in app.d_scale_cv.find_all() if app.d_scale_cv.type(i) == "text"],
-          "the scale preview names the player's height")
+    texts_on = [app.d_scale_cv.itemcget(i, "text") for i in app.d_scale_cv.find_all() if app.d_scale_cv.type(i) == "text"]
+    check("1.00 x 3.00 m" in app.d_scale_txt.cget("text") and "player 1.92 m" in texts_on, "the scale preview redraws with the new size, next to a 1.92 m player")
+    app.d_pick("Garden Ring")
+    root.update()
+    check([app.d_scale_cv.type(i) for i in app.d_scale_cv.find_withtag("ring")] == ["oval"], "a round game ring is drawn round in the scale preview")
+    app.d_pick("Purple Arch")
+    root.update()
+    check([app.d_scale_cv.type(i) for i in app.d_scale_cv.find_withtag("ring")] == ["line"], "an arched Geo ring is drawn as an arch")
 
     # save writes both files; the hub's format
     check(app.is_dirty(), "edits make the editor dirty")
     app.save()
     data = designs_of(designs_file)
-    check(set(data) == {"Purple Arch", "Big Friendly Red", "New design", "New design 2", "Cordona Arch copy"}, "designs.lua saved", sorted(data))
-    nd2 = data["New design 2"]
-    check(nd2 == {"look": "Niagara_Portal_Door", "ring": "Gothic_Con", "size": [1.0, 2.6], "tint": [0.18, 0.902, 0.361], "height": 160.0, "mheHeight": 140.0},
-          "a new design is written in the hub's format", nd2)
-    check(data["Purple Arch"]["size"] == [1.0, 3.0], "an edited design is written")
+    check(set(data) == {"Purple Arch", "Garden Ring", "New design", "New design 2", "Cordona Arch copy"}, "designs.lua saved", sorted(data))
+    check(data["New design 2"] == {"ring": "Gothic_Con", "size": [1.0, 2.6], "height": 160.0, "mheHeight": 140.0},
+          "a new design is written in the hub's format (grey: no tint)", data["New design 2"])
+    check(data["Purple Arch"]["size"] == [1.0, 3.0] and "tint" not in data["Purple Arch"], "an edited design is written")
     conf = text(cfg)
     check('design = "Purple Arch"' in conf and "Mall Door" not in conf, "config.lua follows the rename and the delete")
     check("-- Portal Hub: saved portal designs." in text(designs_file), "the file's comments stay")

@@ -886,38 +886,32 @@ def read_manual_exits(path):
 DESIGNS_HEADER = (
     "-- Portal Hub: saved portal designs. Made in the config editor's PORTAL DESIGNER tab (PortalHubConfig.bat); you may edit them here too.\n"
     "-- A portal in config.lua uses one by its name:  design = \"My design\".  A design value starting with / is one of the game's own looks.\n"
-    "-- Fields: look (a game look or \"none\"), ring (\"<Shape>_<Type>\" Geo ring or a game ring material), size { w, h } in metres,\n"
-    "-- tint { r, g, b } 0-1, scene (a cube map), scale { x, y, z } (Friendly looks), height and mheHeight in cm, hide { parts }.\n"
+    "-- A design is a ring drawn on the pad (the pad's own look is hidden behind it). Fields: ring (\"<Shape>_<Type>\" Geo ring or a game\n"
+    "-- ring material), size { w, h } in metres as seen, tint { r, g, b } 0-1 (left out: grey), scene (a cube map), height and mheHeight in cm.\n"
     "\nreturn {\n}\n")
-DESIGN_FIELDS = ("look", "ring", "size", "tint", "scene", "scale", "height", "mheHeight", "hide")
+DESIGN_FIELDS = ("ring", "size", "tint", "scene", "height", "mheHeight")     # a design is a ring (LuciDin, 16 Nov); other fields are kept as written
 
 
 @dataclass
 class Design:
     name: str
-    look: str = "Niagara_Portal"        # a game look's short name, or "none"
-    ring: str = ""                      # "" = no ring
-    size: list | None = None            # ring width, height in metres; None = the ring's own size (not written)
-    tint_hex: str = ""                  # "" = the ring's own colours
+    ring: str = ""                      # a Geo ring "<Shape>_<Type>" or a game ring material
+    size: list | None = None            # ring width, height in metres as seen; None = the ring's own size (not written)
+    tint_hex: str = ""                  # "" = grey (the hub's default)
     scene: str = ""                     # "" = the ring's own scene
-    scale: list | None = None           # the look's scale X, Y, Z; None = 1, 1, 1 (not written)
-    height: float | None = None         # cm; None = the look's height from LuciDin's sheet (not written)
+    height: float | None = None         # cm; None = the ring's bottom 28 cm above the pad (not written)
     mhe_height: float | None = None     # cm on the portal's MHE; None = the same as height
-    hide: list = field(default_factory=list)
     item: Item | None = None            # where it sits in the file; None for a design made in the editor
     extras: list = field(default_factory=list)      # other fields (params ...), kept as written
     raw: bool = False                   # a field this editor can't read: kept exactly as written, shown read-only
 
     def snapshot(self):
-        return (self.name, self.look, self.ring, None if self.size is None else [round(v, 3) for v in self.size], self.tint_hex.upper(),
-                self.scene, None if self.scale is None else [round(v, 3) for v in self.scale],
-                None if self.height is None else round(self.height, 1), None if self.mhe_height is None else round(self.mhe_height, 1),
-                list(self.hide))
+        return (self.name, self.ring, None if self.size is None else [round(v, 3) for v in self.size], self.tint_hex.upper(), self.scene,
+                None if self.height is None else round(self.height, 1), None if self.mhe_height is None else round(self.mhe_height, 1))
 
     def copy(self, name):
-        return Design(name=name, look=self.look, ring=self.ring, size=None if self.size is None else list(self.size), tint_hex=self.tint_hex,
-                      scene=self.scene, scale=None if self.scale is None else list(self.scale), height=self.height,
-                      mhe_height=self.mhe_height, hide=list(self.hide))
+        return Design(name=name, ring=self.ring, size=None if self.size is None else list(self.size), tint_hex=self.tint_hex,
+                      scene=self.scene, height=self.height, mhe_height=self.mhe_height)
 
 
 def _nums(node, n):
@@ -965,7 +959,7 @@ class DesignsFile:
                 d.extras.append(k)
                 continue
             ok = True
-            if k in ("look", "ring", "scene"):
+            if k in ("ring", "scene"):
                 ok = v.kind == "string"
                 if ok:
                     setattr(d, k, v.value)
@@ -976,18 +970,11 @@ class DesignsFile:
             elif k == "size":
                 d.size = _nums(v, 2)
                 ok = d.size is not None
-            elif k == "scale":
-                d.scale = _nums(v, 3)
-                ok = d.scale is not None
             elif k == "tint":
                 rgb = _nums(v, 3)
                 ok = rgb is not None
                 if ok:
                     d.tint_hex = rgb_to_hex(rgb)
-            elif k == "hide":
-                ok = v.kind == "table" and all(x.key is None and x.value.kind == "string" for x in v.items)
-                if ok:
-                    d.hide = [x.value.value for x in v.items]
             if not ok:
                 d.raw = True
         return d
@@ -1011,15 +998,12 @@ class DesignsFile:
     def field_values(d):
         """Each known field's Lua text, or None to leave it out. Ring settings are written only with a ring."""
         return {
-            "look": lua_string(d.look or "Niagara_Portal"),
             "ring": lua_string(d.ring) if d.ring else None,
             "size": lua_nums(d.size) if d.ring and d.size else None,
             "tint": lua_nums(hex_to_rgb(d.tint_hex)) if d.ring and d.tint_hex else None,
             "scene": lua_string(d.scene) if d.ring and d.scene else None,
-            "scale": lua_nums(d.scale) if d.scale and any(abs(v - 1.0) > 0.0001 for v in d.scale) else None,
             "height": fmt_num(d.height) if d.height is not None else None,
             "mheHeight": fmt_num(d.mhe_height) if d.mhe_height is not None else None,
-            "hide": ("{ " + ", ".join(lua_string(p) for p in d.hide) + " }") if d.hide else None,
         }
 
     def design_text(self, d, nl):

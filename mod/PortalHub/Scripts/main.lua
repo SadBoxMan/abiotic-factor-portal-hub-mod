@@ -451,17 +451,17 @@ local function apply_light(actor, e)
 end
 
 -- Portal designs (CRD-044, findings/portal-designer-2026-11.md) --------------------------------------------------------------------------
--- designs.lua beside config.lua holds named designs, written by the config editor's PORTAL DESIGNER tab (or by hand):
---   ["Name"] = { look = "<one of the game's looks>" or "none", ring = "<Shape>_<Type>" (our Geo rings) or "M_Portal_..." (a game ring),
---                size = { w, h } (metres), tint = { r, g, b }, scene = "TC_...", params = { Name = number }, scale = { x, y, z },
---                height = cm, mheHeight = cm, hide = { "part", ... } }
+-- designs.lua beside config.lua holds named designs, written by the config editor's PORTAL DESIGNER tab (or by hand). A design is a ring
+-- (LuciDin, 16 Nov: "only the customizable rings"; the pad's own look is always hidden behind it):
+--   ["Name"] = { ring = "<Shape>_<Type>" (our Geo rings) or "M_Portal_..." (a game ring material), size = { w, h } (metres, the ring as
+--                seen), tint = { r, g, b } (grey when left out), scene = "TC_...", params = { Name = number }, height = cm, mheHeight = cm }
 -- A portal's design = "Name" uses one; a value starting with / is a game look, as before. Every hub portal and MHE sits at its look's
--- height from LuciDin's sheet (docs/portal-heights.csv, LuciDin 15 Nov: "every portal") unless its design sets one. An MHE takes the design,
--- light and height of the hub portal it leads to (LuciDin's rule, CRD-041); mheHeight overrides the height there (the Door rule).
+-- height from LuciDin's sheet (docs/portal-heights.csv, LuciDin 15 Nov: "every portal"); a ring at its design's height. An MHE takes the
+-- design, light and height of the hub portal it leads to (LuciDin's rule, CRD-041); mheHeight overrides the height there (the Door rule).
 -- The ring is CRD-042's mesh ring with only calls the lab proved: AddComponentByClass, SetCollisionEnabled(0) before the shape, SetStaticMesh
--- (the engine plane stood up as "square C"), a dynamic instance of the ring material, its colour / scene / number parameters, and the
--- pad's own look hidden (SetVisibility) when the design says look = "none". Our Geo rings load from PortalHubLooks_P with
--- AssetRegistryHelpers:GetAsset (LoadAsset loads nothing from our pak, CRD-043); without the pak the pad keeps its look and a line is logged.
+-- (the engine plane stood up as "square C"), a dynamic instance of the ring material, its colour / scene / number parameters, then the
+-- pad's own look hidden (SetVisibility). Our Geo rings load from PortalHubLooks_P with AssetRegistryHelpers:GetAsset (LoadAsset loads
+-- nothing from our pak, CRD-043); without the pak (or any ring that can't be drawn) the pad keeps its look and a line is logged.
 Designs.PATH = rawget(_G, "PORTALHUB_DESIGNS_PATH") or "ue4ss/Mods/PortalHub/Scripts/designs.lua"     -- relative to UE4SS's working folder
 Designs.PAK = rawget(_G, "PORTALHUB_LOOKS_PAK") or "../../Content/Paks/~mods/PortalHubLooks_P.utoc"     -- Win64 -> AbioticFactor/Content
 -- LuciDin's height per look, in cm above the pad (docs/portal-heights.csv, set in game 14 Nov, CRD-041; the game's own is 158). A test keeps
@@ -479,8 +479,14 @@ Designs.HEIGHTS = {
 -- Our Geo rings (CRD-043): shape -> starting size in metres (width, height), and the four types
 Designs.GEO_SIZES = { Arch = { 1.0, 2.0 }, Gothic = { 1.0, 2.0 }, Square = { 1.0, 1.0 }, Door = { 1.75, 3.0 }, Round = { 1.8, 1.8 }, Oval = { 1.4, 2.0 } }
 Designs.GEO_TYPES = { Con = true, Col = true, Ren = true, Pri = true }
-Designs.GAME_RING_SIZE = { 2.0, 2.0 }
-Designs.RING_LIFT = 28              -- a ring with no height and no look stands with its bottom this far (cm) above the pad
+-- The game's ring materials on the plane: how much of the plane each one fills, as seen (measured on the 15 Nov stills against the Geo
+-- rings: about 45 px per metre), and so its size as seen when the plane is 1.8 m (the stills'). A design's size is the ring as seen, so
+-- the plane is scaled by size / fill. The Night Realm arch (M_Portal_Arch) draws nothing on the plane: not offered (LuciDin, 16 Nov).
+Designs.GAME_RING_FILL = { M_Portal_Friendly_White = 0.56, M_Portal_Friendly = 0.56, M_Portal_Garden = 0.56, M_Portal_Torii = 0.56,
+    M_Portal_Botanical_Green = 0.56, M_Portal_Botanical_Red = 0.56, M_Portal_Salem = 0.89, M_Portal_Shadowgate2 = 0.89,
+    M_Portal_Shadowgate_Blue = 0.89, M_WorldPortal_Warehouse = 0.79 }
+Designs.RING_LIFT = 28              -- a ring with no height of its own stands with its bottom this far (cm) above the pad
+Designs.GREY = { 1.0, 1.0, 1.0 }    -- no tint: each colour at its own grey level (LuciDin, 16 Nov: grey by default, so the stills can be coloured)
 Designs.TINT_PARAMS = { "PortalCenterColor", "PortalCenterColor2", "PortalEdge", "DistortionEdge" }
 Designs.SQUARE_C = { Pitch = 0.0, Yaw = 90.0, Roll = 90.0 }     -- the engine plane stood up, facing out from the pad (CRD-042 / CRD-043)
 
@@ -549,18 +555,13 @@ function Designs.vec(v, n, lo, hi)
     end
     return out
 end
-function Designs.look_path(look)
-    if type(look) ~= "string" or look == "" then return nil end
-    if look:sub(1, 1) == "/" then return look end
-    if not look:match("^[%w_]+$") then return nil end
-    return "/Game/Particles/" .. look .. "." .. look
-end
 function Designs.look_name(path)
     if type(path) ~= "string" then return nil end
     return path:match("%.([%w_]+)$") or path:match("([%w_]+)$")
 end
--- A portal's design value -> its style: { path = the look's path, or false for "none"; name = the design's name; height, mheHeight, scale,
--- ring = { geo, name, size }, tint, scene, params, hide }. A plain path (or nothing) gives { path = ... } with nothing else set.
+-- A portal's design value -> its style. A plain path (or nothing) gives { path = the look's path } with nothing else set. A design gives
+-- { name, path = DEFAULT_DESIGN (the fallback, hidden once the ring is on), ring = { geo, name, size, plane }, tint, scene, params, height,
+-- mheHeight }; with no usable ring it falls back to { path = DEFAULT_DESIGN } (logged).
 function Designs.resolve(v, where)
     if v == nil then return { path = DEFAULT_DESIGN } end
     if type(v) ~= "string" or v == "" then
@@ -573,54 +574,39 @@ function Designs.resolve(v, where)
         log(where .. ": design '" .. v .. "' is not in designs.lua; using the default look")
         return { path = DEFAULT_DESIGN }
     end
-    local s, bad = { name = v }, {}
-    if d.look == nil then s.path = DEFAULT_DESIGN
-    elseif type(d.look) == "string" and d.look:lower() == "none" then s.path = false
-    else
-        s.path = Designs.look_path(d.look)
-        if not s.path then bad[#bad + 1] = "look"; s.path = DEFAULT_DESIGN end
-    end
+    local s, bad = { name = v, path = DEFAULT_DESIGN }, {}
     s.height, s.mheHeight = Designs.num(d.height), Designs.num(d.mheHeight)
     if d.height ~= nil and not s.height then bad[#bad + 1] = "height" end
-    s.scale = Designs.vec(d.scale, 3, 0.01, 100)
-    if d.scale ~= nil and not s.scale then bad[#bad + 1] = "scale" end
-    if type(d.ring) == "string" and d.ring ~= "" then
-        local shape, kind = d.ring:match("^(%a+)_(%a+)$")
-        if shape and Designs.GEO_SIZES[shape] and Designs.GEO_TYPES[kind] then
-            s.ring = { geo = true, name = "MI_Geo" .. shape .. "_" .. kind, size = Designs.GEO_SIZES[shape] }
-        elseif d.ring:match("^M_[%w_]+$") then
-            s.ring = { geo = false, name = d.ring, size = Designs.GAME_RING_SIZE }
-        else
-            bad[#bad + 1] = "ring"
-        end
-        if s.ring then
-            local size = Designs.vec(d.size, 2, 0.05, 50)
-            if size then s.ring.size = size elseif d.size ~= nil then bad[#bad + 1] = "size" end
-            s.tint = Designs.vec(d.tint, 3, 0, 1)
-            if d.tint ~= nil and not s.tint then bad[#bad + 1] = "tint" end
-            if type(d.scene) == "string" and d.scene:match("^[%w_]+$") then s.scene = d.scene elseif d.scene ~= nil then bad[#bad + 1] = "scene" end
-            if type(d.params) == "table" then
-                s.params = {}
-                for k, x in pairs(d.params) do
-                    if type(k) == "string" and k:match("^[%w_ %(%)]+$") and Designs.num(x) then s.params[k] = Designs.num(x) else bad[#bad + 1] = "params." .. tostring(k) end
-                end
-            end
-        end
-    elseif d.ring ~= nil then
-        bad[#bad + 1] = "ring"
+    if d.mheHeight ~= nil and not s.mheHeight then bad[#bad + 1] = "mheHeight" end
+    local ring = type(d.ring) == "string" and d.ring or ""
+    local shape, kind = ring:match("^(%a+)_(%a+)$")
+    if shape and Designs.GEO_SIZES[shape] and Designs.GEO_TYPES[kind] then
+        s.ring = { geo = true, name = "MI_Geo" .. shape .. "_" .. kind, size = Designs.GEO_SIZES[shape], fill = 1.0 }
+    elseif Designs.GAME_RING_FILL[ring] then
+        local f = Designs.GAME_RING_FILL[ring]
+        s.ring = { geo = false, name = ring, size = { 1.8 * f, 1.8 * f }, fill = f }
     end
-    if type(d.hide) == "table" then
-        s.hide = {}
-        for _, part in ipairs(d.hide) do
-            local lp = tostring(part):lower()
-            if type(part) == "string" and lp ~= "portal" and lp ~= "portalmap" then s.hide[#s.hide + 1] = part end
+    if not s.ring then
+        log(where .. ": design '" .. v .. "' has " .. (ring == "" and "no ring" or ("a ring the hub doesn't know ('" .. ring .. "')"))
+            .. "; a design is a ring, so the default look stays")
+        return { path = DEFAULT_DESIGN }
+    end
+    local size = Designs.vec(d.size, 2, 0.05, 50)
+    if size then s.ring.size = size elseif d.size ~= nil then bad[#bad + 1] = "size" end
+    s.tint = Designs.vec(d.tint, 3, 0, 1)
+    if d.tint ~= nil and not s.tint then bad[#bad + 1] = "tint" end
+    s.tint = s.tint or Designs.GREY
+    if type(d.scene) == "string" and d.scene:match("^[%w_]+$") then s.scene = d.scene elseif d.scene ~= nil then bad[#bad + 1] = "scene" end
+    if type(d.params) == "table" then
+        s.params = {}
+        for k, x in pairs(d.params) do
+            if type(k) == "string" and k:match("^[%w_ %(%)]+$") and Designs.num(x) then s.params[k] = Designs.num(x) else bad[#bad + 1] = "params." .. tostring(k) end
         end
     end
-    if s.path == false and not s.ring then
-        log(where .. ": design '" .. v .. "' hides the look (look = \"none\") but has no ring; the default look stays")
-        s.path = DEFAULT_DESIGN
+    for _, k in ipairs({ "look", "scale", "hide" }) do          -- from the first designer (15 Nov): designs are rings only now
+        if d[k] ~= nil then bad[#bad + 1] = k .. " (designs are rings only)" end
     end
-    if #bad > 0 then log(where .. ": design '" .. v .. "': ignored what can't be read: " .. table.concat(bad, ", ")) end
+    if #bad > 0 then log(where .. ": design '" .. v .. "': ignored: " .. table.concat(bad, ", ")) end
     return s
 end
 -- A game asset by its object path (StaticFindObject, else LoadAsset), or nil
@@ -692,10 +678,11 @@ function Designs.ring(actor, s, loc, tag)
     if not (okM and mid and mid:IsValid()) then return drop("no material instance") end
     if not pcall(function() comp:SetMaterial(0, mid) end) then return drop("the material could not be set") end
     local w, h = r.size[1], r.size[2]
+    local pw, ph = w / r.fill, h / r.fill                 -- a game ring fills only part of the plane: the plane is sized so the ring is w x h
     pcall(function() comp:K2_SetRelativeLocation({ X = loc.X, Y = loc.Y, Z = loc.Z }, false, {}, true) end)
     pcall(function() comp:K2_SetRelativeRotation(Designs.SQUARE_C, false, {}, true) end)
-    pcall(function() comp:SetRelativeScale3D({ X = w, Y = h, Z = 1.0 }) end)
-    local what = { string.format("%.2f x %.2f m", w, h) }
+    pcall(function() comp:SetRelativeScale3D({ X = pw, Y = ph, Z = 1.0 }) end)
+    local what = { string.format("%.2f x %.2f m", w, h) .. (r.fill ~= 1.0 and string.format(" (plane %.2f x %.2f m)", pw, ph) or "") }
     if s.tint then
         for _, p in ipairs(Designs.TINT_PARAMS) do
             local grey = 1.0
@@ -705,7 +692,7 @@ function Designs.ring(actor, s, loc, tag)
             end)
             pcall(function() mid:SetVectorParameterValue(FName(p), { R = grey * s.tint[1], G = grey * s.tint[2], B = grey * s.tint[3], A = 1.0 }) end)
         end
-        what[#what + 1] = string.format("tint %.2f, %.2f, %.2f", s.tint[1], s.tint[2], s.tint[3])
+        what[#what + 1] = s.tint == Designs.GREY and "grey" or string.format("tint %.2f, %.2f, %.2f", s.tint[1], s.tint[2], s.tint[3])
     end
     if s.scene then
         local cube = Designs.game_asset("/Game/Particles/RenderTargets/" .. s.scene .. "." .. s.scene)
@@ -719,34 +706,28 @@ function Designs.ring(actor, s, loc, tag)
     log("  " .. tag .. ": ring " .. r.name .. ", " .. table.concat(what, ", "))
     return true
 end
--- Style a pad with a style from Designs.resolve (nil = the default look): look, its hidden parts, height, scale, ring. mhe = true on a
--- Manual Hub Exit (its design's mheHeight, if set). Every step is guarded: a pad that can't take one keeps the rest.
+-- Style a pad with a style from Designs.resolve (nil = the default look). A plain look: the look at its sheet height. A design: the default
+-- look first (the fallback), then the ring at the design's height, then the look hidden once the ring is on. mhe = true on a Manual Hub
+-- Exit (the design's mheHeight, if set). Every step is guarded: a pad that can't take one keeps the rest.
 function Designs.apply(actor, s, mhe)
     s = s or { path = DEFAULT_DESIGN }
-    apply_design(actor, s.path or DEFAULT_DESIGN)       -- "none" too: the look stays as the fallback until the ring is on
+    apply_design(actor, s.path or DEFAULT_DESIGN)
     local pl = nil
     pcall(function() pl = actor.ParticleLoop end)
     if not pl then return end
     local tag = s.name and ("design '" .. s.name .. "'") or (Designs.look_name(s.path) or "look")
-    for _, part in ipairs(s.hide or {}) do
-        local ok = pcall(function() pl:SetEmitterEnable(FName(part), false) end)
-        log(ok and ("  effect part off (" .. tag .. "): " .. part) or ("  could not switch off '" .. part .. "'"))
-    end
     local base = nil
     pcall(function() local l = pl.RelativeLocation; base = { X = l.X, Y = l.Y, Z = l.Z } end)
     local h = (mhe and s.mheHeight) or s.height
-    if not h and s.path == false and s.ring then h = s.ring.size[2] * 50 + Designs.RING_LIFT end
-    if not h and s.path then h = Designs.HEIGHTS[Designs.look_name(s.path)] end
+    if not h and s.ring then h = s.ring.size[2] * 50 + Designs.RING_LIFT end
+    if not h then h = Designs.HEIGHTS[Designs.look_name(s.path)] end
     if h and base then
         if pcall(function() pl:K2_SetRelativeLocation({ X = base.X, Y = base.Y, Z = h }, false, {}, true) end) then base.Z = h end
     end
-    if s.scale then pcall(function() pl:SetRelativeScale3D({ X = s.scale[1], Y = s.scale[2], Z = s.scale[3] }) end) end
-    if s.name or s.scale then
-        log(string.format("  %s: height %s%s", tag, base and string.format("%.0f cm", base.Z) or "not readable",
-            s.scale and string.format(", look scale %.2f, %.2f, %.2f", s.scale[1], s.scale[2], s.scale[3]) or ""))
-    end
-    if s.ring and not base then log("  " .. tag .. ": the look's place on the pad can't be read; no ring") end
-    if s.ring and base and Designs.ring(actor, s, base, tag) and s.path == false then
+    if not s.ring then return end
+    log(string.format("  %s: height %s", tag, base and string.format("%.0f cm", base.Z) or "not readable"))
+    if not base then log("  " .. tag .. ": the look's place on the pad can't be read; no ring") return end
+    if Designs.ring(actor, s, base, tag) then
         local ok = pcall(function() pl:SetVisibility(false, false) end)
         if not ok then log("  " .. tag .. ": the pad's own look could not be hidden") end
     end

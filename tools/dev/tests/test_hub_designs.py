@@ -1,12 +1,13 @@
 # Portal designs in the hub (CRD-044): designs.lua beside config.lua holds named designs; a portal's design = "Name" uses one, a path is
-# still a game look. Checks: a design is drawn (look, height, scale, hidden parts, the mesh ring with only the lab's proven calls, collision
-# off before the shape, our Geo ring loaded by name with GetAsset, tint = grey x RGB, scene, extra parameters, the pad's own look hidden for
-# look = "none"); every portal at its look's height from LuciDin's sheet (docs/portal-heights.csv); unknown names and bad fields fall back
-# with a log line; MHEs and manual portals inherit their portal's design, light and height (mheHeight there); the pak missing = the look
-# stays, one log line per spawn, the pak never asked for; a game ring; designs.lua read again on NUMPAD 1; a BOM; client mode styles its
-# own pads with its own designs; no new object scans, timers or watches; the shipped designs.lua; the height table = the sheet.
+# still a game look. A design is a ring (LuciDin, 16 Nov: rings only, grey by default). Checks: the mesh ring with only the lab's proven
+# calls (collision off before the shape, our Geo ring loaded by name with GetAsset, the plane as square C), its size (a game ring's plane
+# sized by its fill), height, tint = grey x RGB (grey without one), scene, extra parameters, the pad's own look hidden once the ring is on;
+# every plain portal at its look's height from LuciDin's sheet; unknown names, rings and fields fall back with a log line (the Night Realm
+# arch and the old look / scale / hide fields too); MHEs and manual portals inherit their portal's design, light and height (mheHeight
+# there); the pak missing = the look stays, one log line per spawn, the pak never asked for; designs.lua read again on NUMPAD 1; a BOM;
+# client mode styles its own pads with its own designs; no new object scans, timers or watches; the editor's output; the shipped file.
 #   python test_hub_designs.py [path to a main.lua, default the repo's]
-import sys, os, csv, tempfile
+import sys, os, csv, re, tempfile
 sys.path.insert(0, os.path.join(os.environ.get("TEMP", ""), "pylib"))   # lupa fallback (pip install --target %TEMP%\pylib lupa)
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "Cordona pylib"))   # lupa: <repo parent>\Cordona pylib first
 import lupa
@@ -194,21 +195,27 @@ def P(slot, dest, design=None, extra=""):
     d = "" if design is None else (", design = %s" % ('"%s"' % design))
     return '{ slot = "%s", name = "%s", destination = "%s"%s%s }' % (slot, dest, dest, d, extra)
 FR = "/Game/Particles/Niagara_Portal_Friendly_Red.Niagara_Portal_Friendly_Red"
+DEF = "/Game/Particles/Niagara_Portal.Niagara_Portal"
 DESIGNS = r'''
 return {
-    ["Cordona Arch"] = { look = "none", ring = "Arch_Col", tint = { 0.5, 0.25, 1.0 }, height = 130, mheHeight = 150, scene = "TC_Portal_Alps",
+    ["Cordona Arch"] = { ring = "Arch_Col", tint = { 0.5, 0.25, 1.0 }, height = 130, mheHeight = 150, scene = "TC_Portal_Alps",
         params = { SwirlSpeed = -0.35 } },
-    ["Big Red"] = { look = "Niagara_Portal_Friendly_Red", scale = { 1.5, 1.2, 1.3 }, hide = { "sparks", "portal" } },
-    ["Garden Ring"] = { look = "Niagara_Portal_Blueverse", ring = "M_Portal_Garden", size = { 2.5, 2.5 } },
-    ["Ringless"] = { look = "none" },
-    ["Broken"] = { look = "Niagara Portal!", ring = "Spiral_Big", height = "tall", scale = { 1, 2 } },
-    ["Tall Door"] = { look = "none", ring = "Door_Pri" },
+    ["Garden Ring"] = { ring = "M_Portal_Garden", size = { 1.4, 1.4 } },
+    ["Mall Square"] = { ring = "M_WorldPortal_Warehouse" },
+    ["Ringless"] = { height = 120 },
+    ["Night Arch"] = { ring = "M_Portal_Arch" },
+    ["Broken"] = { ring = "Spiral_Big", height = "tall" },
+    ["Half Bad"] = { ring = "Round_Con", height = "tall", tint = { 1, 2 }, size = "big" },
+    ["Old Style"] = { look = "Niagara_Portal_Friendly_Red", ring = "Square_Pri", scale = { 2, 2, 2 }, hide = { "sparks" } },
+    ["Tall Door"] = { ring = "Door_Pri" },
 }
 '''
+NDES = 9
+GEO_GREY = {"PortalCenterColor": 0.5, "PortalCenterColor2": 1.0, "PortalEdge": 4.0, "DistortionEdge": 2.0}   # the mock's grey levels
 
-print("=== a design with our Geo ring, look hidden")
+print("=== a design with our Geo ring")
 h = Hub(portals(P("A-3", "anteverse_a_start", "Cordona Arch")), DESIGNS)
-check("the hub logs how many saved designs it read", h.has("6 saved design(s) in designs.lua"), h.logs()[:12])
+check("the hub logs how many saved designs it read", h.has("%d saved design(s) in designs.lua" % NDES), h.logs()[:12])
 check("one ring component on the portal", h.ev("nring('hub_A3')") == 1)
 check("ring steps in the lab's proven order: add, collision off, plane, material instance, material",
       list(h.ev("CALLS").values())[:5] == ["add", "collision", "mesh", "mid", "material"], list(h.ev("CALLS").values()))
@@ -219,13 +226,14 @@ check("our Geo ring loaded by name with GetAsset (package and asset)",
 check("its material instance comes from that Geo ring", h.ev("ring('hub_A3').mat.parent.path") == "/Game/Mods/PortalHubLooks/Geo/MI_GeoArch_Col.MI_GeoArch_Col")
 check("stood up as square C (pitch 0, yaw 90, roll 90)", h.ev("ring('hub_A3').rot.Yaw == 90 and ring('hub_A3').rot.Roll == 90 and ring('hub_A3').rot.Pitch == 0"))
 check("sized from the Arch shape: 1 x 2 m (scale X = width, Y = height)", h.ev("ring('hub_A3').scale.X == 1 and ring('hub_A3').scale.Y == 2 and ring('hub_A3').scale.Z == 1"))
-check("look and ring at the design's height (130 cm)", h.ev("height('hub_A3')") == 130 and h.ev("ring('hub_A3').loc.Z") == 130)
+check("ring at the design's height (130 cm)", h.ev("height('hub_A3')") == 130 and h.ev("ring('hub_A3').loc.Z") == 130)
 check("tint = grey level x RGB on all four colours",
       h.ev("ring('hub_A3').mat.vec.PortalEdge.R") == 2.0 and h.ev("ring('hub_A3').mat.vec.PortalEdge.B") == 4.0
       and h.ev("ring('hub_A3').mat.vec.DistortionEdge.G") == 0.5 and h.ev("ring('hub_A3').mat.vec.PortalCenterColor.R") == 0.25)
 check("scene: the cube map into PortalTexture", h.ev("ring('hub_A3').mat.tex.PortalTexture") == "/Game/Particles/RenderTargets/TC_Portal_Alps.TC_Portal_Alps")
 check("an extra number parameter is set", h.ev("ring('hub_A3').mat.sc.SwirlSpeed") == -0.35)
-check("look = none: the pad's own look is hidden once the ring is on", h.ev("find('hub_A3').ParticleLoop.visible") is False)
+check("the pad's own look is hidden once the ring is on", h.ev("find('hub_A3').ParticleLoop.visible") is False)
+check("... after the default look was put on as the fallback", h.ev("look('hub_A3')") == DEF)
 check("the log names the design and its ring", h.has("design 'Cordona Arch': ring MI_GeoArch_Col, 1.00 x 2.00 m"), [l for l in h.logs() if "ring" in l])
 check("the player's height is logged once for the editor's preview (capsule x 2)", h.count("player capsule: half height 88.0 cm, so the player stands 176.0 cm tall") == 1)
 h.ex("KEYS.NUM_ONE()"); h.pump()
@@ -233,37 +241,41 @@ check("NUMPAD 1: the respawned portal gets its ring again (one per pad)", h.ev("
 check("... the Geo ring is not loaded a second time (kept for the session)", len(list(h.ev("GETASSET").values())) == 1)
 check("... and the player height line stays a once-per-load line", h.count("player capsule:") == 1)
 
-print("=== plain looks and other designs")
-h = Hub(portals(P("A-3", "anteverse_a_start", FR), P("A-4", "train_start"), P("B-1", "anteverse_a_start", "Big Red"),
+print("=== plain looks, game rings, grey by default")
+h = Hub(portals(P("A-3", "anteverse_a_start", FR), P("A-4", "train_start"), P("B-1", "anteverse_a_start", "Mall Square"),
                 P("B-2", "train_start", "Garden Ring"), P("B-4", "train_start", "Tall Door")), DESIGNS)
 check("a plain path: no ring, its look", h.ev("nring('hub_A3')") == 0 and h.ev("look('hub_A3')") == FR)
 check("a plain Friendly Red sits at LuciDin's height for it (108 cm)", h.ev("height('hub_A3')") == 108)
-check("no design at all: the default look at its sheet height (128 cm)",
-      h.ev("look('hub_A4')") == "/Game/Particles/Niagara_Portal.Niagara_Portal" and h.ev("height('hub_A4')") == 128)
-check("a look-only design: its look, no ring", h.ev("look('hub_B1')") == FR and h.ev("nring('hub_B1')") == 0)
-check("... at the look's sheet height when it sets none (108 cm)", h.ev("height('hub_B1')") == 108)
-check("... with its look scale X, Y, Z", h.ev("find('hub_B1').ParticleLoop.scale.X == 1.5 and find('hub_B1').ParticleLoop.scale.Y == 1.2 and find('hub_B1').ParticleLoop.scale.Z == 1.3"))
-check("... its hidden parts switched off, but never the portal part", list(h.ev("find('hub_B1').ParticleLoop.hidden").values()) == ["sparks"],
-      list(h.ev("find('hub_B1').ParticleLoop.hidden").values()))
-check("a game ring: loaded from the game's materials (LoadAsset), on the plane at the design's size", h.ev("nring('hub_B2')") == 1
-      and "/Game/Particles/Materials/M_Portal_Garden.M_Portal_Garden" in list(h.ev("LOADS").values())
-      and h.ev("ring('hub_B2').scale.X") == 2.5)
-check("... with a look kept (not none), the look stays visible", h.ev("find('hub_B2').ParticleLoop.visible") is True)
-check("... and the ring sits at the look's height (Blueverse 128)", h.ev("ring('hub_B2').loc.Z") == 128)
-check("a ring-only design with no height: the ring stands 28 cm above the pad (Door 3 m: centre 178)", h.ev("height('hub_B4')") == 178
-      and h.ev("ring('hub_B4').scale.Y") == 3)
+check("no design at all: the default look at its sheet height (128 cm)", h.ev("look('hub_A4')") == DEF and h.ev("height('hub_A4')") == 128)
+check("a game ring: loaded from the game's materials (LoadAsset)", h.ev("nring('hub_B2')") == 1
+      and "/Game/Particles/Materials/M_Portal_Garden.M_Portal_Garden" in list(h.ev("LOADS").values()))
+check("... the plane sized so the ring is seen at the design's size (1.4 m / 0.56 fill = 2.5 m plane)",
+      abs(h.ev("ring('hub_B2').scale.X") - 2.5) < 1e-9 and abs(h.ev("ring('hub_B2').scale.Y") - 2.5) < 1e-9)
+check("... the pad's own look hidden behind it", h.ev("find('hub_B2').ParticleLoop.visible") is False)
+check("... no height set: its bottom 28 cm above the pad (centre 98 cm)", abs(h.ev("ring('hub_B2').loc.Z") - 98) < 1e-9)
+check("a game ring with no size: as seen in the stills (Door material 0.79 x 1.8 m = 1.42 m; plane 1.8 m)",
+      abs(h.ev("ring('hub_B1').scale.X") - 1.8) < 1e-9 and h.has("ring M_WorldPortal_Warehouse, 1.42 x 1.42 m (plane 1.80 x 1.80 m)"))
+check("no tint: grey (each colour at its own grey level x 1)", all(abs(h.ev("ring('hub_B4').mat.vec.%s.R" % k) - g) < 1e-9
+      and abs(h.ev("ring('hub_B4').mat.vec.%s.B" % k) - g) < 1e-9 for k, g in GEO_GREY.items()))
+check("... logged as grey", h.has("ring MI_GeoDoor_Pri, 1.75 x 3.00 m, grey"))
+check("a Geo ring with no height: its bottom 28 cm above the pad (Door 3 m: centre 178)", h.ev("height('hub_B4')") == 178 and h.ev("ring('hub_B4').scale.Y") == 3)
 
 print("=== names and fields that can't be used")
-h = Hub(portals(P("A-3", "train_start", "Nobody"), P("A-4", "train_start", "Ringless"), P("B-1", "train_start", "Broken")), DESIGNS)
-check("an unknown design name: logged, the default look", h.has("design 'Nobody' is not in designs.lua; using the default look")
-      and h.ev("look('hub_A3')") == "/Game/Particles/Niagara_Portal.Niagara_Portal")
-check("look = none with no ring: logged, the default look stays visible", h.has("design 'Ringless' hides the look") and h.ev("find('hub_A4').ParticleLoop.visible") is True)
-check("bad fields are named in the log and ignored", h.has("design 'Broken': ignored what can't be read: look, height, scale, ring"),
-      [l for l in h.logs() if "Broken" in l])
-check("... the portal still spawns with the default look and no ring", h.ev("nring('hub_B1')") == 0 and h.ev("look('hub_B1')") == "/Game/Particles/Niagara_Portal.Niagara_Portal")
+h = Hub(portals(P("A-3", "train_start", "Nobody"), P("A-4", "train_start", "Ringless"), P("B-1", "train_start", "Broken"),
+                P("B-2", "train_start", "Night Arch"), P("B-4", "train_start", "Half Bad"), P("C-1", "train_start", "Old Style")), DESIGNS)
+check("an unknown design name: logged, the default look", h.has("design 'Nobody' is not in designs.lua; using the default look") and h.ev("look('hub_A3')") == DEF)
+check("a design with no ring: logged, the default look stays visible", h.has("design 'Ringless' has no ring") and h.ev("find('hub_A4').ParticleLoop.visible") is True
+      and h.ev("nring('hub_A4')") == 0)
+check("an unknown ring: logged, the default look", h.has("design 'Broken' has a ring the hub doesn't know ('Spiral_Big')") and h.ev("nring('hub_B1')") == 0)
+check("the Night Realm arch is not a ring the hub draws (LuciDin, 16 Nov)", h.has("('M_Portal_Arch')") and h.ev("nring('hub_B2')") == 0)
+check("bad fields are named and ignored; the ring is still drawn", h.has("design 'Half Bad': ignored: height, size, tint") and h.ev("nring('hub_B4')") == 1
+      and h.ev("ring('hub_B4').scale.X") == 1.8, [l for l in h.logs() if "Half Bad" in l])
+check("old look / scale / hide fields are ignored (designs are rings only)", h.has("design 'Old Style': ignored: look (designs are rings only), scale")
+      and h.ev("nring('hub_C1')") == 1 and h.ev("look('hub_C1')") == DEF and h.ev("find('hub_C1').ParticleLoop.scale") is None
+      and len(list(h.ev("find('hub_C1').ParticleLoop.hidden").values())) == 0)
 h = Hub(portals(P("A-3", "train_start", "Cordona Arch")), "return { oops = ")
 check("a broken designs.lua: logged, no designs, the portal gets the default look", h.has("designs.lua can't be read") and h.ev("nring('hub_A3')") == 0
-      and h.ev("look('hub_A3')") == "/Game/Particles/Niagara_Portal.Niagara_Portal")
+      and h.ev("look('hub_A3')") == DEF)
 h = Hub(portals(P("A-3", "train_start", "Cordona Arch")), None)
 check("no designs.lua at all: no error, 0 designs, the default look", h.has("0 saved design(s)") and h.ev("nring('hub_A3')") == 0)
 h = Hub(portals(P("A-3", "train_start", "Cordona Arch")), DESIGNS, bom=True)
@@ -271,17 +283,16 @@ check("a designs.lua saved with a BOM is still read", h.ev("nring('hub_A3')") ==
 
 print("=== MHEs and manual portals inherit their portal's design")
 MHE = '{ anteverse_a_start = { 119300, 330300, 2300, 90 }, train_start = { 334000, 12000, 900, 0 }, H_Cabin_Start = { 1, 2, 3, 0 } }'
-h = Hub(portals(P("A-3", "anteverse_a_start", "Cordona Arch", ', lightColor = { 1, 0.5, 0 }'), P("A-4", "train_start", "Big Red", ', exits = "manual"')), DESIGNS, mhe=MHE)
+h = Hub(portals(P("A-3", "anteverse_a_start", "Cordona Arch", ', lightColor = { 1, 0.5, 0 }'), P("A-4", "train_start", "Garden Ring", ', exits = "manual"')), DESIGNS, mhe=MHE)
 check("the standalone MHE leads to its hub portal", h.ev("find('hub_mhe_anteverse_a_start').DestinationTeleporterID:ToString()") == "hub_A3")
 check("... and takes its design: the Geo ring, look hidden", h.ev("nring('hub_mhe_anteverse_a_start')") == 1
       and h.ev("find('hub_mhe_anteverse_a_start').ParticleLoop.visible") is False)
 check("... at the design's mheHeight (150 cm, the Door rule)", h.ev("height('hub_mhe_anteverse_a_start')") == 150)
 check("... with its portal's pad light", h.ev("find('hub_mhe_anteverse_a_start').PointLight.color.G") == 0.5)
-check("a mode-4 manual portal (that portal's MHE) takes the portal's design, scale and height",
-      h.ev("look('hub_A4_manual')") == FR and h.ev("find('hub_A4_manual').ParticleLoop.scale.X") == 1.5 and h.ev("height('hub_A4_manual')") == 108)
+check("a mode-4 manual portal (that portal's MHE) takes the portal's ring and height",
+      h.ev("nring('hub_A4_manual')") == 1 and abs(h.ev("ring('hub_A4_manual').scale.X") - 2.5) < 1e-9 and abs(h.ev("height('hub_A4_manual')") - 98) < 1e-9)
 check("an MHE with no hub portal (home or failsafe-bound): the default look at its sheet height",
-      h.ev("look('hub_mhe_H_Cabin_Start')") == "/Game/Particles/Niagara_Portal.Niagara_Portal" and h.ev("height('hub_mhe_H_Cabin_Start')") == 128
-      and h.ev("nring('hub_mhe_H_Cabin_Start')") == 0)
+      h.ev("look('hub_mhe_H_Cabin_Start')") == DEF and h.ev("height('hub_mhe_H_Cabin_Start')") == 128 and h.ev("nring('hub_mhe_H_Cabin_Start')") == 0)
 h = Hub(portals(P("A-3", "anteverse_a_start", FR)), DESIGNS, mhe=MHE)
 check("an MHE behind a plain-look portal inherits that look and its height", h.ev("look('hub_mhe_anteverse_a_start')") == FR
       and h.ev("height('hub_mhe_anteverse_a_start')") == 108)
@@ -290,8 +301,7 @@ print("=== the pak is missing")
 h = Hub(portals(P("A-3", "train_start", "Cordona Arch"), P("A-4", "train_start", "Tall Door"), P("B-1", "train_start", "Garden Ring")), DESIGNS, pak=False)
 check("no Geo ring is added and our pak is never asked for (no GetAsset)", h.ev("nring('hub_A3')") == 0 and h.ev("nring('hub_A4')") == 0
       and len(list(h.ev("GETASSET").values())) == 0)
-check("the pads keep their look (not hidden): the default look shows", h.ev("find('hub_A3').ParticleLoop.visible") is True
-      and h.ev("look('hub_A3')") == "/Game/Particles/Niagara_Portal.Niagara_Portal")
+check("the pads keep their look (not hidden): the default look shows", h.ev("find('hub_A3').ParticleLoop.visible") is True and h.ev("look('hub_A3')") == DEF)
 check("one line names the missing pak, not one per pad", h.count("PortalHubLooks_P (.pak / .ucas / .utoc) is not in Content\\Paks\\~mods") == 1)
 check("a game ring still works without our pak", h.ev("nring('hub_B1')") == 1)
 n = h.n(); h.ex("KEYS.NUM_ONE()"); h.pump()
@@ -302,11 +312,14 @@ check("pak files there but the ring won't load: logged, no ring, look kept", h.h
 h = Hub(portals(P("A-3", "train_start", "Cordona Arch")), DESIGNS, before="FAIL_COLLISION = true")
 check("collision can't be switched off: the component is removed again, look kept", h.ev("nring('hub_A3')") == 0
       and h.ev("find('hub_A3').comps[1].gone") is True and h.ev("find('hub_A3').ParticleLoop.visible") is True and h.has("ring removed again"))
+h = Hub(portals(P("A-3", "train_start", "Garden Ring")), DESIGNS, before="MISSING_GAME_RING = true")
+check("a game ring that can't be found: logged once, look kept", h.has("the game ring M_Portal_Garden was not found") and h.ev("nring('hub_A3')") == 0
+      and h.ev("find('hub_A3').ParticleLoop.visible") is True)
 
 print("=== designs.lua is read again when the portals spawn")
-h = Hub(portals(P("A-3", "train_start", "Mine")), 'return { Mine = { look = "Niagara_Portal_Friendly_Red" } }')
-check("before: the design's look", h.ev("look('hub_A3')") == FR)
-h.write('return { Mine = { look = "none", ring = "Round_Pri" } }')
+h = Hub(portals(P("A-3", "train_start", "Mine")), 'return { Mine = { ring = "Arch_Con" } }')
+check("before: the first ring", h.ev("ring('hub_A3').scale.X") == 1.0)
+h.write('return { Mine = { ring = "Round_Pri" } }')
 n = h.n(); h.ex("KEYS.NUM_ONE()"); h.pump()
 check("NUMPAD 1 after an edit: 'designs.lua changed' and the new design is drawn", h.has("designs.lua changed (1 design(s))", n) and h.ev("nring('hub_A3')") == 1
       and h.ev("ring('hub_A3').scale.X") == 1.8)
@@ -328,7 +341,7 @@ check("a client without the pak: the host's portal keeps its look, logged", h.ev
 
 print("=== no new object scans, timers or watches")
 base = Hub(portals(P("A-3", "train_start", FR), P("A-4", "anteverse_a_start", FR)), DESIGNS, mhe=MHE)
-des = Hub(portals(P("A-3", "train_start", "Cordona Arch"), P("A-4", "anteverse_a_start", "Big Red")), DESIGNS, mhe=MHE)
+des = Hub(portals(P("A-3", "train_start", "Cordona Arch"), P("A-4", "anteverse_a_start", "Garden Ring")), DESIGNS, mhe=MHE)
 check("designs add no FindAllOf / FindFirstOf calls", base.ev("SCANS") == des.ev("SCANS") and base.ev("FINDFIRST") == des.ev("FINDFIRST"),
       (base.ev("SCANS"), des.ev("SCANS"), base.ev("FINDFIRST"), des.ev("FINDFIRST")))
 check("no new delayed actions or watches", base.ev("GAME_DELAYS") == des.ev("GAME_DELAYS") and base.ev("n_notify()") == des.ev("n_notify()"))
@@ -346,36 +359,34 @@ check("the design code calls no FindAllOf / FindFirstOf / ExecuteWithDelay / Not
 print("=== what the editor writes, the hub reads")
 sys.path.insert(0, os.path.join(ROOT, "tools", "PortalHubConfig"))
 from luaconfig import Design, DesignsFile   # noqa: E402
+import hubdata   # noqa: E402
 df = DesignsFile(os.path.join(TMP, "editor-made.lua"))
-df.add(Design(name="Every Field", look="Niagara_Portal_Friendly_Cyan", ring="Oval_Ren", size=[1.5, 2.25], tint_hex="#3366FF",
-              scene="TC_H_Cabin", scale=[1.2, 1.1, 1.3], height=115, mhe_height=125, hide=["sparks"]))
-df.add(Design(name='Odd "name" here', look="none", ring="M_Portal_Torii"))
+df.add(Design(name="Every Field", ring="Oval_Ren", size=[1.5, 2.25], tint_hex="#3366FF", scene="TC_H_Cabin", height=115, mhe_height=125))
+df.add(Design(name='Odd "name" here', ring="M_Portal_Torii"))
 h = Hub(portals(P("A-3", "anteverse_a_start", "Every Field"), P("A-4", "train_start", 'Odd \\"name\\" here')), df.render(),
         mhe='{ anteverse_a_start = { 119300, 330300, 2300, 90 } }')
-check("an editor-written designs.lua: every field read, nothing ignored", not h.has("ignored what can't be read") and not h.has("is not in designs.lua"),
+check("an editor-written designs.lua: every field read, nothing ignored", not h.has("ignored:") and not h.has("is not in designs.lua"),
       [l for l in h.logs() if "design" in l][:8])
-check("... ring, size, tint, scene, look scale, height, hidden part all drawn",
-      h.ev("nring('hub_A3')") == 1 and h.ev("ring('hub_A3').scale.X") == 1.5 and h.ev("ring('hub_A3').scale.Y") == 2.25
-      and abs(h.ev("ring('hub_A3').mat.vec.PortalCenterColor2.B") - 1.0) < 1e-9 and h.ev("ring('hub_A3').mat.tex.PortalTexture").endswith("TC_H_Cabin")
-      and h.ev("find('hub_A3').ParticleLoop.scale.Z") == 1.3 and h.ev("height('hub_A3')") == 115
-      and list(h.ev("find('hub_A3').ParticleLoop.hidden").values()) == ["sparks"])
-check("... the look stays visible under the ring (look is not none)", h.ev("find('hub_A3').ParticleLoop.visible") is True)
+check("... ring, size, tint, scene and height drawn", h.ev("nring('hub_A3')") == 1 and h.ev("ring('hub_A3').scale.X") == 1.5
+      and h.ev("ring('hub_A3').scale.Y") == 2.25 and abs(h.ev("ring('hub_A3').mat.vec.PortalCenterColor2.B") - 1.0) < 1e-9
+      and h.ev("ring('hub_A3').mat.tex.PortalTexture").endswith("TC_H_Cabin") and h.ev("height('hub_A3')") == 115)
 check("... its MHE at mheHeight", h.ev("height('hub_mhe_anteverse_a_start')") == 125)
 check("a name with quotes round-trips from the editor to the hub", h.ev("nring('hub_A4')") == 1)
+src_fill = dict(re.findall(r"(M_\w+) = ([\d.]+)", block[block.index("Designs.GAME_RING_FILL = {"):block.index("}", block.index("Designs.GAME_RING_FILL = {"))]))
+check("the hub and the editor know the same game rings, with the same fill",
+      {k: float(v) for k, v in src_fill.items()} == {n: f for n, _, _, f in hubdata.GAME_RINGS}, (src_fill, hubdata.GAME_RINGS))
 
 print("=== the shipped designs.lua and the height sheet")
 shipped = open(os.path.join(HUB, "designs.lua"), "rb").read()
 check("designs.lua: no BOM, LF line ends", not shipped.startswith(b"\xef\xbb\xbf") and b"\r\n" not in shipped)
-h = Hub(portals(P("A-3", "train_start", "Cordona Arch"), P("A-4", "train_start", "Big Friendly Red"), P("B-1", "train_start", "Mall Door")),
+h = Hub(portals(P("A-3", "train_start", "Cordona Arch"), P("A-4", "train_start", "Garden Ring"), P("B-1", "train_start", "Mall Door")),
         shipped.decode("utf-8"))
-check("every shipped example resolves with nothing ignored", not h.has("ignored what can't be read") and not h.has("is not in designs.lua"), h.logs()[:20])
-check("... and they draw (two rings, one scaled look)", h.ev("nring('hub_A3')") == 1 and h.ev("nring('hub_B1')") == 1 and h.ev("find('hub_A4').ParticleLoop.scale.X") == 1.3)
+check("every shipped example resolves with nothing ignored", not h.has("ignored:") and not h.has("is not in designs.lua") and not h.has("no ring"), h.logs()[:20])
+check("... and each draws its ring", h.ev("nring('hub_A3')") == 1 and h.ev("nring('hub_A4')") == 1 and h.ev("nring('hub_B1')") == 1)
 rows = {r["look"]: float(r["LuciDin's height cm"]) for r in csv.DictReader(open(os.path.join(ROOT, "docs", "portal-heights.csv"), encoding="utf-8"))}
-import re
 t = block[block.index("Designs.HEIGHTS = {"):block.index("}", block.index("Designs.HEIGHTS = {"))]   # Designs is a local of main.lua: read the source
 lua_h = {k: float(v) for k, v in re.findall(r"(\w+) = (\d+)", t)}
-check("the hub's height table is LuciDin's sheet (all 32 looks, same cm)", {k: float(v) for k, v in lua_h.items()} == rows,
-      sorted(set(rows.items()) ^ set((k, float(v)) for k, v in lua_h.items())))
+check("the hub's height table is LuciDin's sheet (all 32 looks, same cm)", lua_h == rows, sorted(set(rows.items()) ^ set(lua_h.items())))
 
 print("\n%d/%d passed" % (sum(res), len(res)))
 sys.exit(0 if all(res) else 1)

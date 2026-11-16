@@ -217,35 +217,42 @@ GAME_LOOK_HEIGHT = 158
 LOOK_HEIGHTS = {n: 128 for n in DESIGN_NAMES}
 LOOK_HEIGHTS.update({n: 108 for n in DESIGN_NAMES if n.startswith("Niagara_Portal_Friendly")})
 LOOK_HEIGHTS.update({"Niagara_Portal_Door": 188, "Niagara_Portal_NightRDoor_2": 188, "Niagara_Portal_Garden": 138, "Niagara_Portal_Rift": 158})
-SCALABLE_LOOKS = tuple(n for n in DESIGN_NAMES if n.startswith("Niagara_Portal_Friendly"))     # only Friendly's mesh ring scales (CRD-042)
 # Our 24 Geo rings (CRD-043, the PortalHubLooks_P pak): shape (name, label, starting width and height in metres) x type.
 GEO_SHAPES = [("Arch", "Arched door", 1.0, 2.0), ("Gothic", "Gothic arch", 1.0, 2.0), ("Square", "Square", 1.0, 1.0),
               ("Door", "Door", 1.75, 3.0), ("Round", "Round", 1.8, 1.8), ("Oval", "Oval", 1.4, 2.0)]
 GEO_TYPES = [("Con", "Conchoidal", "swirl, opaque"), ("Col", "Colloform", "swirl over a faint scene"),
              ("Ren", "Reniform", "a window the swirl ripples"), ("Pri", "Prismatic", "a clear window")]
 GEO_SCENE_TYPES = ("Col", "Ren", "Pri")         # Con shows no scene
-# The game's ring materials that work on the mesh ring (CRD-042). All take a tint; the three without a picture take no scene.
-GAME_RINGS = [("M_Portal_Friendly_White", "Friendly White"), ("M_Portal_Friendly", "Friendly"), ("M_Portal_Garden", "Garden"),
-              ("M_Portal_Torii", "Torii"), ("M_Portal_Salem", "Salem"), ("M_Portal_Shadowgate2", "Shadowgate"),
-              ("M_Portal_Shadowgate_Blue", "Shadowgate Blue"), ("M_Portal_Botanical_Green", "Botanical Green"),
-              ("M_Portal_Botanical_Red", "Botanical Red"), ("M_WorldPortal_Warehouse", "Door (the Mall)"), ("M_Portal_Arch", "Night Realm arch")]
+# The game's ring materials on the mesh ring (CRD-042): name, label, shape as seen, and how much of the flat plane it fills. The fill was
+# measured on the 15 Nov stills against the Geo rings (about 45 px per metre; the plane was 1.8 m). A design's size is the ring as seen,
+# so the hub sizes the plane by size / fill (its Designs.GAME_RING_FILL; a test keeps both the same). The Night Realm arch (M_Portal_Arch)
+# draws nothing on the plane and is not offered (LuciDin, 16 Nov). All take a colour; the three without a picture take no scene.
+GAME_RINGS = [("M_Portal_Friendly_White", "Friendly White", "round", 0.56), ("M_Portal_Friendly", "Friendly", "round", 0.56),
+              ("M_Portal_Garden", "Garden", "round", 0.56), ("M_Portal_Torii", "Torii", "round", 0.56),
+              ("M_Portal_Salem", "Salem", "round", 0.89), ("M_Portal_Shadowgate2", "Shadowgate", "round", 0.89),
+              ("M_Portal_Shadowgate_Blue", "Shadowgate Blue", "round", 0.89), ("M_Portal_Botanical_Green", "Botanical Green", "round", 0.56),
+              ("M_Portal_Botanical_Red", "Botanical Red", "round", 0.56), ("M_WorldPortal_Warehouse", "Door (the Mall)", "square", 0.79)]
 GAME_RINGS_NO_SCENE = ("M_Portal_Salem", "M_Portal_Shadowgate2", "M_Portal_Shadowgate_Blue")
-GAME_RING_SIZE = (2.0, 2.0)
+STILL_PLANE_M = 1.8                             # the plane the game-ring stills were shot on
 RING_LIFT_CM = 28                               # a ring with no look and no height stands with its bottom this far above the pad
 # Scenes (cube maps) a ring can show, from the game's own files (CRD-039)
 SCENES = [("TC_Portal_Warehouse", "Furniture Store (the Mall)"), ("TC_Portal_Fog", "Flathill"), ("TC_Portal_Offices", "Facility offices"),
           ("TC_Portal_Anteverse_A", "Far Garden"), ("TC_H_Cabin", "The Cabin"), ("TC_Portal_Alps", "Voussoir"),
           ("TC_Portal_Torii", "Torii"), ("TC_OrangeGlow", "Orange glow"), ("TC_ZagTest", "Zigzag")]
 SCENE_LABELS = dict(SCENES)
-GAME_RING_LABELS = dict(GAME_RINGS)
+GAME_RING_LABELS = {n: label for n, label, _, _ in GAME_RINGS}
+GAME_RING_SHAPE = {n: shape for n, _, shape, _ in GAME_RINGS}
+GAME_RING_FILL = {n: fill for n, _, _, fill in GAME_RINGS}
 GEO_SIZE = {s: (w, h) for s, _, w, h in GEO_SHAPES}
 GEO_SHAPE_LABELS = {s: label for s, label, _, _ in GEO_SHAPES}
 GEO_TYPE_LABELS = {t: label for t, label, _ in GEO_TYPES}
 
-# The scale preview's player: the character capsule's height (2 x its half height). 176 cm = the engine default capsule (88 cm half
-# height), used until the hub's own log line reads the real one in game ("player capsule: half height ..."); then this number is set to it.
-PLAYER_HEIGHT_CM = 176
-PLAYER_HEIGHT_SOURCE = "2 x the character capsule's half height (88 cm, the engine default; to be confirmed by the hub's log line in game)"
+# The scale preview's player: the character capsule's height, 2 x its half height. Read from the game's own files (16 Nov): the player
+# Blueprint Abiotic_PlayerCharacter, its capsule CollisionCylinder, CapsuleHalfHeight = 96 (the cooked file of 21 August, read with
+# UAssetGUI and the game's mappings; crouched 60). The hub logs the same number in game ("player capsule: half height ...") to confirm it.
+PLAYER_HEIGHT_CM = 192
+PLAYER_HEIGHT_SOURCE = ("the player character's capsule, 2 x 96 cm (CapsuleHalfHeight of Abiotic_PlayerCharacter's CollisionCylinder, "
+                        "from the game's files)")
 
 
 def parse_ring(ring):
@@ -253,7 +260,7 @@ def parse_ring(ring):
     m = re.fullmatch(r"([A-Za-z]+)_([A-Za-z]+)", ring or "")
     if m and m.group(1) in GEO_SIZE and m.group(2) in GEO_TYPE_LABELS:
         return ("geo", m.group(1), m.group(2))
-    if re.fullmatch(r"M_[A-Za-z0-9_]+", ring or ""):
+    if ring in GAME_RING_FILL:
         return ("game", ring)
     return None
 
@@ -272,7 +279,16 @@ def ring_size(ring):
     r = parse_ring(ring)
     if r and r[0] == "geo":
         return GEO_SIZE[r[1]]
-    return GAME_RING_SIZE
+    f = round(STILL_PLANE_M * GAME_RING_FILL.get(ring, 1.0), 2)  # a game ring starts at its size in the stills
+    return (f, f)
+
+
+def ring_shape(ring):
+    """The ring's outline as seen: "arch", "gothic", "rect", "round" or "oval"."""
+    r = parse_ring(ring)
+    if r and r[0] == "geo":
+        return {"Arch": "arch", "Gothic": "gothic", "Square": "rect", "Door": "rect", "Round": "round", "Oval": "oval"}[r[1]]
+    return {"square": "rect"}.get(GAME_RING_SHAPE.get(ring, "round"), "round")
 
 
 def ring_takes_scene(ring):
@@ -282,18 +298,6 @@ def ring_takes_scene(ring):
     if r[0] == "geo":
         return r[2] in GEO_SCENE_TYPES
     return ring not in GAME_RINGS_NO_SCENE
-
-
-def look_size(name):
-    """An estimate of a game look's size (width, height) in metres, for the scale preview only. Not measured: it assumes LuciDin set each
-    look's height so its bottom sits about 18 cm above the pad (height = 2 x (sheet height - 18 cm)), with the width from the ring's shape
-    (Friendly and the oval rings narrower, Door and Night Realm door-shaped). The stills (CRD-046) are the check."""
-    h = 2 * (LOOK_HEIGHTS.get(name, GAME_LOOK_HEIGHT) - 18) / 100.0
-    if name == "Niagara_Portal_Rift":
-        h = 2.4                                         # Rift ignores the height setting; a guess
-    ratio = 0.78 if name.startswith(("Niagara_Portal_Friendly", "Niagara_Portal_Salem", "Niagara_Portal_Shadowgate")) else \
-        0.58 if name == "Niagara_Portal_Door" else 0.5 if name == "Niagara_Portal_NightRDoor_2" else 1.0
-    return round(h * ratio, 2), round(h, 2)
 
 
 def design_name_problem(name, taken=()):

@@ -1,7 +1,8 @@
-"""The scale preview's maths (CRD-044): how big a design's portal is next to the player, and where both go in a preview box.
+"""The scale preview's maths (CRD-044): how big a design's ring is next to the player, and where both go in a preview box.
 
 No Tkinter here, so the tests can check it directly. Sizes in metres; the pad's base is taken as the floor the player stands on.
-A ring's size is exact (it is the mesh ring's own scale). A game look's size is an estimate (hubdata.look_size), so the preview says so.
+A design is a ring (LuciDin, 16 Nov), and its size is the ring as seen (for a game ring the hub sizes the plane to match), so the outline
+is exact. The player is hubdata.PLAYER_HEIGHT_CM tall (the game's own capsule).
 """
 from dataclasses import dataclass
 
@@ -12,8 +13,8 @@ import hubdata as hd
 class Extent:
     width: float        # metres
     height: float       # metres
-    centre: float       # metres above the pad: where the look (and the ring) sits
-    exact: bool         # True for a ring (its own size), False for a game look (an estimate)
+    centre: float       # metres above the pad: where the ring sits
+    shape: str          # "arch", "gothic", "rect", "round" or "oval" (hubdata.ring_shape)
     what: str           # one line for the preview's caption
 
     @property
@@ -25,30 +26,21 @@ class Extent:
         return self.centre + self.height / 2
 
 
-def design_height(d):
-    """The height (cm) the hub puts this design at: its own, else the ring rule for look = "none", else the look's sheet height."""
-    if d.height is not None:
-        return d.height
-    if d.look == "none" and d.ring:
-        w, h = ring_dims(d)
-        return h * 50 + hd.RING_LIFT_CM
-    return hd.LOOK_HEIGHTS.get(d.look, hd.GAME_LOOK_HEIGHT)
-
-
 def ring_dims(d):
     return tuple(d.size) if d.size else hd.ring_size(d.ring)
 
 
+def design_height(d):
+    """The height (cm) the hub puts this design at: its own, else the ring's bottom RING_LIFT_CM above the pad."""
+    if d.height is not None:
+        return d.height
+    return ring_dims(d)[1] * 50 + hd.RING_LIFT_CM
+
+
 def extent(d):
-    """The portal's outline for a design (luaconfig.Design): the ring if it has one, else the look (scaled, Friendly only)."""
-    centre = design_height(d) / 100.0
-    if d.ring:
-        w, h = ring_dims(d)
-        return Extent(w, h, centre, True, f"ring {w:.2f} x {h:.2f} m (exact)")
-    w, h = hd.look_size(d.look)
-    if d.scale and d.look in hd.SCALABLE_LOOKS:
-        w, h = w * d.scale[1], h * d.scale[2]           # the look's Y is its width, Z its height (the pad faces along X)
-    return Extent(w, h, centre, False, f"look about {w:.2f} x {h:.2f} m (estimate)")
+    """The ring's outline for a design (luaconfig.Design)."""
+    w, h = ring_dims(d)
+    return Extent(w, h, design_height(d) / 100.0, hd.ring_shape(d.ring), f"ring {w:.2f} x {h:.2f} m")
 
 
 @dataclass
@@ -56,17 +48,17 @@ class Layout:
     scale: float        # pixels per metre
     floor: float        # y of the floor (pixels)
     person: tuple       # (x of the feet's centre, y of the head's top, height in pixels)
-    portal: tuple       # (x0, y0, x1, y1) of the portal's outline
+    portal: tuple       # (x0, y0, x1, y1) of the ring's outline
     pad: tuple          # (x0, x1) of the pad's base on the floor
 
 
 PERSON_W = 0.6          # metres the silhouette takes sideways
 GAP = 0.45              # metres between the player and the pad's edge
-PAD_EXTRA = 0.25        # the pad's base reaches this far past the portal on each side (drawing only)
+PAD_EXTRA = 0.25        # the pad's base reaches this far past the ring on each side (drawing only)
 
 
 def layout(ext, player_cm, box_w, box_h, margin=14, top_room=26):
-    """Fit the player and the portal side by side, to one scale, in a box of box_w x box_h pixels (top_room left free for labels)."""
+    """Fit the player and the ring side by side, to one scale, in a box of box_w x box_h pixels (top_room left free for labels)."""
     player = player_cm / 100.0
     need_h = max(player, ext.top, 0.5) + 0.25
     need_w = PERSON_W + GAP + PAD_EXTRA * 2 + max(ext.width, 0.3)
@@ -82,6 +74,5 @@ def layout(ext, player_cm, box_w, box_h, margin=14, top_room=26):
 
 
 def ratio_text(ext, player_cm):
-    """The portal's height against the player's, in words."""
-    r = ext.height / (player_cm / 100.0)
-    return f"{r:.2f} x the player's height" + ("" if ext.exact else " (estimate)")
+    """The ring's height against the player's, in words."""
+    return f"{ext.height / (player_cm / 100.0):.2f} x the player's height"

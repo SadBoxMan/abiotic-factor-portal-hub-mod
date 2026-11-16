@@ -655,21 +655,53 @@ def ask_text(parent, title, text, initial, check):
     return d.present()
 
 
-def fit_image(root, path, w, h):
-    """A PNG shrunk (or grown) by whole steps to fit w x h, keeping its shape; None if it can't be read."""
+def fit_image(root, path, w, h, background=None):
+    """A PNG resized to fit w x h keeping its shape (the stills are 4:3), with a box filter like scaled_image; None if it can't be read.
+    Very large pictures are first cut down by whole steps so the filter stays quick."""
     try:
-        img = tk.PhotoImage(master=root, file=path)
+        src = tk.PhotoImage(master=root, file=path)
     except tk.TclError:
         return None
-    iw, ih = img.width(), img.height()
-    if iw > w or ih > h:
-        k = max(-(-iw // w), -(-ih // h))
-        img = img.subsample(k, k)
-    else:
-        k = max(1, min(w // max(1, iw), h // max(1, ih)))
-        if k > 1:
-            img = img.zoom(k, k)
+    if src.width() > 4 * w or src.height() > 4 * h:
+        k = max(src.width() // (2 * w), src.height() // (2 * h), 1)
+        src = src.subsample(k, k)
+    iw, ih = src.width(), src.height()
+    f = min(w / iw, h / ih)
+    tw, th = max(1, int(iw * f)), max(1, int(ih * f))
+    if (tw, th) == (iw, ih):
+        return src
+    rows = [r.split() for r in root.tk.splitlist(src.tk.call(src, "data", "-background", background or T["crt"]))]
+    rgb = [[(int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16)) for c in r] for r in rows]
+    out = []
+    for y in range(th):
+        y0, y1 = y * ih // th, max(y * ih // th + 1, (y + 1) * ih // th)
+        line = []
+        for x in range(tw):
+            x0, x1 = x * iw // tw, max(x * iw // tw + 1, (x + 1) * iw // tw)
+            cells = [rgb[j][i] for j in range(y0, y1) for i in range(x0, x1)]
+            n = len(cells)
+            line.append("#{:02x}{:02x}{:02x}".format(*(sum(c[k] for c in cells) // n for k in range(3))))
+        out.append("{" + " ".join(line) + "}")
+    img = tk.PhotoImage(master=root, width=tw, height=th)
+    img.put(" ".join(out))
     return img
+
+
+def tint_image(root, img, hexv):
+    """A copy of a (grey) still with every pixel multiplied by the colour, as the game tints a grey ring (grey x RGB)."""
+    r, g, b = (int(hexv[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+    w, h = img.width(), img.height()
+    rows = [row.split() for row in root.tk.splitlist(img.tk.call(img, "data"))]
+    out = []
+    for row in rows:
+        line = []
+        for c in row:
+            v = (int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16))
+            line.append("#{:02x}{:02x}{:02x}".format(int(v[0] * r), int(v[1] * g), int(v[2] * b)))
+        out.append("{" + " ".join(line) + "}")
+    new = tk.PhotoImage(master=root, width=w, height=h)
+    new.put(" ".join(out))
+    return new
 
 
 def arch_points(x0, y0, x1, y1, gothic=False):
@@ -1055,65 +1087,28 @@ class App:
         self.d_title.pack(fill="x")
         self.d_used = tk.Label(f, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w", justify="left", wraplength=px(560))
         self.d_used.pack(fill="x")
-        self.section(f, "BASE LOOK", "The pad's own look (one of the game's particle effects), or None to show only the ring.")
-        row = tk.Frame(f, bg=T["panel"])
-        row.pack(fill="x")
-        self.d_look = Drop(row, self.d_look_items, self.d_pick_look)
-        self.d_look.pack(side="left", fill="x", expand=True)
-        self.d_fx = Btn(row, "EFFECTS", self.d_effects)
-        self.d_fx.pack(side="left", padx=(px(6), 0))
-        Tip(self.d_fx, "Switch parts of this look off, for this design only.")
-        self.section(f, "LOOK SCALE  X / Y / Z", "The look's own size. Only the Friendly looks change size in the game (their ring is a 3D shape); "
-                                                "the others keep theirs, so this is off for them. Y is the width, Z the height, X the depth.")
-        row = tk.Frame(f, bg=T["panel"])
-        row.pack(fill="x")
-        self.d_scale = []
-        for i, axis in enumerate("XYZ"):
-            tk.Label(row, text=axis, bg=T["panel"], fg=T["dim"], font=font(9, True)).pack(side="left", padx=(0 if i == 0 else px(10), px(3)))
-            s = Stepper(row, 0.1, 5.0, 0.05, 2, lambda v, k=i: self.d_scale_set(k, v), T["panel"])
-            s.pack(side="left")
-            self.d_scale.append(s)
-        self.d_scale_note = tk.Label(row, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w")
-        self.d_scale_note.pack(side="left", padx=(px(10), 0))
-        self.section(f, "HEIGHT ABOVE THE PAD  (CM)", "Where the look and the ring sit, measured to their centre. Left on the look's usual height, "
-                                                     "it follows LuciDin's height sheet for that look. An MHE takes this height too, unless it has its own (useful for Door).")
-        row = tk.Frame(f, bg=T["panel"])
-        row.pack(fill="x")
-        self.d_height = Stepper(row, 0, 500, 1, 0, self.d_height_set, T["panel"])
-        self.d_height.pack(side="left")
-        self.d_height_auto = Btn(row, "USUAL HEIGHT", self.d_height_reset, small=True)
-        self.d_height_auto.pack(side="left", padx=(px(8), 0))
-        Tip(self.d_height_auto, "Back to the look's usual height (it then follows the height sheet).")
-        self.d_height_note = tk.Label(row, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w")
-        self.d_height_note.pack(side="left", padx=(px(8), 0))
-        row = tk.Frame(f, bg=T["panel"])
-        row.pack(fill="x", pady=(px(4), 0))
-        self.d_mhe_btn = Btn(row, "", self.d_mhe_toggle, small=True)
-        self.d_mhe_btn.pack(side="left")
-        Tip(self.d_mhe_btn, "The height on this portal's Manual Hub Exit (MHE): the same as the portal, or its own.")
-        self.d_mhe = Stepper(row, 0, 500, 1, 0, self.d_mhe_set, T["panel"])
-        self.d_mhe.pack(side="left", padx=(px(8), 0))
-        self.section(f, "RING", "A ring drawn on the pad: one of our 24 Geo rings (6 shapes x 4 types, from the Portal Hub's content pak) or one of the game's "
-                               "ring materials. With a ring, the look can be None, so only the ring shows.")
+        self.section(f, "RING", "The portal: one of our 24 Geo rings (6 shapes x 4 types, from the Portal Hub's content pak) or one of the game's "
+                               "ring materials. The pad's own look is hidden behind it.")
         self.d_ring = Drop(f, self.d_ring_items, self.d_pick_ring)
         self.d_ring.pack(fill="x")
-        self.section(f, "RING SIZE  WIDTH x HEIGHT  (METRES)", "The ring's size in metres; it keeps its shape at any size.")
+        self.section(f, "SIZE  WIDTH x HEIGHT  (METRES)", "The ring's size as you see it, in metres; it keeps its shape at any size.")
         row = tk.Frame(f, bg=T["panel"])
         row.pack(fill="x")
         self.d_size = []
         for i, axis in enumerate(("W", "H")):
             tk.Label(row, text=axis, bg=T["panel"], fg=T["dim"], font=font(9, True)).pack(side="left", padx=(0 if i == 0 else px(10), px(3)))
-            s = Stepper(row, 0.1, 20.0, 0.05, 2, lambda v, k=i: self.d_size_set(k, v), T["panel"])
-            s.pack(side="left")
-            self.d_size.append(s)
-        self.d_size_reset_btn = Btn(row, "SHAPE'S SIZE", self.d_size_reset, small=True)
+            st = Stepper(row, 0.1, 20.0, 0.05, 2, lambda v, k=i: self.d_size_set(k, v), T["panel"])
+            st.pack(side="left")
+            self.d_size.append(st)
+        self.d_size_reset_btn = Btn(row, "STARTING SIZE", self.d_size_reset, small=True)
         self.d_size_reset_btn.pack(side="left", padx=(px(10), 0))
-        self.section(f, "RING COLOUR", "Tints the ring: its own colours (the first box), a preset, or ... for any colour.")
+        Tip(self.d_size_reset_btn, "Back to the ring's starting size (a Geo shape's own size; a game ring's size in its still).")
+        self.section(f, "COLOUR", "The ring's colour. It is grey until you pick one (the first box); the still shows it in the colour you pick.")
         sw = tk.Frame(f, bg=T["panel"])
         sw.pack(fill="x")
         self.d_swatches = {}
-        for label, hexv in [("The ring's own colours", "")] + hd.LIGHT_PRESETS:
-            w = tk.Label(sw, text="-" if not hexv else "", bg=hexv or T["crt"], fg=T["crt_fg"], width=2, font=font(9), highlightthickness=2, cursor="hand2")
+        for label, hexv in [("Grey (the default)", "")] + hd.LIGHT_PRESETS:
+            w = tk.Label(sw, text="", bg=hexv or "#8c8c8c", fg=T["crt_fg"], width=2, font=font(9), highlightthickness=2, cursor="hand2")
             w.pack(side="left", padx=(0, px(3)))
             w.bind("<Button-1>", lambda e, h=hexv: self.d_pick_tint(h))
             Tip(w, label)
@@ -1126,6 +1121,24 @@ class App:
                                                 "(Geo Colloform, Reniform and Prismatic, and most game rings).")
         self.d_scene = Drop(f, self.d_scene_items, self.d_pick_scene)
         self.d_scene.pack(fill="x")
+        self.section(f, "HEIGHT ABOVE THE PAD  (CM)", "Where the ring's centre sits. Left on its usual place, the ring stands with its bottom "
+                                                     f"{hd.RING_LIFT_CM} cm above the pad. An MHE takes this height too, unless it has its own.")
+        row = tk.Frame(f, bg=T["panel"])
+        row.pack(fill="x")
+        self.d_height = Stepper(row, 0, 500, 1, 0, self.d_height_set, T["panel"])
+        self.d_height.pack(side="left")
+        self.d_height_auto = Btn(row, "USUAL PLACE", self.d_height_reset, small=True)
+        self.d_height_auto.pack(side="left", padx=(px(8), 0))
+        Tip(self.d_height_auto, f"Back to the usual place: the ring's bottom {hd.RING_LIFT_CM} cm above the pad, whatever its size.")
+        self.d_height_note = tk.Label(row, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w")
+        self.d_height_note.pack(side="left", padx=(px(8), 0))
+        row = tk.Frame(f, bg=T["panel"])
+        row.pack(fill="x", pady=(px(4), 0))
+        self.d_mhe_btn = Btn(row, "", self.d_mhe_toggle, small=True)
+        self.d_mhe_btn.pack(side="left")
+        Tip(self.d_mhe_btn, "The height on this portal's Manual Hub Exit (MHE): the same as the portal, or its own.")
+        self.d_mhe = Stepper(row, 0, 500, 1, 0, self.d_mhe_set, T["panel"])
+        self.d_mhe.pack(side="left", padx=(px(8), 0))
         self.d_msg = tk.Label(f, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w", justify="left", wraplength=px(560))
         self.d_msg.pack(fill="x", pady=(px(8), 0))
         self.d_empty = tk.Label(main, text="No saved designs yet.\n\nClick NEW to make one. A design is a look, a ring, colours, sizes and a height "
@@ -1346,9 +1359,7 @@ class App:
         """The ring colour on a slot card: a design's tint, else its look's tint; a game look's own tint."""
         d = self.designs.get(value) if self.is_saved_design(value) else None
         if d is not None:
-            if d.ring and d.tint_hex:
-                return d.tint_hex
-            return hd.LOOK_TINTS.get(d.look, T["accent"])
+            return d.tint_hex or "#B4B4B4"                 # a design with no colour is grey, as in the game
         return hd.LOOK_TINTS.get(hd.design_name(value), T["crt_fg"])
 
     def dest_problem(self, p):
@@ -1712,8 +1723,7 @@ class App:
             txt = tk.Frame(row, bg=bg)
             txt.pack(side="left", fill="x", expand=True)
             users = self.d_users(name)
-            sub = ("kept as written" if d.raw else hd.ring_label(d.ring) if d.ring else hd.design_label(d.look) if d.look != "none" else "no look") \
-                + (f"  |  {', '.join(users)}" if users else "")
+            sub = ("kept as written" if d.raw else hd.ring_label(d.ring)) + (f"  |  {', '.join(users)}" if users else "")
             a = tk.Label(txt, text=name, bg=bg, fg=T["on_accent"] if hot else T["crt_fg"], font=font(10), anchor="w")
             b = tk.Label(txt, text=sub, bg=bg, fg=T["on_accent"] if hot else T["crt_dim"], font=font(8), anchor="w")
             a.pack(fill="x")
@@ -1726,64 +1736,48 @@ class App:
         """Put a design's values in the form (no change is made here)."""
         self.guard = True
         on = self.d_editable() and not d.raw
+        known = hd.parse_ring(d.ring) is not None
         self.d_title.configure(text=d.name)
         users = self.d_users(d.name)
         self.d_used.configure(text=("Used by " + ", ".join(users) + "." if users else "Not used by any slot yet: pick it in a slot's PORTAL LOOK list.")
                               + (f"  Also in designs.lua, kept as written: {', '.join(d.extras)}." if d.extras else ""))
-        self.d_look.show(self.d_look_label(d.look), d.look)
-        self.d_look.set_enabled(on)
-        self.d_look.set_bad(d.look == "none" and not d.ring)
-        n = len(d.hide)
-        self.d_fx.configure(text=f"EFFECTS ({n} OFF)" if n else "EFFECTS")
-        self.d_fx.set_enabled(on and d.look != "none" and bool(hd.DESIGN_PARTS.get(d.look)))
-        scalable = d.look in hd.SCALABLE_LOOKS
-        for i, s in enumerate(self.d_scale):
-            s.set(d.scale[i] if d.scale else 1.0)
-            s.set_enabled(on and scalable)
-        self.d_scale_note.configure(text="" if scalable else "Friendly looks only")
-        h = pv.design_height(d)
-        self.d_height.set(h)
-        self.d_height.set_enabled(on)
-        self.d_height_auto.set_enabled(on and d.height is not None)
-        self.d_height_note.configure(text="set for this design" if d.height is not None else
-                                     ("the ring's usual place" if d.look == "none" and d.ring else "the look's usual height"))
-        self.d_mhe_btn.configure(text="MHE: OWN HEIGHT" if d.mhe_height is not None else "MHE: SAME HEIGHT")
-        self.d_mhe_btn.set_enabled(on)
-        self.d_mhe.set(d.mhe_height if d.mhe_height is not None else h)
-        self.d_mhe.set_enabled(on and d.mhe_height is not None)
-        self.d_ring.show(hd.ring_label(d.ring), d.ring or "")
+        self.d_ring.show(hd.ring_label(d.ring), d.ring)
         self.d_ring.set_enabled(on)
-        self.d_ring.set_bad(bool(d.ring) and hd.parse_ring(d.ring) is None)
-        w, hh = pv.ring_dims(d) if d.ring else (1.0, 1.0)
+        self.d_ring.set_bad(not known)
+        w, hh = pv.ring_dims(d) if known else (1.0, 1.0)
         self.d_size[0].set(w)
         self.d_size[1].set(hh)
-        for s in self.d_size:
-            s.set_enabled(on and bool(d.ring))
-        self.d_size_reset_btn.set_enabled(on and bool(d.ring))
+        for st in self.d_size:
+            st.set_enabled(on and known)
+        self.d_size_reset_btn.set_enabled(on and known)
         tint = d.tint_hex.upper()
         for k, w2 in self.d_swatches.items():
-            w2.configure(highlightbackground=T["accent"] if k == tint and d.ring else T["line"], cursor="hand2" if on and d.ring else "arrow")
-        if tint and tint not in self.d_swatches and d.ring:
+            w2.configure(highlightbackground=T["accent"] if k == tint else T["line"], cursor="hand2" if on else "arrow")
+        if tint and tint not in self.d_swatches:
             self.d_custom_sw.configure(bg=tint, fg=T["on_accent"], highlightbackground=T["accent"])
         else:
-            self.d_custom_sw.configure(bg=T["panel"], fg=T["fg"] if on and d.ring else T["line"], highlightbackground=T["line"])
+            self.d_custom_sw.configure(bg=T["panel"], fg=T["fg"] if on else T["line"], highlightbackground=T["line"])
         takes = hd.ring_takes_scene(d.ring)
-        self.d_scene.show(hd.SCENE_LABELS.get(d.scene, d.scene) if d.scene else ("The ring's own scene" if takes else
-                          ("Pick a ring first" if not d.ring else "This ring shows no scene")), d.scene)
+        self.d_scene.show(hd.SCENE_LABELS.get(d.scene, d.scene) if d.scene else ("The ring's own scene" if takes else "This ring shows no scene"), d.scene)
         self.d_scene.set_enabled(on and takes)
+        h = pv.design_height(d) if known else hd.RING_LIFT_CM + 50
+        self.d_height.set(h)
+        self.d_height.set_enabled(on and known)
+        self.d_height_auto.set_enabled(on and d.height is not None)
+        self.d_height_note.configure(text="set for this design" if d.height is not None else f"usual place: bottom {hd.RING_LIFT_CM} cm above the pad")
+        self.d_mhe_btn.configure(text="MHE: OWN HEIGHT" if d.mhe_height is not None else "MHE: SAME HEIGHT")
+        self.d_mhe_btn.set_enabled(on and known)
+        self.d_mhe.set(d.mhe_height if d.mhe_height is not None else h)
+        self.d_mhe.set_enabled(on and d.mhe_height is not None)
         notes = []
         if d.raw:
             notes.append("This design holds a value the editor can't read, so it is kept exactly as written (rename and delete still work). Edit it in designs.lua.")
-        if d.look == "none" and not d.ring:
-            notes.append("No look and no ring: the hub keeps the default look. Pick a ring, or a look.")
-        rp = hd.parse_ring(d.ring)
-        if rp and rp[0] == "geo":
-            notes.append("Geo rings come from the Portal Hub's content pak (PortalHubLooks_P in Content\\Paks\\~mods). Without it, the portal keeps its look.")
-        self.d_msg.configure(text="  ".join(notes), fg=T["warn"] if d.raw or (d.look == "none" and not d.ring) else T["dim"])
+        if not known:
+            notes.append("This ring isn't one the hub draws, so its portals keep the default look. Pick a ring.")
+        elif hd.parse_ring(d.ring)[0] == "geo":
+            notes.append("Geo rings come from the Portal Hub's content pak (PortalHubLooks_P in Content\\Paks\\~mods). Without it, the portal keeps its default look.")
+        self.d_msg.configure(text="  ".join(notes), fg=T["warn"] if d.raw or not known else T["dim"])
         self.guard = False
-
-    def d_look_label(self, look):
-        return "None (only the ring shows)" if look == "none" else hd.design_label(look) if look in hd.DESIGN_NAMES else "Custom: " + look
 
     def d_pick(self, name):
         self.commit_focus()
@@ -1813,7 +1807,8 @@ class App:
     def d_new(self):
         if not self.d_editable():
             return
-        d = self.designs.add(Design(name=self.d_unique("New design")))
+        first = f"{hd.GEO_SHAPES[0][0]}_{hd.GEO_TYPES[1][0]}"             # Arch_Col: a ring to start from
+        d = self.designs.add(Design(name=self.d_unique("New design"), ring=first, size=list(hd.ring_size(first))))
         self.design_sel = d.name
         self.refresh_designer()
         self.update_state()
@@ -1852,16 +1847,15 @@ class App:
         if d is None or not self.d_editable():
             return
         users = self.d_users(d.name)
-        fallback = hd.design_path(d.look) if d.look in hd.DESIGN_NAMES else hd.DEFAULT_DESIGN
         q = f"Delete the design '{d.name}'? This can't be undone once saved."
         if users:
             q += (f"\n\n{', '.join(users)} {'uses' if len(users) == 1 else 'use'} it; {'it' if len(users) == 1 else 'they'} will show "
-                  f"{hd.design_label(hd.design_name(fallback))} instead.")
+                  "the Default Portal look instead.")
         if not ask(self.root, "Delete design", q, [("DELETE", 1), ("CANCEL", 0)]):
             return
         for p in self.cfg.portals.values():
             if p.design == d.name:
-                p.design = fallback
+                p.design = hd.DEFAULT_DESIGN
         names = self.designs.names()
         i = names.index(d.name)
         self.designs.remove(d.name)
@@ -1872,40 +1866,6 @@ class App:
         self.refresh_designer()
         self.refresh_inspector()
         self.update_state()
-
-    def d_look_items(self):
-        items = [("No look", None, None), ("None (only the ring shows)", "needs a ring", "none"), ("Game looks", None, None)]
-        items += [(label, f"{hd.LOOK_HEIGHTS[n]} cm", n) for label, n in ((hd.design_label(n), n) for n in hd.DESIGN_NAMES)]
-        return items
-
-    def d_pick_look(self, look):
-        d = self.design()
-        if d is None or d.raw:
-            return
-        d.look = look
-        if look not in hd.SCALABLE_LOOKS:
-            d.scale = None                               # only the Friendly looks scale: nothing left over in the file
-        d.hide = [p for p in d.hide if p in hd.DESIGN_PARTS.get(look, [])]
-        self.d_changed()
-
-    def d_effects(self):
-        d = self.design()
-        if d is None or d.raw or d.look == "none":
-            return
-
-        def done(off):
-            d.hide = off
-        if EffectsDialog(self.root, self, hd.design_path(d.look), hd.design_label(d.look), hidden=d.hide, on_ok=done).present():
-            self.d_changed()
-
-    def d_scale_set(self, axis, v):
-        d = self.design()
-        if self.guard or d is None or d.raw:
-            return
-        sc = list(d.scale) if d.scale else [1.0, 1.0, 1.0]
-        sc[axis] = v
-        d.scale = sc
-        self.d_changed(refill=False)
 
     def d_height_set(self, v):
         d = self.design()
@@ -1942,34 +1902,30 @@ class App:
         self.d_changed(refill=False)
 
     def d_ring_items(self):
-        items = [("No ring", None, None), ("No ring", "the look only", "")]
+        items = []
         for s, slabel, w, h in hd.GEO_SHAPES:
             items.append((f"Geo {slabel}  ({w:g} x {h:g} m)", None, None))
             items += [(f"Geo {slabel} - {tlabel}", what, f"{s}_{t}") for t, tlabel, what in hd.GEO_TYPES]
         items.append(("The game's rings", None, None))
-        items += [(label, "game ring", name) for name, label in hd.GAME_RINGS]
+        items += [(label, f"game ring, {shape}", name) for name, label, shape, _ in hd.GAME_RINGS]
         return items
 
     def d_pick_ring(self, ring):
         d = self.design()
-        if d is None or d.raw:
+        if d is None or d.raw or not ring:
             return
         old, new = hd.parse_ring(d.ring), hd.parse_ring(ring)
-        same_shape = bool(d.size) and old is not None and new is not None and (
-            (old[0] == new[0] == "geo" and old[1] == new[1]) or old[0] == new[0] == "game")     # game rings all use the plane
+        same_shape = bool(d.size) and old is not None and new is not None and old[0] == new[0] == "geo" and old[1] == new[1]
         d.ring = ring
-        if ring:
-            if not same_shape:
-                d.size = list(hd.ring_size(ring))       # a new shape starts at its own size; another type of the same shape keeps the size
-            if not hd.ring_takes_scene(ring):
-                d.scene = ""
-        else:
-            d.size, d.tint_hex, d.scene = None, "", ""
+        if not same_shape:
+            d.size = list(hd.ring_size(ring))       # another ring starts at its own size; another type of the same Geo shape keeps the size
+        if not hd.ring_takes_scene(ring):
+            d.scene = ""
         self.d_changed()
 
     def d_size_set(self, i, v):
         d = self.design()
-        if self.guard or d is None or d.raw or not d.ring:
+        if self.guard or d is None or d.raw or hd.parse_ring(d.ring) is None:
             return
         size = list(pv.ring_dims(d))
         size[i] = v
@@ -1978,21 +1934,21 @@ class App:
 
     def d_size_reset(self):
         d = self.design()
-        if d is None or d.raw or not d.ring:
+        if d is None or d.raw or hd.parse_ring(d.ring) is None:
             return
         d.size = list(hd.ring_size(d.ring))
         self.d_changed()
 
     def d_pick_tint(self, hexv):
         d = self.design()
-        if d is None or d.raw or not d.ring:
+        if d is None or d.raw:
             return
         d.tint_hex = hexv.upper()
         self.d_changed()
 
     def d_custom_tint(self):
         d = self.design()
-        if d is None or d.raw or not d.ring:
+        if d is None or d.raw:
             return
         _, hexv = colorchooser.askcolor(color=d.tint_hex or None, parent=self.root, title="Ring colour")
         if hexv:
@@ -2010,16 +1966,11 @@ class App:
 
     # ------------- previews
     def preview_names(self, d):
-        """The still files that picture a design, best first: its ring's, then its look's."""
-        names = []
+        """The still file that pictures a design's ring (the stills card's names)."""
         r = hd.parse_ring(d.ring)
-        if r and r[0] == "geo":
-            names.append(f"Geo_{r[1]}_{r[2]}.png")
-        elif r:
-            names.append(d.ring + ".png")
-        if d.look != "none":
-            names.append(d.look + ".png")
-        return names
+        if r is None:
+            return []
+        return [f"Geo_{r[1]}_{r[2]}.png" if r[0] == "geo" else d.ring + ".png"]
 
     def preview_file(self, d):
         for name in self.preview_names(d):
@@ -2043,12 +1994,17 @@ class App:
         path = self.preview_file(d)
         img = None
         if path:
-            if path not in self.d_images:
-                self.d_images[path] = fit_image(self.root, path, W - px(4), H - px(4))
-            img = self.d_images[path]
+            key = (path, d.tint_hex.upper())
+            if key not in self.d_images:
+                base = self.d_images.get((path, ""))
+                if base is None:
+                    base = fit_image(self.root, path, W - px(4), H - px(4))
+                    self.d_images[(path, "")] = base
+                self.d_images[key] = base if base is None or not d.tint_hex else tint_image(self.root, base, d.tint_hex)
+            img = self.d_images[key]
         if img is not None:
             c.create_image(W / 2, H / 2, image=img)
-            self.d_still_note.configure(text=os.path.basename(path) + (" (the look under the ring is not pictured)" if d.ring and d.look != "none" else ""))
+            self.d_still_note.configure(text=os.path.basename(path) + ("  (shown in your colour)" if d.tint_hex else "  (grey: the default)"))
             return
         tint = self.card_tint(d.name)
         r, cy = px(40), H / 2 - px(8)
@@ -2056,11 +2012,14 @@ class App:
         c.create_oval(W / 2 - r * 0.55, cy - r * 0.85, W / 2 + r * 0.55, cy + r * 0.85, outline=tint, dash=(3, 3))
         c.create_text(W / 2, H - px(10), text="NO STILL YET", fill=T["crt_dim"], font=font(9, True))
         names = self.preview_names(d)
-        self.d_still_note.configure(text=("Looked for " + " or ".join(names) + " in the previews folder." if names else "Nothing to picture yet."))
+        self.d_still_note.configure(text=("Looked for " + " or ".join(names) + " in the previews folder." if names else "Pick a ring first."))
 
     def draw_scale(self, d):
         c = self.d_scale_cv
         c.delete("all")
+        if hd.parse_ring(d.ring) is None:
+            self.d_scale_txt.configure(text="Pick a ring to see its size next to the player.")
+            return
         W, H = px(274), px(248)
         ext = pv.extent(d)
         lay = pv.layout(ext, hd.PLAYER_HEIGHT_CM, W, H, margin=px(14), top_room=px(26))
@@ -2076,21 +2035,20 @@ class App:
         c.create_rectangle(lay.pad[0], lay.floor - max(2, s * 0.08), lay.pad[1], lay.floor, fill=T["crt_hi"], outline=T["crt_edge"])   # the pad
         x0, y0, x1, y1 = lay.portal
         tint = self.card_tint(d.name)
-        shape = (hd.parse_ring(d.ring) or ("", ""))[1] if d.ring else ""
-        if shape in ("Square", "Door") or (d.ring and hd.parse_ring(d.ring) and hd.parse_ring(d.ring)[0] == "game"):
-            c.create_rectangle(x0, y0, x1, y1, outline=tint, width=2, dash=() if ext.exact else (4, 3))
-        elif shape in ("Arch", "Gothic"):
-            c.create_line(arch_points(x0, y0, x1, y1, shape == "Gothic"), fill=tint, width=2)
+        if ext.shape == "rect":
+            c.create_rectangle(x0, y0, x1, y1, outline=tint, width=2, tags="ring")
+        elif ext.shape in ("arch", "gothic"):
+            c.create_line(arch_points(x0, y0, x1, y1, ext.shape == "gothic"), fill=tint, width=2, tags="ring")
         else:
-            c.create_oval(x0, y0, x1, y1, outline=tint, width=2, dash=() if ext.exact else (4, 3))
+            c.create_oval(x0, y0, x1, y1, outline=tint, width=2, tags="ring")
         cx = (x0 + x1) / 2
         c.create_line(cx - px(5), (y0 + y1) / 2, cx + px(5), (y0 + y1) / 2, fill=T["crt_dim"])   # the centre (its height)
         feet, top, ph = lay.person
         draw_scientist(c, feet, top, ph, T["crt_hi"], T["crt_fg"])
         c.create_text(px(6), px(6), text=f"player {hd.PLAYER_HEIGHT_CM / 100:.2f} m", anchor="nw", fill=T["crt_fg"], font=font(8))
-        c.create_text(W - px(6), px(6), text=f"portal {ext.width:.2f} x {ext.height:.2f} m", anchor="ne", fill=tint, font=font(8))
-        self.d_scale_txt.configure(text=f"{ext.what}, centre {ext.centre:.2f} m above the pad; {pv.ratio_text(ext, hd.PLAYER_HEIGHT_CM)}."
-                                   + ("" if ext.exact else " A game look's size is estimated; the still shows it as it is."))
+        c.create_text(W - px(6), px(6), text=f"ring {ext.width:.2f} x {ext.height:.2f} m", anchor="ne", fill=tint, font=font(8))
+        self.d_scale_txt.configure(text=f"{ext.what}, centre {ext.centre:.2f} m above the pad; {pv.ratio_text(ext, hd.PLAYER_HEIGHT_CM)}. "
+                                   f"Player: the game's own capsule, {hd.PLAYER_HEIGHT_CM / 100:.2f} m.")
 
     # ------------- hub exits tab
     def mhe_rows(self):
