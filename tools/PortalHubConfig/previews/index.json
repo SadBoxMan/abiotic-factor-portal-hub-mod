@@ -201,206 +201,240 @@
    "key": "Geo_Arch_Con",
    "file": "Geo_Arch_Con.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Arch_Col",
    "file": "Geo_Arch_Col.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Arch_Ren",
    "file": "Geo_Arch_Ren.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Arch_Pri",
    "file": "Geo_Arch_Pri.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Gothic_Con",
    "file": "Geo_Gothic_Con.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Gothic_Col",
    "file": "Geo_Gothic_Col.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Gothic_Ren",
    "file": "Geo_Gothic_Ren.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Gothic_Pri",
    "file": "Geo_Gothic_Pri.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Square_Con",
    "file": "Geo_Square_Con.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Square_Col",
    "file": "Geo_Square_Col.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Square_Ren",
    "file": "Geo_Square_Ren.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Square_Pri",
    "file": "Geo_Square_Pri.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Door_Con",
    "file": "Geo_Door_Con.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Door_Col",
    "file": "Geo_Door_Col.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Door_Ren",
    "file": "Geo_Door_Ren.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Door_Pri",
    "file": "Geo_Door_Pri.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Round_Con",
    "file": "Geo_Round_Con.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Round_Col",
    "file": "Geo_Round_Col.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Round_Ren",
    "file": "Geo_Round_Ren.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Round_Pri",
    "file": "Geo_Round_Pri.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Oval_Con",
    "file": "Geo_Oval_Con.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Oval_Col",
    "file": "Geo_Oval_Col.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Oval_Ren",
    "file": "Geo_Oval_Ren.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "Geo_Oval_Pri",
    "file": "Geo_Oval_Pri.png",
    "kind": "geo",
-   "licence": "own ring on game scenery"
+   "licence": "own ring on game scenery",
+   "alpha": true
   },
   {
    "key": "M_Portal_Friendly_White",
    "file": "M_Portal_Friendly_White.png",
    "kind": "ring",
-   "licence": "game screenshot"
+   "licence": "game screenshot",
+   "alpha": true
   },
   {
    "key": "M_Portal_Friendly",
    "file": "M_Portal_Friendly.png",
    "kind": "ring",
-   "licence": "game screenshot"
+   "licence": "game screenshot",
+   "alpha": true
   },
   {
    "key": "M_Portal_Garden",
    "file": "M_Portal_Garden.png",
    "kind": "ring",
-   "licence": "game screenshot"
+   "licence": "game screenshot",
+   "alpha": true
   },
   {
    "key": "M_Portal_Torii",
    "file": "M_Portal_Torii.png",
    "kind": "ring",
-   "licence": "game screenshot"
+   "licence": "game screenshot",
+   "alpha": true
   },
   {
    "key": "M_Portal_Salem",
    "file": "M_Portal_Salem.png",
    "kind": "ring",
-   "licence": "game screenshot"
+   "licence": "game screenshot",
+   "alpha": true
   },
   {
    "key": "M_Portal_Shadowgate2",
    "file": "M_Portal_Shadowgate2.png",
    "kind": "ring",
-   "licence": "game screenshot"
+   "licence": "game screenshot",
+   "alpha": true
   },
   {
    "key": "M_Portal_Shadowgate_Blue",
    "file": "M_Portal_Shadowgate_Blue.png",
    "kind": "ring",
-   "licence": "game screenshot"
+   "licence": "game screenshot",
+   "alpha": true
   },
   {
    "key": "M_Portal_Botanical_Green",
    "file": "M_Portal_Botanical_Green.png",
    "kind": "ring",
-   "licence": "game screenshot"
+   "licence": "game screenshot",
+   "alpha": true
   },
   {
    "key": "M_Portal_Botanical_Red",
    "file": "M_Portal_Botanical_Red.png",
    "kind": "ring",
-   "licence": "game screenshot"
+   "licence": "game screenshot",
+   "alpha": true
   },
   {
    "key": "M_WorldPortal_Warehouse",
    "file": "M_WorldPortal_Warehouse.png",
    "kind": "ring",
-   "licence": "game screenshot"
+   "licence": "game screenshot",
+   "alpha": true
   }
  ],
- "note": "Screenshots from the game (its looks, rings, scenery and cube maps; Geo = our own ring on that scenery), committed and shipped with LuciDin's OK (15 Nov 2026). Made by tools/dev/make_previews.py from the lab's stills run (CRD-046)."
+ "note": "Screenshots from the game (its looks, rings, scenery and cube maps; Geo = our own ring on that scenery), committed and shipped with LuciDin's OK (15 Nov 2026). Made by tools/dev/make_previews.py from the lab's stills run (CRD-046). alpha = a ring shot grey on a green screen with the green keyed out, for the editor to tint (CRD-047)."
 }
