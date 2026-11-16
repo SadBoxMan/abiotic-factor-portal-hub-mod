@@ -51,6 +51,72 @@ def png(path, w, h, rgb=(0x80, 0x80, 0x80)):
         f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
 
 
+def png_rgba(path, w, h, pixel, filters=(0,)):
+    """An RGBA PNG; pixel(x, y) -> (r, g, b, a). Rows use the given filter types in turn (the decoder must undo all five)."""
+    def paeth(a, b, c):
+        pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+        return a if pa <= pb and pa <= pc else b if pb <= pc else c
+    raw, prev = bytearray(), bytearray(w * 4)
+    for y in range(h):
+        line = bytearray(v for x in range(w) for v in pixel(x, y))
+        ft = filters[y % len(filters)]
+        enc = bytearray(len(line))
+        for i in range(len(line)):
+            a = line[i - 4] if i >= 4 else 0
+            b, c = prev[i], (prev[i - 4] if i >= 4 else 0)
+            pred = [0, a, b, (a + b) >> 1, paeth(a, b, c)][ft]
+            enc[i] = (line[i] - pred) & 255
+        raw += bytes([ft]) + enc
+        prev = line
+
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+    with open(path, "wb") as f:
+        f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(bytes(raw))) + chunk(b"IEND", b""))
+
+
+def alpha_tests():
+    """The ring stills become RGBA (grey ring, green keyed to alpha, CRD-047): only RGB takes the colour; the alpha is drawn over the box."""
+    root = tk.Tk()
+    root.withdraw()
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, "Geo_Round_Con.png")
+
+    def pixel(x, y):                                 # 40 x 30: a green keyed-out edge, a half-transparent band, an opaque grey middle
+        if x < 8 or x >= 32:
+            return (0, 255, 0, 0)
+        if x < 12:
+            return (128, 128, 128, 128)
+        return (128, 128, 128, 255)
+    png_rgba(p, 40, 30, pixel, filters=(0, 1, 2, 3, 4))
+    w, h, rows = gui.read_png(p)
+    check((w, h) == (40, 30) and all(rows[y][x] == pixel(x, y) for y in range(h) for x in range(w)),
+          "the PNG reader undoes all five row filters (None, Sub, Up, Average, Paeth)")
+    bg = gui.T["crt"]
+    bgc = tuple(int(bg[i:i + 2], 16) for i in (1, 3, 5))
+    img = gui.still_image(root, p, 40, 30, "#2EE65C", bg)
+    tint = (0x2E, 0xE6, 0x5C)
+    got = lambda x, y: tuple(int(v) for v in img.get(x, y))
+    check(got(2, 5) == bgc, "a keyed-out pixel shows the box background, untinted (no green, no colour)", got(2, 5))
+    check(all(abs(a - round(128 * t / 255)) <= 1 for a, t in zip(got(20, 5), tint)), "the opaque grey ring shows grey x the colour", got(20, 5))
+    half = tuple(round(0.502 * 128 * t / 255 + 0.498 * b) for t, b in zip(tint, bgc))
+    check(all(abs(a - b) <= 1 for a, b in zip(got(10, 5), half)), "a half-transparent pixel blends the tinted ring with the box", (got(10, 5), half))
+    grey = gui.still_image(root, p, 40, 30, "", bg)
+    check(tuple(int(v) for v in grey.get(20, 5)) == (128, 128, 128) and tuple(int(v) for v in grey.get(2, 5)) == bgc, "no colour: the grey ring as it is, over the box")
+    small = gui.still_image(root, p, 20, 15, "", bg)
+    check((small.width(), small.height()) == (20, 15) and tuple(int(v) for v in small.get(2, 5)) == bgc,
+          "shrunk, a keyed-out area stays the background (alpha-weighted box filter)")
+    edge = tuple(int(v) for v in small.get(4, 5))                 # covers x 8-9 (alpha 128) and 10-11... mix of half band only
+    check(all(bgc[k] <= edge[k] <= 128 for k in range(3)), "shrunk, the soft edge lies between the background and the ring", edge)
+    rgb = os.path.join(d, "plain.png")
+    png(rgb, 320, 240)
+    im = gui.still_image(root, rgb, 270, 128, "", bg)
+    check(im.height() == 128 and abs(im.width() / im.height() - 4 / 3) < 0.02, "an RGB 4:3 still still fits the box's height, 4:3")
+    check(gui.read_png(os.path.join(d, "missing.png")) is None and gui.still_image(root, os.path.join(d, "missing.png"), 10, 10) is None,
+          "a missing file: nothing (the placeholder is drawn)")
+    root.destroy()
+
+
 def model_tests():
     shipped = os.path.join(SCRIPTS, "designs.lua")
     f = DesignsFile(shipped)
@@ -303,6 +369,7 @@ def gui_tests():
 def main():
     model_tests()
     data_tests()
+    alpha_tests()
     preview_tests()
     gui_tests()
     print(f"{checks} checks, {fails} failed")

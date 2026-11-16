@@ -655,53 +655,126 @@ def ask_text(parent, title, text, initial, check):
     return d.present()
 
 
-def fit_image(root, path, w, h, background=None):
-    """A PNG resized to fit w x h keeping its shape (the stills are 4:3), with a box filter like scaled_image; None if it can't be read.
-    Very large pictures are first cut down by whole steps so the filter stays quick."""
+def read_png(path):
+    """(width, height, pixels) of an 8-bit, non-interlaced PNG (grey, grey + alpha, RGB, RGBA or palette), pixels a flat list of
+    (r, g, b, a) rows top to bottom; None for anything else. Standard library only: Tk 8.6 can't hand out a pixel's alpha, and the ring
+    stills are RGBA (the green keyed to alpha, CRD-047)."""
     try:
-        src = tk.PhotoImage(master=root, file=path)
-    except tk.TclError:
+        with open(path, "rb") as f:
+            data = f.read()
+    except OSError:
         return None
-    if src.width() > 4 * w or src.height() > 4 * h:
-        k = max(src.width() // (2 * w), src.height() // (2 * h), 1)
-        src = src.subsample(k, k)
-    iw, ih = src.width(), src.height()
+    if data[:8] != b"\x89PNG\r\n\x1a\n":
+        return None
+    pos, idat, plte, trns, head = 8, [], None, None, None
+    while pos + 8 <= len(data):
+        n, kind = struct.unpack(">I4s", data[pos:pos + 8])
+        body = data[pos + 8:pos + 8 + n]
+        pos += 12 + n
+        if kind == b"IHDR":
+            head = struct.unpack(">IIBBBBB", body)
+        elif kind == b"PLTE":
+            plte = body
+        elif kind == b"tRNS":
+            trns = body
+        elif kind == b"IDAT":
+            idat.append(body)
+        elif kind == b"IEND":
+            break
+    if not head:
+        return None
+    w, h, depth, ctype, _, _, interlace = head
+    chans = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(ctype)
+    if depth != 8 or interlace or chans is None or (ctype == 3 and not plte):
+        return None
+    try:
+        raw = zlib.decompress(b"".join(idat))
+    except zlib.error:
+        return None
+    stride = w * chans
+    if len(raw) < h * (stride + 1):
+        return None
+    prev = bytearray(stride)
+    out = []
+    for y in range(h):
+        ft = raw[y * (stride + 1)]
+        line = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for x in range(stride):                     # undo the row filter (PNG spec: None, Sub, Up, Average, Paeth)
+            a = line[x - chans] if x >= chans else 0
+            b = prev[x]
+            if ft == 1:
+                line[x] = (line[x] + a) & 255
+            elif ft == 2:
+                line[x] = (line[x] + b) & 255
+            elif ft == 3:
+                line[x] = (line[x] + ((a + b) >> 1)) & 255
+            elif ft == 4:
+                c = prev[x - chans] if x >= chans else 0
+                pa, pb, pc = abs(b - c), abs(a - c), abs(a + b - 2 * c)
+                line[x] = (line[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        prev = line
+        row = []
+        for x in range(w):
+            v = line[x * chans:(x + 1) * chans]
+            if ctype == 0:
+                row.append((v[0], v[0], v[0], 255))
+            elif ctype == 4:
+                row.append((v[0], v[0], v[0], v[1]))
+            elif ctype == 2:
+                row.append((v[0], v[1], v[2], 255))
+            elif ctype == 6:
+                row.append((v[0], v[1], v[2], v[3]))
+            else:
+                k = v[0]
+                row.append((plte[3 * k], plte[3 * k + 1], plte[3 * k + 2], trns[k] if trns and k < len(trns) else 255))
+        out.append(row)
+    return w, h, out
+
+
+def still_image(root, path, w, h, hexv="", background="#000000"):
+    """A still resized to fit w x h keeping its shape (box filter, alpha-weighted), its RGB multiplied by the colour hexv ("" = as it is:
+    grey), then drawn over background by its alpha. The game tints a grey ring the same way (grey x RGB). None if it can't be read."""
+    png = read_png(path)
+    if png is None:
+        try:                                        # some other PNG: Tk reads it, without alpha (flattened onto the background)
+            src = tk.PhotoImage(master=root, file=path)
+        except tk.TclError:
+            return None
+        rows = [r.split() for r in root.tk.splitlist(src.tk.call(src, "data", "-background", background))]
+        png = (src.width(), src.height(), [[(int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16), 255) for c in r] for r in rows])
+    iw, ih, px_rows = png
     f = min(w / iw, h / ih)
     tw, th = max(1, int(iw * f)), max(1, int(ih * f))
-    if (tw, th) == (iw, ih):
-        return src
-    rows = [r.split() for r in root.tk.splitlist(src.tk.call(src, "data", "-background", background or T["crt"]))]
-    rgb = [[(int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16)) for c in r] for r in rows]
+    tr, tg, tb = (int(hexv[i:i + 2], 16) / 255.0 for i in (1, 3, 5)) if hexv else (1.0, 1.0, 1.0)
+    br, bg_, bb = (int(background[i:i + 2], 16) for i in (1, 3, 5))
+    step = max(1, min(iw // (2 * tw), ih // (2 * th)))      # very large pictures: sample every step-th pixel inside each box
     out = []
     for y in range(th):
         y0, y1 = y * ih // th, max(y * ih // th + 1, (y + 1) * ih // th)
         line = []
         for x in range(tw):
             x0, x1 = x * iw // tw, max(x * iw // tw + 1, (x + 1) * iw // tw)
-            cells = [rgb[j][i] for j in range(y0, y1) for i in range(x0, x1)]
-            n = len(cells)
-            line.append("#{:02x}{:02x}{:02x}".format(*(sum(c[k] for c in cells) // n for k in range(3))))
+            sr = sg = sb = sa = n = 0
+            for j in range(y0, y1, step):
+                row = px_rows[j]
+                for i in range(x0, x1, step):
+                    r, g, b, a = row[i]
+                    sr += r * a
+                    sg += g * a
+                    sb += b * a
+                    sa += a
+                    n += 1
+            if sa:
+                r, g, b = sr / sa * tr, sg / sa * tg, sb / sa * tb          # the colour applies to the ring only, not to the background
+            else:
+                r = g = b = 0.0
+            al = sa / (255.0 * n)
+            line.append("#{:02x}{:02x}{:02x}".format(int(r * al + br * (1 - al) + 0.5), int(g * al + bg_ * (1 - al) + 0.5),
+                                                     int(b * al + bb * (1 - al) + 0.5)))
         out.append("{" + " ".join(line) + "}")
     img = tk.PhotoImage(master=root, width=tw, height=th)
     img.put(" ".join(out))
     return img
-
-
-def tint_image(root, img, hexv):
-    """A copy of a (grey) still with every pixel multiplied by the colour, as the game tints a grey ring (grey x RGB)."""
-    r, g, b = (int(hexv[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
-    w, h = img.width(), img.height()
-    rows = [row.split() for row in root.tk.splitlist(img.tk.call(img, "data"))]
-    out = []
-    for row in rows:
-        line = []
-        for c in row:
-            v = (int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16))
-            line.append("#{:02x}{:02x}{:02x}".format(int(v[0] * r), int(v[1] * g), int(v[2] * b)))
-        out.append("{" + " ".join(line) + "}")
-    new = tk.PhotoImage(master=root, width=w, height=h)
-    new.put(" ".join(out))
-    return new
 
 
 def arch_points(x0, y0, x1, y1, gothic=False):
@@ -1995,12 +2068,8 @@ class App:
         img = None
         if path:
             key = (path, d.tint_hex.upper())
-            if key not in self.d_images:
-                base = self.d_images.get((path, ""))
-                if base is None:
-                    base = fit_image(self.root, path, W - px(4), H - px(4))
-                    self.d_images[(path, "")] = base
-                self.d_images[key] = base if base is None or not d.tint_hex else tint_image(self.root, base, d.tint_hex)
+            if key not in self.d_images:          # the ring's still, in the design's colour, over the box (the stills are grey, RGBA)
+                self.d_images[key] = still_image(self.root, path, W - px(4), H - px(4), d.tint_hex, T["crt"])
             img = self.d_images[key]
         if img is not None:
             c.create_image(W / 2, H / 2, image=img)
