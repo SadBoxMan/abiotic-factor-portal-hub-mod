@@ -65,3 +65,35 @@ a save. A first run was ended with PAUSE after 5 designs (LuciDin reframed); the
 - Dark, Rift and Tiny are faint against the bright rock: a reshoot of those three against a darker background if LuciDin wants.
 - `M_Portal_Arch` on the mesh ring: no picture (it needs the arch's own sprite setup; not a stills problem).
 - The pictures are 11 MB in the repo (66 PNGs, about 170 KB each). A smaller size or a palette PNG would cut that if it matters.
+
+## 7. Addendum: the ring stills reshot grey (CRD-047, 16 November 2026)
+
+LuciDin's rulings for the Portal Designer (CRD-044, 16 Nov): the designer is rings only (24 Geo rings + the game's ring materials),
+the Night Realm arch is out, and rings are grey by default so the editor tints their stills with the chosen colour.
+
+- **Lab rings mode** (`[` one past "stills"; same SCROLL LOCK steps and keys): only the 34 rings (24 Geo + 10 game rings; `M_Portal_Arch`
+  is out of both modes now, so a stills run is 66), each with `PortalCenterColor` / `2`, `PortalEdge` and `DistortionEdge` at its own
+  grey level x (1, 1, 1), the hub's formula (luminance of the read colour, 1.0 if unreadable). The camera starts at 439 cm / -20 cm,
+  CRD-046's framing (about 45-47 px per metre in the 320 x 240 pictures; the 3 m Door ring is about 140 px tall). The run line in
+  `stills.txt` ends in the mode (`stills` / `rings`).
+- **Run** (16 Nov 03:11, World D at a spot LuciDin made, weather off in game): 34 of 34 shot and paired. Background black (the green
+  spot wasn't lit); LuciDin: "Black is fine". Lighting can be changed for a run with the lab's NUMPAD 0 / * / / / . keys (CRD-016-era
+  lighting browser; NUMPAD 9 is the read-only status line).
+- **Pictures:** LuciDin cut the 34 rings out of their screenshots himself (transparent PNGs trimmed to the ring, saved beside the shots as
+  `ScreenTrans__NNNN_ScreenShotNNNNN.png`): "only the portal needs to be shown ... JUST the portal and its ring". `make_previews.py
+  --cutouts <folder>` puts each back where it was cut from (all 34 matched exactly) on a transparent 4:3 frame, so the scale stays
+  comparable (a trimmed picture alone would be stretched to the editor's box, and a 1 m Square would look as big as a 3 m Door), then
+  turns it grey (on by default for a rings run, `--grey`). RGBA, `"alpha": true` in `index.json`. Also available: `--key green` (green
+  screen to alpha, colour-difference matte with despill) for a lit green backdrop.
+- How to redo it: lab rings mode, then `python tools\dev\make_previews.py --key none --cutouts "%LOCALAPPDATA%\AbioticFactor\Saved\Screenshots\Windows"`
+  (or without `--cutouts` for the plain grey-on-background shots).
+
+**Committed as an interim (LuciDin, 16 Nov), with two known problems for a later card:**
+1. **The editor's tint isn't what the game shows.** In game a design's colour tints only the ring's colour parameters (the swirl and
+   the edge); the window rings' scene (Ren / Pri, and the faint scene in Col) keeps its own colours. The editor multiplies the whole
+   grey still, scene included, so "red" reddens the scene in the preview but only the outline in game. LuciDin's idea: previews of the
+   preset colours only (ROYGBIV), shot in game (the lab can shoot each ring in each preset: 34 x 7 = 238 shots, about 14 min), with a
+   note that a custom colour can't be previewed.
+2. **Too small in the editor:** "The previews also need to be full sized transparency images." The pictures are 320 x 240; the cut-outs
+   are full screenshot size (a Door ring about 650 px tall), so a larger frame (`--size`) or a scale the editor applies itself is the
+   choice for that card (with CRD-044's editor).
