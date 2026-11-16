@@ -99,9 +99,9 @@ def read_run(path, run=-1):
 
 
 def list_shots(folder, since):
-    """PNG screenshots under folder made at or after since (seconds), oldest first: [(mtime, path)]."""
+    """The game's PNG screenshots (ScreenShotNNNNN.png) under folder made at or after since (seconds), oldest first: [(mtime, path)]."""
     found = []
-    for p in glob.glob(os.path.join(folder, "**", "*.png"), recursive=True):
+    for p in glob.glob(os.path.join(folder, "**", "ScreenShot*.png"), recursive=True):   # the game's own names only, not cut-outs beside them
         m = os.path.getmtime(p)
         if m >= since - SKEW:
             found.append((m, p))
@@ -194,14 +194,73 @@ def key_green(im, screen):
     return res, gone / len(src)
 
 
-def make_picture(src, dst, size=SIZE, box=None, key=False, grey=False):
+def locate(cut, full):
+    """Where a trimmed cut-out (RGBA) sits in its full screenshot (RGB): (x, y, mean difference over its opaque pixels; 0 = exact).
+    Starts at the centre of the frame's bright pixels and searches around it, coarse then fine."""
+    from PIL import ImageChops, ImageStat
+    alpha = cut.split()[3]
+    rgb = cut.convert("RGB")
+    opaque = max(1, sum(alpha.point(lambda v: 1 if v else 0).histogram()[1:]))
+    bright = full.convert("L").point(lambda v: 255 if v > 40 else 0).getbbox() or (0, 0, full.width, full.height)
+    cx = (bright[0] + bright[2]) // 2 - cut.width // 2
+    cy = (bright[1] + bright[3]) // 2 - cut.height // 2
+
+    def score(x, y):
+        if x < 0 or y < 0 or x + cut.width > full.width or y + cut.height > full.height:
+            return None
+        diff = ImageChops.difference(full.crop((x, y, x + cut.width, y + cut.height)), rgb).convert("L")
+        return ImageStat.Stat(ImageChops.multiply(diff, alpha)).sum[0]
+
+    best = None
+    for step, reach, around in ((4, 80, (cx, cy)), (1, 4, None)):
+        ox, oy = around or best[1:]
+        for dy in range(-reach, reach + 1, step):
+            for dx in range(-reach, reach + 1, step):
+                s = score(ox + dx, oy + dy)
+                if s is not None and (best is None or s < best[0]):
+                    best = (s, ox + dx, oy + dy)
+    if best is None:
+        return 0, 0, 255.0
+    return best[1], best[2], best[0] / opaque
+
+
+def find_cutout(folder, shot):
+    """A trimmed transparent export of this screenshot in folder: a PNG whose name ends in _<screenshot name> (as an image editor's
+    layer export names them, e.g. ScreenTrans__0033_ScreenShot00001.png), or None."""
+    if not folder:
+        return None
+    end = "_" + os.path.basename(shot)
+    for name in sorted(os.listdir(folder)):
+        if name.endswith(end):
+            return os.path.join(folder, name)
+    return None
+
+
+CUT_MAX_ERR = 2.0   # mean difference (0-255) over a cut-out's opaque pixels above which it is not where it was cut from
+
+
+def make_picture(src, dst, size=SIZE, box=None, key=False, grey=False, cutout=None):
     """Crops and sizes one shot; with key, keys the green screen out (after sizing: a sized pixel is still a mix of ring and screen);
-    with grey, turns it fully grey. Returns a note for the listing ("" with neither)."""
+    with grey, turns it fully grey. With cutout (LuciDin's trimmed transparent export of this shot, 16 Nov), the cut-out is put back
+    where it sits in the shot on a transparent frame first, so every picture keeps the same framing and scale (CRD-044's scale preview
+    counts on ~45 px per metre) and shows nothing but the portal. Returns a note for the listing ("" with none of these)."""
     from PIL import Image
+    note = ""
     with Image.open(src) as im:
         im = im.convert("RGB")
+        if cutout:
+            with Image.open(cutout) as c:
+                cut = c.convert("RGBA")
+            x, y, err = locate(cut, im)
+            frame = Image.new("RGBA", im.size, (0, 0, 0, 0))
+            frame.paste(cut, (x, y))
+            note = "cut-out %s at %d,%d (%dx%d, difference %.2f)" % (os.path.basename(cutout), x, y, cut.width, cut.height, err)
+            if err > CUT_MAX_ERR:
+                note += "; WARNING: the cut-out doesn't match this shot"
+            im, key = frame.convert("RGBa"), False
         out = im.crop(crop_box(im.width, im.height, box)).resize(out_size(size), Image.LANCZOS)
-    note = ""
+        if out.mode == "RGBa":
+            out = out.convert("RGBA")
     if key:
         screen, share = screen_colour(out)
         if screen is None:
@@ -266,6 +325,8 @@ def main(argv=None):
     ap.add_argument("--check", action="store_true", help="list the pairing only, write nothing")
     ap.add_argument("--key", choices=("auto", "green", "none"), default="auto",
                     help="green screen key: auto = for a rings run (CRD-047), green = always, none = never (default: %(default)s)")
+    ap.add_argument("--cutouts", help="folder of trimmed transparent exports of the run's screenshots (names ending _ScreenShotNNNNN.png): "
+                    "each is put back in place on a transparent frame instead of the shot's background")
     ap.add_argument("--grey", choices=("auto", "on", "off"), default="auto",
                     help="turn the pictures fully grey: auto = for a rings run (LuciDin, 16 Nov), on = always, off = never (default: %(default)s)")
     a = ap.parse_args(argv)
@@ -299,7 +360,7 @@ def main(argv=None):
     for design, path in got.items():
         if design in unknown:
             continue
-        note = make_picture(path, os.path.join(a.out, design + ".png"), a.size, box, keyed, grey)
+        note = make_picture(path, os.path.join(a.out, design + ".png"), a.size, box, keyed, grey, find_cutout(a.cutouts, path))
         if note:
             print("  %-34s %s" % (design, note))
             if "NO green" in note or "WARNING" in note:
