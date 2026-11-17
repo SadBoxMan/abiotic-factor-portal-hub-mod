@@ -2471,7 +2471,7 @@ end
 -- Enum values (UE 5.4): mesh FacingMode 0 Default, 1 Velocity, 2 CameraPosition, 3 CameraPlane; sprite FacingMode 0 FaceCamera,
 -- 1 FaceCameraPlane, 2 CustomFacingVector, 3 FaceCameraPosition, 4 FaceCameraDistanceBlend; sprite Alignment 0 Unaligned,
 -- 1 VelocityAligned, 2 CustomAlignment, 3 Automatic.
-LK.MODES = { "overlay", "own", "tint", "mesh", "stills", "rings" }   -- stills: CRD-046; rings: its grey rings-only pass, CRD-047 (below the mode switch)
+LK.MODES = { "overlay", "own", "tint", "mesh", "stills", "rings", "colours", "variants", "sizes" }   -- stills: CRD-046; rings: its grey rings-only pass, CRD-047; colours and variants: CRD-048 (below the mode switch)
 LK.mode = 1
 LK.mode_name = function() return LK.MODES[LK.mode] end
 LK.next_mode = function()
@@ -2484,6 +2484,9 @@ LK.next_mode = function()
         mesh = "SCROLL LOCK builds a ring on a plain 3D shape (SM_Portal) step by step, then next ring; . tint, , picture, M/N scale and LEFT/RIGHT turn (I = axis), O/P height, L next shape (oval / square), U back face on / off, Shift + U removes it",
         stills = "SCROLL LOCK: camera at the nearest pad, its view, one test shot, then every design shot in turn; M/N distance, O/P height, LEFT/RIGHT other side, PAUSE ends (CRD-046)",
         rings = "as stills, but only the 34 rings (24 Geo + 10 game rings), each grey (its colours at their own grey levels, as the hub draws a design with no colour), camera starting at 439 cm / -20 cm (CRD-047)",
+        colours = "as rings, but each ring shot 8 times: grey, then the editor's 7 preset colours (Red Orange Yellow Green Blue Indigo Violet) by the hub's formula (grey level x colour); then the 4 portal types (Black Hole, Lightning Sphere, Tiny in their default and the 7 colours, Rift once): 297 shots, about 16 min (CRD-048)",
+        sizes = "as stills, but only the 9 game looks whose ring the Designer offers, each with every part but its ring off, then that ring on our plane at 1.8 m: 19 shots on black for make_previews.py to measure the game portals' own width and height (CRD-048)",
+        variants = "Black Hole / Rift / Tiny survey on the nearest pad: SCROLL LOCK next candidate (8), . next colour, , Tiny A's window material / Tiny C's setting, LEFT/RIGHT that setting, / measure our mesh, M/N size, O/P height, U our mesh inside out, I turn to face me, PAUSE ends and puts the pad back (CRD-048)",
     }
     log("---- LOOK KEYS MODE ([): " .. m .. ": " .. help[m])
     say("Look keys: " .. m)
@@ -3207,15 +3210,66 @@ LK.STILLS_FILE = "ue4ss/Mods/PortalMaterialLab/stills.txt"
 LK.ST_RING_DIST = 439
 LK.ST_RING_UP = -20
 LK.ST_SKIP = { M_Portal_Arch = true }   -- both modes: draws nothing on the flat ring, out of the designer (CRD-047)
-LK.st_rings_mode = function() return LK.mode_name() == "rings" end
+LK.st_rings_mode = function() local m = LK.mode_name(); return m == "rings" or m == "colours" end   -- colours: rings with the presets (CRD-048)
+LK.ST_MODES = { stills = true, rings = true, colours = true, sizes = true }
+-- sizes mode (CRD-048; LuciDin, 16 Nov: our versions of the game's portals should "carry the game's own dimensions ... Right now the shapes
+-- default to a perfect circle"): each game look whose ring material the Designer offers, with every part but its ring switched off, at
+-- the effect's place; then that ring material on our plane at 1.8 x 1.8 m at the same place. Same camera, same depth: make_previews.py
+-- --measure compares the two on the black background and gives each game ring its game look's width and height as the hub draws it.
+-- Shadowgate Blue has no look of its own: it takes Shadowgate's. Shot names: size_look:<look>, size_ring:<ring material>.
+LK.ST_SIZES = {
+    { look = "Niagara_Portal_Friendly_White", ring = "M_Portal_Friendly_White", off = { "sparks" } },
+    { look = "Niagara_Portal_Friendly", ring = "M_Portal_Friendly", off = { "sparks" } },
+    { look = "Niagara_Portal_Garden", ring = "M_Portal_Garden", off = { "sparks", "Vine1", "Vine2", "Vine3", "Vine4", "Vine5", "Vine6", "Vine7", "Vine8" } },
+    { look = "Niagara_Portal_Torii", ring = "M_Portal_Torii", off = { "HangingParticulates" } },
+    { look = "Niagara_Portal_Salem", ring = "M_Portal_Salem", off = { "sparks" } },
+    { look = "Niagara_Portal_Shadowgate2", ring = "M_Portal_Shadowgate2", off = { "sparks" }, also = "M_Portal_Shadowgate_Blue" },
+    { look = "Niagara_Portal_Botanical_Green", ring = "M_Portal_Botanical_Green", off = { "Ivy" } },
+    { look = "Niagara_Portal_Botanical_Red", ring = "M_Portal_Botanical_Red", off = { "Ivy" } },
+    { look = "Niagara_Portal_Door", ring = "M_WorldPortal_Warehouse", off = { "smoke", "sparks" } },
+}
+-- colours mode (CRD-048; LuciDin, 16 Nov: "only do previews of the in-game colors (ROYGBIV)"): every ring of the rings mode shot grey,
+-- then in each of the config editor's 7 preset colours (hubdata.LIGHT_PRESETS, 0-255 as the editor writes them / 255), each colour at
+-- the hub's formula (each tint parameter's own grey level x the colour). Shot names: <ring key> (grey), <ring key>--<Colour>.
+LK.ST_PRESETS = { { "Red", 0xFF, 0x20, 0x20 }, { "Orange", 0xFF, 0x8A, 0x1A }, { "Yellow", 0xFF, 0xE8, 0x1A }, { "Green", 0x2E, 0xE6, 0x5C },
+    { "Blue", 0x2A, 0x6B, 0xFF }, { "Indigo", 0x4B, 0x2A, 0xB5 }, { "Violet", 0xA0, 0x30, 0xFF } }
+-- In the colours run the 10 game rings are shot as the hub draws them at their starting size (CRD-048: each game look's own width and
+-- height, measured in the sizes mode): plane = seen size / fill. { seen width, seen height, fill }, the hub's GAME_RING_SIZE / _FILL.
+LK.ST_RING_SEEN = {
+    M_Portal_Friendly_White = { 1.44, 1.60, 0.56 }, M_Portal_Friendly = { 1.38, 1.59, 0.56 }, M_Portal_Garden = { 1.36, 1.82, 0.56 },
+    M_Portal_Torii = { 1.32, 1.34, 0.56 }, M_Portal_Salem = { 2.42, 2.68, 0.89 }, M_Portal_Shadowgate2 = { 2.48, 2.67, 0.89 },
+    M_Portal_Shadowgate_Blue = { 2.49, 2.77, 0.89 }, M_Portal_Botanical_Green = { 1.48, 1.47, 0.56 }, M_Portal_Botanical_Red = { 1.48, 1.53, 0.56 },
+    M_WorldPortal_Warehouse = { 1.54, 1.84, 0.79 },
+}
+LK.st_mode_label = function(s) return s.sizes and "sizes" or (s.colours and "colours" or (s.grey and "rings" or "stills")) end
+-- The four portal types (CRD-048) in the colours run, after the rings, drawn as the hub draws them (its Designs.TYPES): each at the hub's
+-- starting size, with its colour rule (Black Hole black, the others their own; Rift takes none: one shot), the lightning sphere at
+-- Opacity 0.5 (LuciDin's in-game test, 16 Nov). Names as the editor looks for them: <type>.png, <type>--<Colour>.png.
+LK.ST_SPHERE_CM = 436.1     -- both spheres at scale 1 (StaticMesh GetBounds in the variants mode, 16 Nov)
+LK.ST_TYPES = {
+    { key = "BlackHole", mesh = "/Game/Particles/Materials/SM_Sphere_BlackHole.SM_Sphere_BlackHole", mat = "M_BlackHole_SnowPortal", d = 2.0,
+        tint = { "InnerColor", "OuterColor" }, untinted = { 0.0, 0.0, 0.0 } },
+    { key = "LightningSphere", mesh = "/Game/Particles/Materials/SM_Sphere_Lightning.SM_Sphere_Lightning", mat = "M_Lightning_Sphere", d = 2.0,
+        tint = { "ShockColor", "OutlineColor" }, params = { Opacity = 0.5 } },
+    { key = "Tiny", mat = "M_Sprite", w = 0.6, h = 0.6, tint = { "Color" } },
+    { key = "Rift", mat = "M_Portal_Rift", w = 2.0, h = 2.0, look = "Niagara_Portal_Rift", off = { "rift" } },
+}
 LK.ST_EMPTY = function()
     return { step = 0, pad = nil, pl = nil, look0 = nil, base = nil, cam = nil, viewing = false, dist = 300, up = 0, side = 1,
-        running = false, i = 0, list = nil, ring = nil, hidden = false, standin = nil, grey = false }
+        running = false, i = 0, list = nil, ring = nil, hidden = false, standin = nil, grey = false, colours = false, sizes = false }
 end
 LK.st = LK.ST_EMPTY()
 LK.st_gen = 0   -- bumped on every start, stop and end: a delayed step of an old run sees the change and does nothing
-LK.stills_list = function(grey)
+LK.stills_list = function(grey, colours, sizes)
     local list = {}
+    if sizes then
+        for _, z in ipairs(LK.ST_SIZES) do
+            list[#list + 1] = { kind = "look_ring", key = "size_look:" .. z.look, look = z.look, off = z.off }
+            list[#list + 1] = { kind = "ring", key = "size_ring:" .. z.ring, mi = z.ring, w = 1.8, h = 1.8 }
+            if z.also then list[#list + 1] = { kind = "ring", key = "size_ring:" .. z.also, mi = z.also, w = 1.8, h = 1.8 } end
+        end
+        return list
+    end
     if not grey then
         for _, look in ipairs(LK.LOOKS) do list[#list + 1] = { kind = "game", key = look } end
     end
@@ -3227,7 +3281,27 @@ LK.stills_list = function(grey)
             list[#list + 1] = { kind = "ring", key = LK.TINT_RINGS[i], mi = LK.TINT_RINGS[i], w = 1.8, h = 1.8 }
         end
     end
-    return list
+    if not colours then return list end
+    for _, d in ipairs(list) do        -- colours mode: a game ring at its starting size, as the hub draws it
+        local z = d.kind == "ring" and LK.ST_RING_SEEN[d.mi]
+        if z then d.w, d.h = z[1] / z[3], z[2] / z[3] end
+    end
+    local out = {}      -- colours mode: each ring grey, then in each preset (same ring, same size)
+    for _, d in ipairs(list) do
+        out[#out + 1] = d
+        for _, c in ipairs(LK.ST_PRESETS) do
+            out[#out + 1] = { kind = d.kind, key = d.key .. "--" .. c[1], mi = d.mi, w = d.w, h = d.h, tint = { c[2] / 255, c[3] / 255, c[4] / 255 }, colour = c[1] }
+        end
+    end
+    for _, t in ipairs(LK.ST_TYPES) do     -- then the four portal types, each in its own default and (but Rift) the presets
+        out[#out + 1] = { kind = "type", key = t.key, t = t }
+        if t.tint then
+            for _, c in ipairs(LK.ST_PRESETS) do
+                out[#out + 1] = { kind = "type", key = t.key .. "--" .. c[1], t = t, tint = { c[2] / 255, c[3] / 255, c[4] / 255 }, colour = c[1] }
+            end
+        end
+    end
+    return out
 end
 LK.st_note = function(line)
     local f = io.open(LK.STILLS_FILE, "ab")
@@ -3299,6 +3373,17 @@ LK.st_ring_on = function()
 end
 LK.st_show = function(d)
     local s = LK.st
+    if d.kind == "look_ring" then        -- sizes mode: the look with only its ring part on, at the effect's place (where the plane goes)
+        LK.st_ring_off()
+        local sys = LK.obj("/Game/Particles/" .. d.look .. "." .. d.look)
+        if not sys then log("  look not found: " .. d.look) return false end
+        local ok, err = pcall(function() s.pl:SetAsset(sys, true); s.pl:Activate(true) end)
+        if not ok then log("  SetAsset " .. d.look .. ": " .. one_line(err)) return false end
+        for _, part in ipairs(d.off) do pcall(function() s.pl:SetEmitterEnable(FName(part), false) end) end
+        pcall(function() s.pl:K2_SetRelativeLocation({ X = s.base.X, Y = s.base.Y, Z = s.base.Z }, false, {}, true) end)
+        d.note = "only its ring on (" .. table.concat(d.off, ", ") .. " off), at the effect's place"
+        return true
+    end
     if d.kind == "game" then
         LK.st_ring_off()
         local sys = LK.obj("/Game/Particles/" .. d.key .. "." .. d.key)
@@ -3311,6 +3396,7 @@ LK.st_show = function(d)
         return true
     end
     if not LK.st_ring_on() then return false end
+    if d.kind == "type" then return LK.st_show_type(d) end
     local parent = LK.ring_obj(d.mi)
     local lib = StaticFindObject("/Script/Engine.Default__KismetMaterialLibrary")
     if not (parent and valid(lib)) then return false end
@@ -3320,12 +3406,53 @@ LK.st_show = function(d)
     if not okM then log("  SetMaterial: " .. one_line(err)) return false end
     pcall(function() s.ring:SetRelativeScale3D({ X = d.w, Y = d.h, Z = 1.0 }) end)
     d.note = string.format("%.2f x %.2f m", d.w, d.h)
-    if s.grey then d.note = d.note .. ", grey: " .. LK.st_grey(mid) end
+    if s.grey then d.note = d.note .. (d.tint and (", " .. d.colour .. ": ") or ", grey: ") .. LK.st_grey(mid, d.tint) end
+    return true
+end
+-- a portal type on the stills surface (CRD-048): its mesh (a sphere unturned, else the plane as square C), its material at the hub's
+-- starting size and settings, its colour; Rift also puts Rift's look back on the pad with only its rift part off, and shows it
+LK.st_show_type = function(d)
+    local s, t = LK.st, d.t
+    local mesh = LK.obj(t.mesh or LK.MESH_SHAPES[LK.square_c()].path)
+    local parent = LK.obj("/Game/Particles/Materials/" .. t.mat .. "." .. t.mat)
+    local lib = StaticFindObject("/Script/Engine.Default__KismetMaterialLibrary")
+    if not (mesh and parent and valid(lib)) then log("  " .. t.key .. ": mesh or material not found") return false end
+    pcall(function() s.ring:SetStaticMesh(mesh) end)
+    local sc = LK.MESH_SHAPES[LK.square_c()]
+    local rot = t.mesh and { Pitch = 0, Yaw = 0, Roll = 0 } or { Pitch = sc.pitch, Yaw = sc.yaw, Roll = sc.roll }
+    pcall(function() s.ring:K2_SetRelativeRotation(rot, false, {}, true) end)
+    local ok, mid = pcall(function() return lib:CreateDynamicMaterialInstance(s.pad, parent, FName("None"), 0) end)
+    if not (ok and valid(mid)) then log("  no instance (" .. one_line(mid) .. ")") return false end
+    pcall(function() s.ring:SetMaterial(0, mid) end)
+    if t.mesh then
+        local k = t.d * 100 / LK.ST_SPHERE_CM
+        pcall(function() s.ring:SetRelativeScale3D({ X = k, Y = k, Z = k }) end)
+        d.note = string.format("%.2f m across", t.d)
+    else
+        pcall(function() s.ring:SetRelativeScale3D({ X = t.w, Y = t.h, Z = 1.0 }) end)
+        d.note = string.format("%.2f x %.2f m", t.w, t.h)
+    end
+    for k, x in pairs(t.params or {}) do pcall(function() mid:SetScalarParameterValue(FName(k), x) end) end
+    local col = d.tint or t.untinted
+    if col and t.tint then
+        for _, p in ipairs(t.tint) do pcall(function() mid:SetVectorParameterValue(FName(p), { R = col[1], G = col[2], B = col[3], A = 1.0 }) end) end
+        d.note = d.note .. string.format(", %s %.3f, %.3f, %.3f", d.colour or "default", col[1], col[2], col[3])
+    else
+        d.note = d.note .. (t.tint and ", its own colours" or ", no colour")
+    end
+    if t.look then
+        local sys = LK.obj("/Game/Particles/" .. t.look .. "." .. t.look)
+        if sys then pcall(function() s.pl:SetAsset(sys, true); s.pl:Activate(true) end) end
+        for _, part in ipairs(t.off or {}) do pcall(function() s.pl:SetEmitterEnable(FName(part), false) end) end
+        if s.hidden then pcall(function() s.pl:SetVisibility(true, false) end); s.hidden = false end
+        d.note = d.note .. ", " .. t.look .. " with its " .. table.concat(t.off, ", ") .. " part off"
+    end
     return true
 end
 -- grey: each tint colour at its own grey level x (1, 1, 1), exactly as the hub's Designs code does it for a design with no colour
--- (both calls tried since CRD-042)
-LK.st_grey = function(mid)
+-- (both calls tried since CRD-042); with tint (colours mode, CRD-048) grey level x the colour, as the hub draws a design's tint
+LK.st_grey = function(mid, tint)
+    tint = tint or { 1.0, 1.0, 1.0 }
     local out = {}
     for _, p in ipairs(LK.TINT_PARAMS) do
         local g = 1.0
@@ -3333,7 +3460,7 @@ LK.st_grey = function(mid)
             local c = mid:K2_GetVectorParameterValue(FName(p))
             if type(c) ~= "nil" and type(c) ~= "string" and c.R then g = 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B end
         end)
-        local ok = pcall(function() mid:SetVectorParameterValue(FName(p), { R = g, G = g, B = g, A = 1.0 }) end)
+        local ok = pcall(function() mid:SetVectorParameterValue(FName(p), { R = g * tint[1], G = g * tint[2], B = g * tint[3], A = 1.0 }) end)
         out[#out + 1] = string.format("%s %.3f%s", p, g, ok and "" or " FAILED")
     end
     return table.concat(out, ", ")
@@ -3415,9 +3542,12 @@ LK.stills_press = function()
         s = LK.st
         s.pad, s.pl, s.look0, s.base, s.standin = pad, pl, look, b, standin
         if LK.st_rings_mode() then s.grey, s.dist, s.up = true, LK.ST_RING_DIST, LK.ST_RING_UP end
+        s.colours = LK.mode_name() == "colours"
+        s.sizes = LK.mode_name() == "sizes"
+        if s.sizes then s.dist, s.up = LK.ST_RING_DIST, LK.ST_RING_UP end      -- the rings' framing (439 cm); the ring planes stay untinted
         local loc, rot = LK.st_cam_spot()
         if not loc then return fail("stills: the pad's place can't be read") end
-        log("---- STILLS step 1/3 (SCROLL LOCK in " .. (s.grey and "rings" or "stills") .. " mode): a camera for pad " .. tostring(pad_id(pad)) .. " (" .. look .. ") at " .. LK.st_spot_text(loc, rot))
+        log("---- STILLS step 1/3 (SCROLL LOCK in " .. LK.st_mode_label(s) .. " mode): a camera for pad " .. tostring(pad_id(pad)) .. " (" .. look .. ") at " .. LK.st_spot_text(loc, rot))
         LK.untried("World:SpawnActor(CameraActor)")
         local ok, cam = pcall(function() return world:SpawnActor(cls, loc, rot) end)
         if not (ok and valid(cam)) then return fail("  no camera (" .. one_line(cam) .. ")") end
@@ -3443,7 +3573,7 @@ LK.stills_press = function()
         log("---- STILLS step 3/3 (SCROLL LOCK): one test shot, console command '" .. LK.SHOT_CMD .. "'")
         if not LK.st_shoot("test", "test", 0) then return end
         s.step = 3
-        log("  sent. Look in %LOCALAPPDATA%\\AbioticFactor\\Saved\\Screenshots for the picture (no HUD in it?); next SCROLL LOCK: shoot all " .. #LK.stills_list(s.grey) .. (s.grey and " rings, grey" or " designs"))
+        log("  sent. Look in %LOCALAPPDATA%\\AbioticFactor\\Saved\\Screenshots for the picture (no HUD in it?); next SCROLL LOCK: shoot all " .. #LK.stills_list(s.grey, s.colours, s.sizes) .. (s.sizes and " shots: each game look's ring alone, then that ring on our plane" or s.colours and " shots: the rings grey and in the 7 preset colours, then the 4 portal types" or (s.grey and " rings, grey" or " designs")))
         say("Test shot taken: next SCROLL LOCK shoots every design")
         return
     end
@@ -3452,9 +3582,9 @@ end
 LK.stills_run = function()
     local s = LK.st
     LK.st_gen = LK.st_gen + 1
-    s.running, s.i, s.list = true, 0, LK.stills_list(s.grey)
+    s.running, s.i, s.list = true, 0, LK.stills_list(s.grey, s.colours, s.sizes)
     local secs = #s.list * (LK.ST_SETTLE_MS + LK.ST_AFTER_MS) / 1000
-    LK.st_note(string.format("run\t%d\t%s\t%s\t%d\t%s", os.time(), os.date("%Y-%m-%d %H:%M:%S"), tostring(pad_id(s.pad)), #s.list, s.grey and "rings" or "stills"))
+    LK.st_note(string.format("run\t%d\t%s\t%s\t%d\t%s", os.time(), os.date("%Y-%m-%d %H:%M:%S"), tostring(pad_id(s.pad)), #s.list, LK.st_mode_label(s)))
     log(string.format("---- STILLS RUN: %d designs on %s, about %.0f s; SCROLL LOCK stops it, PAUSE ends it", #s.list, tostring(pad_id(s.pad)), secs))
     say(string.format("Shooting %d designs (about %.0f s): hands off", #s.list, secs))
     LK.stills_next(LK.st_gen)
@@ -3542,7 +3672,7 @@ LK.in_stills = function(name, fn)
     local base = LK[name]
     LK[name] = function(...)
         local m = LK.mode_name()
-        if m == "stills" or m == "rings" then return fn(...) end
+        if LK.ST_MODES[m] then return fn(...) end
         return base(...)
     end
 end
@@ -3555,8 +3685,451 @@ LK.next_mode_base = LK.next_mode
 LK.next_mode = function()
     local was = LK.mode_name()
     LK.next_mode_base()
-    if (was == "stills" or was == "rings") and LK.st.step > 0 then LK.stills_end("[") end
+    if LK.ST_MODES[was] and LK.st.step > 0 then LK.stills_end("[") end
+    if was == "variants" and LK.va.pad then LK.va_end("[") end
 end
+
+-- Variants survey (CRD-048; LuciDin, 16 Nov: "Add in a "Black Hole" portal type (no colors, just the black hole component from the
+-- SnowFlurry portal type)", "Add the "tiny" portal design as a custom variant", "Add the "rift" portal design as a custom variant";
+-- his answers: try colour and size in the lab, and "Is there a way we can create our own Tiny and Rift variants like how we did for the
+-- other Game Portal copies?"). [ -> variants; on the nearest pad (none within 15 m: the stills' stand-in pad), each SCROLL LOCK puts the
+-- next candidate on (the one before taken off first):
+--   1 Black Hole A  SnowFlurry with every part but Blackhole switched off (SetEmitterEnable, as the hub's hideEmitters)
+--   2 Black Hole B  the black hole's own mesh and material (SM_Sphere_BlackHole + M_BlackHole_SnowPortal, from SnowFlurry's cooked file)
+--                   as a mesh of ours on the pad (the mesh ring's calls), the pad's own look hidden
+--   3 Rift A        the game's Rift look; . sets its User.Color (October: accepted, nothing seen; retried with the presets)
+--   4 Rift B        Rift's ring material (M_Portal_Rift, the crack texture) on our plane as square C, as the 10 game rings; . = its
+--                   ColorMultiplier (vector or scalar: both read and logged on the first press)
+--   5 Tiny A        the game's Tiny look; , puts the next material into its User.PortalTexture (M_WorldPortal = its own, M_Sprite,
+--                   M_Portal_Friendly_White grey, M_Lightning); . colours that instance
+--   6 Tiny B        a glow on our plane: M_Sprite (T_Flare; Color parameter)
+--   7 Tiny C        the game's lightning sphere (SM_Sphere_Lightning + M_Lightning_Sphere; ShockColor / OutlineColor)
+--   8 Rift C        (LuciDin, run 1: "I want that look for our own mesh version (all the rift effects as a bundle really tie it
+--                   together)") Rift's look with only its rift part off (distortion, smoke, sparks stay) + Rift B's plane in its place:
+--                   M / N size the plane only (the effects are sprites and keep their size); . colours the plane and User.Color
+-- (Run 2 and 3 dropped Tiny D, the window alone, and Tiny E, Tiny's look under our glow: "doesn't look good"; LuciDin's picks: Black Hole
+-- B, Tiny B, Rift C, and the lightning sphere as a 4th type. The Salem / Shadowgate MHE routes were dropped too: their Designer rings
+-- already turn, a plain look stays fixed. Garden and Torii turned per pad with I, as CRD-042 found.)
+-- , on Tiny C (run 3: "the outside of the sphere ... has some rendering issues"; the material is made to be seen from inside): steps
+-- which of its own settings LEFT / RIGHT change (Fresnel_ExponentIn, Fresnel_BaseReflectFractionIn, Opacity, Zaps_Speed; each read and
+-- logged first); LEFT / RIGHT = that value / 1.5 and x 1.5 (0 -> 0.1; 0-1 settings kept in 0-1). / measures our mesh (StaticMesh
+-- GetBounds, read only, untried: its own press) so the hub and the editor's scale preview know the spheres' real size.
+-- I (variants mode) turns the candidate to face you every LK.VA_FACE_MS, sideways only (LuciDin: "Sideways only"): our flat mesh (its
+-- square C stance + the angle to you in the pad's frame), else the look itself; I again stops and puts its turn back. Spheres need none.
+-- . steps grey (as it is), then the 7 preset colours; M / N size x1.1 / /1.1 (Shift x1.01): a look's ParticleLoop scale, our mesh's
+-- scale; O / P height +-10 cm (Shift 1 cm); U turns our mesh inside out and back (a mirrored scale: Tiny C drew inside-out in run 1);
+-- PAUSE (or [) takes it off and puts the pad's own look, scale and place back. Black Hole A takes no colour; Black Hole B starts
+-- completely black (LuciDin, run 1: "Can Black Hole have colors enabled, just to see if color CAN be passed to it? The default color
+-- for Black Hole should be Completely Black"): . steps black, the 7 presets, then the material's own colours. Visual only: nothing
+-- saved, a respawned pad (NUMPAD 1, reload) comes back as it was.
+-- New assets on tried calls: each candidate's first press names what it loads before the call (LK.untried).
+LK.VA_PLANE = "/Engine/BasicShapes/Plane.Plane"
+LK.VARIANTS = {
+    { key = "blackhole_look", label = "Black Hole A: SnowFlurry, only its Blackhole part on", look = "Niagara_Portal_SnowFlurry",
+        off = { "smoke", "snowflakes", "SnowParticle01", "SnowParticle02", "Swirl" } },
+    { key = "blackhole_mesh", label = "Black Hole B: the black-hole sphere as our mesh", mesh = "/Game/Particles/Materials/SM_Sphere_BlackHole.SM_Sphere_BlackHole",
+        mat = "M_BlackHole_SnowPortal", size = { 1.0, 1.0, 1.0 }, params = { "InnerColor", "OuterColor" }, black = true },
+    { key = "rift_look", label = "Rift A: the game's Rift look (User.Color)", look = "Niagara_Portal_Rift", colour = "user" },
+    { key = "rift_plane", label = "Rift B: M_Portal_Rift on our plane", mesh = LK.VA_PLANE, flat = true, mat = "M_Portal_Rift", size = { 2.0, 2.0, 1.0 },
+        params = { "ColorMultiplier" } },
+    { key = "tiny_look", label = "Tiny A: the game's Tiny look (its window material)", look = "Niagara_Portal_Tiny", colour = "window" },
+    { key = "tiny_flare", label = "Tiny B: a glow (M_Sprite) on our plane", mesh = LK.VA_PLANE, flat = true, mat = "M_Sprite", size = { 0.6, 0.6, 1.0 },
+        params = { "Color" } },
+    { key = "tiny_sphere", label = "Tiny C: the lightning sphere as our mesh", mesh = "/Game/Particles/Materials/SM_Sphere_Lightning.SM_Sphere_Lightning",
+        mat = "M_Lightning_Sphere", size = { 0.5, 0.5, 0.5 }, params = { "ShockColor", "OutlineColor" },
+        tune = { "Fresnel_ExponentIn", "Fresnel_BaseReflectFractionIn", "Opacity", "Zaps_Speed" }, unit = { Fresnel_BaseReflectFractionIn = true, Opacity = true } },
+    { key = "rift_bundle", label = "Rift C: Rift's effects + M_Portal_Rift on our plane", look = "Niagara_Portal_Rift", off = { "rift" },
+        mesh = LK.VA_PLANE, flat = true, mat = "M_Portal_Rift", size = { 2.0, 2.0, 1.0 }, params = { "ColorMultiplier" }, colour = "both" },
+}
+LK.VA_FACE_MS = 100     -- the face-me turn's step: 10 times a second
+LK.VA_WINDOW_MATS = { "M_WorldPortal", "M_Sprite", "M_Portal_Friendly_White", "M_Lightning" }
+LK.VA_EMPTY = function()
+    return { pad = nil, pl = nil, look0 = nil, base = nil, scale0 = nil, standin = nil, idx = 0, comp = nil, mid = nil, colour = 0, f = 1.0, up = 0,
+        hidden = false, wmat = 0, flip = false, tune_i = 0, own = {}, face = false, rot0 = nil, tried = LK.va and LK.va.tried or {} }
+end
+LK.va = LK.VA_EMPTY()
+LK.va_colour_text = function(i)
+    if i == 0 then return "grey (as it is)" end
+    local c = LK.ST_PRESETS[i]
+    return string.format("%s (%.3f, %.3f, %.3f)", c[1], c[2] / 255, c[3] / 255, c[4] / 255)
+end
+-- the candidate off: our mesh removed, the pad's own look back as it was (asset, scale, place, shown); the pad itself stays
+LK.va_clear = function()
+    local v = LK.va
+    local did = {}
+    if v.comp then
+        did[#did + 1] = "mesh removed: " .. tostring(valid(v.comp) and pcall(function() v.comp:K2_DestroyComponent(v.comp) end))
+    end
+    if v.face then did[#did + 1] = "face-me stopped" end
+    v.face = false
+    LK.va_face_gen = (LK.va_face_gen or 0) + 1
+    v.comp, v.mid = nil, nil
+    if valid(v.pl) and v.idx > 0 then
+        if v.rot0 and v.turned then pcall(function() v.pl:K2_SetRelativeRotation(v.rot0, false, {}, true) end) end
+        local sys = LK.obj("/Game/Particles/" .. v.look0 .. "." .. v.look0)
+        local okA = sys and pcall(function() v.pl:SetAsset(sys, true); v.pl:Activate(true) end)
+        pcall(function() v.pl:SetRelativeScale3D(v.scale0) end)
+        pcall(function() v.pl:K2_SetRelativeLocation({ X = v.base.X, Y = v.base.Y, Z = v.base.Z }, false, {}, true) end)
+        if v.hidden then pcall(function() v.pl:SetVisibility(true, false) end) end
+        did[#did + 1] = "own look back (" .. tostring(v.look0) .. "): " .. tostring(okA)
+    end
+    v.hidden, v.colour, v.f, v.up, v.wmat, v.flip, v.own, v.turned, v.tune_i = false, 0, 1.0, 0, 0, false, {}, false, 0
+    return table.concat(did, ", ")
+end
+LK.va_start = function()
+    local standin = nil
+    if not LK.nearest_pad() then
+        standin = LK.st_standin()
+        if not standin then return false end
+    end
+    local pad, pl, look = LK.target("variants")
+    if not pad then LK.st_drop_standin(standin) return false end
+    local okB, b = pcall(function() local l = pl.RelativeLocation; return { X = l.X, Y = l.Y, Z = l.Z } end)
+    local okS, sc = pcall(function() local x = pl.RelativeScale3D; return { X = x.X, Y = x.Y, Z = x.Z } end)
+    local okR, r0 = pcall(function() local r = pl.RelativeRotation; return { Pitch = r.Pitch, Yaw = r.Yaw, Roll = r.Roll } end)
+    if not (okB and okS) then log("variants: the effect's place or scale can't be read") LK.st_drop_standin(standin) return false end
+    local tried = LK.va.tried
+    LK.va = LK.VA_EMPTY()
+    LK.va.tried = tried
+    LK.va.pad, LK.va.pl, LK.va.look0, LK.va.base, LK.va.scale0, LK.va.standin = pad, pl, look, b, sc, standin
+    LK.va.rot0 = okR and r0 or nil
+    log(string.format("---- VARIANTS on pad %s (%s): effect at %.1f, %.1f, %.1f, scale %.2f", tostring(pad_id(pad)), look, b.X, b.Y, b.Z, sc.X))
+    return true
+end
+LK.va_first = function(what)
+    if LK.va.tried[what] then return end
+    LK.va.tried[what] = true
+    LK.untried(what)
+end
+LK.va_put = function(c)
+    local v = LK.va
+    if c.look then
+        local sys = LK.obj("/Game/Particles/" .. c.look .. "." .. c.look)
+        if not sys then log("  look not found: " .. c.look) return false end
+        local ok, err = pcall(function() v.pl:SetAsset(sys, true); v.pl:Activate(true) end)
+        if not ok then log("  SetAsset " .. c.look .. ": " .. one_line(err)) return false end
+        for _, part in ipairs(c.off or {}) do
+            LK.va_first("NiagaraComponent:SetEmitterEnable('" .. part .. "', false) on this pad's " .. c.look)
+            local okE, errE = pcall(function() v.pl:SetEmitterEnable(FName(part), false) end)
+            log("  part off: " .. part .. (okE and "" or (" FAILED: " .. one_line(errE))))
+        end
+        local h = LK.heights[c.look] or LK.sheet[c.look] or v.base.Z     -- this session's ; height, else the sheet next to the lab
+        pcall(function() v.pl:K2_SetRelativeLocation({ X = v.base.X, Y = v.base.Y, Z = h }, false, {}, true) end)
+        v.up = h - v.base.Z
+        log(string.format("  %s on at %.0f cm (its ; or sheet height, else the pad's own)", c.look, h))
+        if not c.mesh then return true end
+    end
+    local cls = StaticFindObject("/Script/Engine.StaticMeshComponent")
+    local lib = StaticFindObject("/Script/Engine.Default__KismetMaterialLibrary")
+    LK.va_first("first load of " .. c.mesh .. " (a game mesh not loaded by us before)")
+    local mesh = LK.obj(c.mesh)
+    LK.va_first("first load of the game material " .. c.mat .. " (not drawn on our mesh before)")
+    local parent = LK.obj("/Game/Particles/Materials/" .. c.mat .. "." .. c.mat)
+    if not (valid(cls) and valid(lib) and mesh and parent) then
+        log("  missing: " .. (mesh and "" or (c.mesh .. " ")) .. (parent and "" or (c.mat .. " ")) .. ((valid(cls) and valid(lib)) and "" or "the mesh class / material library"))
+        return false
+    end
+    local ok, comp = pcall(function()
+        return v.pad:AddComponentByClass(cls, false, { Rotation = { X = 0, Y = 0, Z = 0, W = 1 }, Translation = { X = 0, Y = 0, Z = 0 }, Scale3D = { X = 1, Y = 1, Z = 1 } }, false)
+    end)
+    if not (ok and valid(comp)) then log("  no mesh component (" .. one_line(comp) .. ")") return false end
+    v.comp = comp
+    if not pcall(function() comp:SetCollisionEnabled(0) end) then log("  its collision could not be switched off; removed") LK.va_clear() return false end
+    log("  " .. c.mesh .. " on our component next")
+    if not pcall(function() comp:SetStaticMesh(mesh) end) then log("  SetStaticMesh failed; removed") LK.va_clear() return false end
+    log("  an instance of " .. c.mat .. " next")
+    local okM, mid = pcall(function() return lib:CreateDynamicMaterialInstance(v.pad, parent, FName("None"), 0) end)
+    if not (okM and valid(mid)) then log("  no instance (" .. one_line(mid) .. "); removed") LK.va_clear() return false end
+    pcall(function() comp:SetMaterial(0, mid) end)
+    v.mid = mid
+    local rot = c.flat and LK.MESH_SHAPES[LK.square_c()] or { pitch = 0, yaw = 0, roll = 0 }
+    pcall(function() comp:K2_SetRelativeLocation({ X = v.base.X, Y = v.base.Y, Z = v.base.Z + v.up }, false, {}, true) end)
+    pcall(function() comp:K2_SetRelativeRotation({ Pitch = rot.pitch, Yaw = rot.yaw, Roll = rot.roll }, false, {}, true) end)
+    pcall(function() comp:SetRelativeScale3D({ X = c.size[1], Y = c.size[2], Z = c.size[3] }) end)
+    if not c.look then v.hidden = pcall(function() v.pl:SetVisibility(false, false) end) end   -- a bundle keeps the look's other parts
+    for _, p in ipairs(c.params or {}) do   -- what the material holds before we touch it
+        local okV, vt = pcall(function()
+            local cv = mid:K2_GetVectorParameterValue(FName(p))
+            v.own[p] = { R = cv.R, G = cv.G, B = cv.B, A = 1.0 }
+            return string.format("%.3f, %.3f, %.3f", cv.R, cv.G, cv.B)
+        end)
+        LK.va_first("MaterialInstanceDynamic:K2_GetScalarParameterValue (read only)")
+        local okF, fv = pcall(function() return mid:K2_GetScalarParameterValue(FName(p)) end)
+        log(string.format("  %s reads: vector %s, scalar %s", p, okV and vt or "none", okF and tostring(fv) or "none"))
+    end
+    log(string.format("  %s on our mesh at the effect's place, %.2f x %.2f x %.2f, the pad's own look hidden: %s", c.mat, c.size[1], c.size[2], c.size[3], tostring(v.hidden)))
+    if c.black then      -- LuciDin: the Black Hole's default colour is completely black
+        for _, p in ipairs(c.params) do pcall(function() mid:SetVectorParameterValue(FName(p), { R = 0.0, G = 0.0, B = 0.0, A = 1.0 }) end) end
+        log("  " .. table.concat(c.params, " and ") .. " set to black (0, 0, 0): the Black Hole's default")
+    end
+    return true
+end
+LK.va_next = function()
+    local v = LK.va
+    if not v.pad then
+        if not LK.va_start() then return end
+        v = LK.va
+    elseif not (valid(v.pad) and valid(v.pl)) then
+        log("variants: the pad is gone (respawned?); starting again on the nearest pad")
+        LK.va = LK.VA_EMPTY()
+        if not LK.va_start() then return end
+        v = LK.va
+    end
+    local off = LK.va_clear()
+    v.idx = v.idx % #LK.VARIANTS + 1
+    local c = LK.VARIANTS[v.idx]
+    log(string.format("---- VARIANT %d/%d (SCROLL LOCK): %s%s", v.idx, #LK.VARIANTS, c.label, off ~= "" and (" (before: " .. off .. ")") or ""))
+    if not LK.va_put(c) then say("Variant " .. v.idx .. " failed (see the log)", 3) return end
+    say(string.format("Variant %d/%d: %s", v.idx, #LK.VARIANTS, c.label))
+end
+LK.va_ready = function(tag)
+    local v = LK.va
+    if v.pad and v.idx > 0 and valid(v.pl) then return LK.VARIANTS[v.idx] end
+    log("variants " .. tag .. ": SCROLL LOCK first (a candidate on the nearest pad)") say("SCROLL LOCK first", 2)
+    return nil
+end
+LK.va_colour = function()
+    local c = LK.va_ready("colour")
+    if not c then return end
+    local v = LK.va
+    if c.key == "blackhole_look" then log("variants colour: Black Hole A takes no colour (Black Hole B does)") say("Black Hole A: no colour", 2) return end
+    if c.nocolour then log("variants colour: " .. c.label .. ": shown in its own colours (no colour steps)") say("No colour steps here", 2) return end
+    if c.black then      -- Black Hole B: black (its default), the 7 presets, then the material's own colours
+        v.colour = (v.colour + 1) % (#LK.ST_PRESETS + 2)
+        local p = LK.ST_PRESETS[v.colour]
+        local name = v.colour == 0 and "black (0, 0, 0): the default" or (p and LK.va_colour_text(v.colour) or "the material's own colours")
+        log("---- VARIANT COLOUR (.): " .. c.label .. ": " .. name)
+        for _, n in ipairs(c.params) do
+            local col = { R = 0.0, G = 0.0, B = 0.0, A = 1.0 }
+            if p then col = { R = p[2] / 255, G = p[3] / 255, B = p[4] / 255, A = 1.0 } elseif v.colour > 0 then col = v.own[n] or { R = 1.0, G = 1.0, B = 1.0, A = 1.0 } end
+            local ok, err = pcall(function() v.mid:SetVectorParameterValue(FName(n), col) end)
+            log(string.format("  %s %.3f, %.3f, %.3f: %s", n, col.R, col.G, col.B, ok and "set" or one_line(err)))
+        end
+        say("Colour: " .. (v.colour == 0 and "black" or (p and p[1] or "its own")))
+        return
+    end
+    v.colour = (v.colour + 1) % (#LK.ST_PRESETS + 1)
+    local rgb = { 1.0, 1.0, 1.0 }
+    if v.colour > 0 then local p = LK.ST_PRESETS[v.colour]; rgb = { p[2] / 255, p[3] / 255, p[4] / 255 } end
+    log("---- VARIANT COLOUR (.): " .. c.label .. ": " .. LK.va_colour_text(v.colour))
+    if c.colour == "both" then   -- Rift C: the plane's ColorMultiplier and the look's User.Color (sparks and smoke, if they read it)
+        local okM, errM = pcall(function() v.mid:SetVectorParameterValue(FName("ColorMultiplier"), { R = rgb[1], G = rgb[2], B = rgb[3], A = 1.0 }) end)
+        local col = v.colour == 0 and { R = 1.0, G = 1.0, B = 1.0, A = 1.0 } or { R = rgb[1] * 6, G = rgb[2] * 6, B = rgb[3] * 6, A = 1.0 }
+        local okU, errU = pcall(function() v.pl:SetVariableLinearColor(FName("User.Color"), col) end)
+        log("  plane ColorMultiplier: " .. (okM and "set" or one_line(errM)) .. "; look User.Color " .. string.format("%.2f, %.2f, %.2f", col.R, col.G, col.B)
+            .. ": " .. (okU and "set" or one_line(errU)))
+    elseif c.colour == "user" then
+        local col = { R = rgb[1] * 6, G = rgb[2] * 6, B = rgb[3] * 6, A = 1.0 }
+        if v.colour == 0 then col = { R = 1.0, G = 1.0, B = 1.0, A = 1.0 } end
+        local ok, err = pcall(function() v.pl:SetVariableLinearColor(FName("User.Color"), col) end)
+        log("  User.Color " .. string.format("%.2f, %.2f, %.2f", col.R, col.G, col.B) .. ": " .. (ok and "set (watch the rift)" or one_line(err)))
+    elseif c.colour == "window" then
+        if not valid(v.mid) then log("  , first: a material of ours in Tiny's window (its own M_WorldPortal has no colour)") say(", first (a material in the window)", 2) return end
+        for _, p in ipairs({ "Color", "PortalCenterColor", "PortalCenterColor2", "PortalEdge" }) do
+            local g = 1.0
+            pcall(function()
+                local cv = v.mid:K2_GetVectorParameterValue(FName(p))
+                if type(cv) ~= "nil" and type(cv) ~= "string" and cv.R and p ~= "Color" then g = 0.2126 * cv.R + 0.7152 * cv.G + 0.0722 * cv.B end
+            end)
+            pcall(function() v.mid:SetVectorParameterValue(FName(p), { R = g * rgb[1], G = g * rgb[2], B = g * rgb[3], A = 1.0 }) end)
+        end
+        log("  set on the window's " .. LK.VA_WINDOW_MATS[v.wmat] .. " instance (a parameter it lacks is ignored)")
+    else
+        if not valid(v.mid) then log("  no instance") return end
+        for _, p in ipairs(c.params or {}) do
+            local ok, err = pcall(function() v.mid:SetVectorParameterValue(FName(p), { R = rgb[1], G = rgb[2], B = rgb[3], A = 1.0 }) end)
+            log("  " .. p .. ": " .. (ok and "set" or one_line(err)))
+        end
+    end
+    say("Colour: " .. (v.colour == 0 and "grey" or LK.ST_PRESETS[v.colour][1]))
+end
+LK.va_window = function()
+    local c = LK.va_ready("window material")
+    if not c then return end
+    local v = LK.va
+    if c.tune then       -- Tiny C: the next of its own settings for LEFT / RIGHT
+        v.tune_i = v.tune_i % #c.tune + 1
+        local p = c.tune[v.tune_i]
+        local ok, x = pcall(function() return v.mid:K2_GetScalarParameterValue(FName(p)) end)
+        v.tune_v = (ok and tonumber(x)) or 0
+        log(string.format("---- VARIANT SETTING (,): %s: LEFT / RIGHT now change %s (reads %s)", c.label, p, ok and tostring(x) or "nothing"))
+        say(p .. " = " .. string.format("%.3f", v.tune_v) .. " (LEFT / RIGHT)")
+        return
+    end
+    if c.colour ~= "window" then log("variants ,: only Tiny A (window material) and Tiny C (its settings) use ,") say(", : Tiny A / Tiny C only", 2) return end
+    v.wmat = v.wmat % #LK.VA_WINDOW_MATS + 1
+    local name = LK.VA_WINDOW_MATS[v.wmat]
+    log("---- VARIANT WINDOW (,): " .. name .. " into Tiny's User.PortalTexture on " .. tostring(pad_id(v.pad)))
+    local parent = LK.obj("/Game/Particles/Materials/" .. name .. "." .. name)
+    local lib = StaticFindObject("/Script/Engine.Default__KismetMaterialLibrary")
+    if not (parent and valid(lib)) then log("  " .. name .. " or the material library not found") return end
+    local ok, mid = pcall(function() return lib:CreateDynamicMaterialInstance(v.pad, parent, FName("None"), 0) end)
+    if not (ok and valid(mid)) then log("  no instance (" .. one_line(mid) .. ")") return end
+    LK.va_first("NiagaraComponent:SetVariableMaterial('User.PortalTexture') on Tiny (tried on window looks only)")
+    local okS, err = pcall(function() v.pl:SetVariableMaterial(FName("User.PortalTexture"), mid) end)
+    v.mid, v.colour = mid, 0
+    log("  " .. (okS and "set: watch which part of Tiny changes (. colours it)" or one_line(err)))
+    say("Tiny window: " .. name)
+end
+LK.va_scale = function(f)
+    local c = LK.va_ready("size")
+    if not c then return end
+    local v = LK.va
+    v.f = v.f * f
+    local ok, err
+    if not c.mesh then
+        LK.va_first("SceneComponent:SetRelativeScale3D on this pad's " .. c.look .. " (scaled Friendly only so far)")
+        local s = v.scale0
+        ok, err = pcall(function() v.pl:SetRelativeScale3D({ X = s.X * v.f, Y = s.Y * v.f, Z = s.Z * v.f }) end)
+    else
+        ok, err = LK.va_mesh_scale(c)
+    end
+    log(string.format("---- VARIANT SIZE (M/N): %s x%.2f%s", c.label, v.f, ok and "" or (" FAILED: " .. one_line(err))))
+    say(string.format("Size x%.2f", v.f))
+end
+LK.va_height = function(dz)
+    local c = LK.va_ready("height")
+    if not c then return end
+    local v = LK.va
+    v.up = v.up + dz
+    local at = { X = v.base.X, Y = v.base.Y, Z = v.base.Z + v.up }
+    local ok = true
+    for _, target in ipairs({ c.look and v.pl or false, c.mesh and v.comp or false }) do      -- a bundle moves both
+        if target then ok = valid(target) and pcall(function() target:K2_SetRelativeLocation(at, false, {}, true) end) and ok end
+    end
+    log(string.format("---- VARIANT HEIGHT (O/P): %s at %.0f cm above the pad%s", c.label, at.Z, ok and "" or " FAILED"))
+    say(string.format("Height %.0f cm", at.Z))
+end
+-- face me (I): every LK.VA_FACE_MS on the game thread (later), the candidate turned sideways towards the player. The angle is the player's
+-- direction in the pad's frame (0 = straight out of the pad, where the stills camera stands); a flat mesh keeps its square C stance with
+-- that angle added to its yaw, a look its own turn plus the angle. Calls tried before: K2_GetActorLocation / Rotation, K2_SetRelativeRotation.
+LK.va_face_angle = function()
+    local v = LK.va
+    local pc = player_controller()
+    local pawn = pc and pc.Pawn
+    if not (valid(pawn) and valid(v.pad)) then return nil end
+    local okP, p = pcall(function() return pawn:K2_GetActorLocation() end)
+    local okL, l = pcall(function() return v.pad:K2_GetActorLocation() end)
+    local okR, r = pcall(function() return v.pad:K2_GetActorRotation() end)
+    if not (okP and okL and okR and p and l and r) then return nil end
+    local world = math.deg(math.atan(p.Y - l.Y, p.X - l.X))
+    return ((world - r.Yaw + 180) % 360) - 180
+end
+LK.va_face_step = function(c, a)
+    local v = LK.va
+    if c.mesh and c.flat and valid(v.comp) then
+        local sc = LK.MESH_SHAPES[LK.square_c()]
+        return pcall(function() v.comp:K2_SetRelativeRotation({ Pitch = sc.pitch, Yaw = sc.yaw + a, Roll = sc.roll }, false, {}, true) end)
+    elseif not c.mesh and v.rot0 then
+        v.turned = true
+        return pcall(function() v.pl:K2_SetRelativeRotation({ Pitch = v.rot0.Pitch, Yaw = v.rot0.Yaw + a, Roll = v.rot0.Roll }, false, {}, true) end)
+    end
+    return false
+end
+LK.va_face_tick = function(gen)
+    local v = LK.va
+    if gen ~= LK.va_face_gen or not v.face then return end
+    local c = v.idx > 0 and LK.VARIANTS[v.idx]
+    if not (c and valid(v.pl)) then v.face = false return end
+    local a = LK.va_face_angle()
+    if a then LK.va_face_step(c, a) end
+    later(LK.VA_FACE_MS, function() LK.va_face_tick(gen) end)
+end
+LK.va_face_toggle = function()
+    local c = LK.va_ready("face me")
+    if not c then return end
+    local v = LK.va
+    if c.mesh and not c.flat then log("variants I: " .. c.label .. " is a sphere: it looks the same from every side, no turning") say("A sphere: no turning needed", 2) return end
+    LK.va_face_gen = (LK.va_face_gen or 0) + 1
+    v.face = not v.face
+    if v.face then
+        local a = LK.va_face_angle()
+        log(string.format("---- VARIANT FACE ME (I): %s turns to face you every %d ms, sideways only (you are at %s degrees from its front)",
+            c.label, LK.VA_FACE_MS, a and string.format("%.0f", a) or "?"))
+        LK.va_face_tick(LK.va_face_gen)
+        say("Turning to face you (I stops)")
+    else
+        if c.mesh then pcall(function() local sc = LK.MESH_SHAPES[LK.square_c()]; v.comp:K2_SetRelativeRotation({ Pitch = sc.pitch, Yaw = sc.yaw, Roll = sc.roll }, false, {}, true) end)
+        elseif v.rot0 then pcall(function() v.pl:K2_SetRelativeRotation(v.rot0, false, {}, true) end) end
+        log("---- VARIANT FACE ME (I): stopped; " .. c.label .. " back to its spawn facing")
+        say("Back to its spawn facing")
+    end
+end
+-- LEFT / RIGHT on Tiny C: the chosen setting / 1.5 or x 1.5 (SetScalarParameterValue, tried since CRD-042's ring size)
+LK.va_tune = function(d)
+    local c = LK.va_ready("setting")
+    if not c then return end
+    local v = LK.va
+    if not (c.tune and v.tune_i > 0 and valid(v.mid)) then log("variants LEFT / RIGHT: , on Tiny C first (picks one of its settings)") say(", on Tiny C first", 2) return end
+    local p = c.tune[v.tune_i]
+    local x = v.tune_v or 0
+    if d > 0 then x = (x <= 0) and 0.1 or x * 1.5 else x = (x < 0.01) and 0 or x / 1.5 end
+    if c.unit[p] then x = math.min(1.0, math.max(0.0, x)) end
+    v.tune_v = x
+    local ok, err = pcall(function() v.mid:SetScalarParameterValue(FName(p), x) end)
+    log(string.format("---- VARIANT SETTING (%s): %s = %.4f%s", d > 0 and "RIGHT" or "LEFT", p, x, ok and "" or (" FAILED: " .. one_line(err))))
+    say(string.format("%s = %.3f", p, x))
+end
+-- / : our mesh's own size (StaticMesh:GetBounds, read only; untried, so on its own press with the warning first)
+LK.va_measure = function()
+    local c = LK.va_ready("measure")
+    if not c then return end
+    local v = LK.va
+    if not c.mesh then log("variants /: only our own mesh can be measured (" .. c.label .. " is a game look)") say("/: our mesh only", 2) return end
+    local mesh = LK.obj(c.mesh)
+    if not mesh then log("variants /: " .. c.mesh .. " not found") return end
+    LK.va_first("StaticMesh:GetBounds on " .. c.mesh .. " (read only)")
+    local ok, b = pcall(function() local r = mesh:GetBounds(); return { X = r.BoxExtent.X, Y = r.BoxExtent.Y, Z = r.BoxExtent.Z, R = r.SphereRadius } end)
+    if not ok then log("---- VARIANT MEASURE (/): " .. c.label .. ": GetBounds failed: " .. one_line(b)) return end
+    log(string.format("---- VARIANT MEASURE (/): %s: %s at scale 1 is %.1f x %.1f x %.1f cm (half extents %.1f, %.1f, %.1f; sphere radius %.1f); at the size now (x%.2f of %.2f): %.1f cm across",
+        c.label, c.mesh:match("%.([%w_]+)$"), b.X * 2, b.Y * 2, b.Z * 2, b.X, b.Y, b.Z, b.R, v.f, c.size[1], b.X * 2 * c.size[1] * v.f))
+    say(string.format("%.0f x %.0f x %.0f cm at scale 1", b.X * 2, b.Y * 2, b.Z * 2))
+end
+-- our mesh's scale: its size x the M / N factor, X mirrored when turned inside out (U)
+LK.va_mesh_scale = function(c)
+    local v = LK.va
+    local mx = v.flip and -1 or 1
+    return pcall(function() v.comp:SetRelativeScale3D({ X = c.size[1] * v.f * mx, Y = c.size[2] * v.f, Z = c.size[3] * v.f }) end)
+end
+LK.va_flip = function()
+    local c = LK.va_ready("inside out")
+    if not c then return end
+    local v = LK.va
+    if not valid(v.comp) then log("variants U: only our own mesh can be turned inside out (candidates 2, 4, 6, 7, 8)") say("U: our mesh only", 2) return end
+    v.flip = not v.flip
+    local ok, err = LK.va_mesh_scale(c)
+    log("---- VARIANT INSIDE OUT (U): " .. c.label .. ": " .. (v.flip and "mirrored (X scale negative: the faces turned the other way)" or "back as it was")
+        .. (ok and "" or (" FAILED: " .. one_line(err))))
+    say(v.flip and "Mesh mirrored (inside out)" or "Mesh as it was")
+end
+LK.va_end = function(tag)
+    local v = LK.va
+    if not v.pad then log("variants (" .. tag .. "): nothing to end") return end
+    local did = LK.va_clear()
+    if valid(v.standin) then did = did .. (did ~= "" and ", " or "") .. "stand-in pad removed: " .. tostring(pcall(function() v.standin:K2_DestroyActor() end)) end
+    local tried = v.tried
+    LK.va = LK.VA_EMPTY()
+    LK.va.tried = tried
+    log("---- VARIANTS END (" .. tag .. "): " .. (did ~= "" and did or "nothing changed yet"))
+    say("Variants ended")
+end
+LK.in_variants = function(name, fn)
+    local base = LK[name]
+    LK[name] = function(...)
+        if LK.mode_name() == "variants" then return fn(...) end
+        return base(...)
+    end
+end
+LK.in_variants("make_mid", LK.va_next)
+LK.in_variants("next_colour", LK.va_colour)
+LK.in_variants("next_picture", LK.va_window)
+LK.in_variants("rescale", LK.va_scale)
+LK.in_variants("nudge", LK.va_height)
+LK.in_variants("hide_own", function() LK.va_end("PAUSE") end)
+LK.in_variants("apply", LK.va_flip)
+LK.in_variants("next_axis", LK.va_face_toggle)
+LK.in_variants("side", function(d) LK.va_tune(d) end)
+LK.in_variants("survey", LK.va_measure)
 
 if not pcall(function() RegisterKeyBind(Key.O, function() ExecuteInGameThread(function() LK.step_press(10) end) end) end) then log("O could not be bound") end
 if not pcall(function() RegisterKeyBind(Key.P, function() ExecuteInGameThread(function() LK.step_press(-10) end) end) end) then log("P could not be bound") end

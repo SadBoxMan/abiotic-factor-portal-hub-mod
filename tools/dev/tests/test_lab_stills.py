@@ -340,7 +340,7 @@ press(L, "SCROLL_LOCK"); press(L, "SCROLL_LOCK"); press(L, "SCROLL_LOCK")
 check("stills.txt unwritable: warned once, the shot still taken", has(L, "can't write ue4ss/Mods/PortalMaterialLab/stills.txt") and calls(L)[-1] == "console shot", calls(L)[-2:])
 
 print("=== rings mode (CRD-047): the 34 rings, grey, camera from CRD-046's framing")
-check("a sixth look-keys mode, rings, after stills", re.search(r'^LK\.MODES = \{ "overlay", "own", "tint", "mesh", "stills", "rings" \}', src, re.M))
+check("a sixth look-keys mode, rings, after stills (then CRD-048's colours and variants)", re.search(r'^LK\.MODES = \{ "overlay", "own", "tint", "mesh", "stills", "rings", "colours", "variants", "sizes" \}', src, re.M))
 check("rings: camera from 439 cm and -20 cm (CRD-046's run; CRD-044's ~45 px per metre)", "LK.ST_RING_DIST = 439" in src and "LK.ST_RING_UP = -20" in src)
 check("grey = the hub's formula (luminance of the read colour, 1.0 if unreadable), on the four tint colours",
       "g = 0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B" in block and "local g = 1.0" in block and 'LK.TINT_PARAMS = { "PortalCenterColor", "PortalCenterColor2", "PortalEdge", "DistortionEdge" }' in src)
@@ -379,7 +379,7 @@ check("grey set after the material goes on, before the shot", all(c[i + 1].start
 check("each shot logged with its grey levels", has(L, "---- STILL 1/34: Geo_Arch_Con (geo, 1.00 x 2.00 m, grey: PortalCenterColor 0.109"))
 check("end logged, everything back", has(L, "STILLS END (run finished: 34 designs") and calls(L)[-2:] == ["view Player", "camdestroy"], calls(L)[-3:])
 press(L, "OEM_FOUR")
-check("[ from rings = overlay again", has(L, "LOOK KEYS MODE ([): overlay"))
+check("[ from rings = colours next (CRD-048)", has(L, "LOOK KEYS MODE ([): colours"))
 L = lab()
 L.execute("PADS = { (st_pad('hub_B1', 'Niagara_Portal', 100)) }")
 for _ in range(5):

@@ -13,6 +13,15 @@ Rings run (the lab's rings mode, CRD-047): the 34 ring stills shot grey in front
 "rings", and then the green is keyed out to transparency (PNG alpha) by default (--key auto); the editor (CRD-044) multiplies the grey
 pixels by the chosen colour, so no green may be left in them.
 
+Colours run (the lab's colours mode, CRD-048): each of the 34 rings shot grey and in the config editor's 7 preset colours
+(Red ... Violet) on a black background. LuciDin, 16 Nov: "only do previews of the in-game colors (ROYGBIV)", "trim the previews to
+include the solid black background", "full sized". So a colours run is cropped tight around the portal on its black background (one
+box per ring, the same for its 8 shots, so a colour change doesn't jump), kept at the screenshot's own pixels (LuciDin: "Full size":
+about 200 px per metre at the lab's 439 cm framing) as 256-colour PNGs, never keyed and never greyed. Names: <ring>.png (grey),
+<ring>--<Colour>.png; the four portal types the same way (Rift once).
+
+    python tools/dev/make_previews.py                       # a colours run: crop on black, full size, 256 colours
+
 Game assets (LuciDin, 15 Nov): the pictures show the game's own looks, rings, scenery and cube maps; he OK'd committing and shipping
 all of them ("Commit all the shots ... 4:3"). Anything new that ships game assets needs his OK first.
 """
@@ -47,12 +56,43 @@ KEY_GREEN = 40          # a border pixel counts as green screen when its green i
 SKEW = 1.0      # seconds: the lab's os.time() is whole seconds; a file may carry a time a little before the note's
 
 
+def ring_keys():
+    """The 34 rings in the lab's rings / colours order: the 24 Geo rings, then the 10 game rings."""
+    return ["Geo_%s_%s" % (s, t) for s in GEO_SHAPES for t in GEO_TYPES] + list(RINGS)
+
+
 def design_keys():
     """Every design in the lab's run order: the game's 32 looks (the editor's DESIGN_NAMES), the 24 Geo rings, the 10 game rings."""
-    return list(hubdata.DESIGN_NAMES) + ["Geo_%s_%s" % (s, t) for s in GEO_SHAPES for t in GEO_TYPES] + list(RINGS)
+    return list(hubdata.DESIGN_NAMES) + ring_keys()
+
+
+COLOURS = [n for n, _ in hubdata.LIGHT_PRESETS]    # the editor's preset colours, as the lab's colours mode shoots them (CRD-048)
+COLOUR_SEP = "--"
+
+
+TYPE_KEYS = [n for n, *_ in hubdata.PORTAL_TYPES]               # the four portal types (CRD-048), shot after the rings
+TYPE_COLOUR = {n: c for n, _, _, _, _, c in hubdata.PORTAL_TYPES}
+
+
+def colour_keys():
+    """The colours run's shots in the lab's order: each ring grey (its own key), then <ring>--<Colour> for the 7 presets; then the four
+    portal types the same way, but Rift (no colour) once."""
+    return ([k for r in ring_keys() for k in [r] + [r + COLOUR_SEP + c for c in COLOURS]]
+            + [k for t in TYPE_KEYS for k in [t] + ([t + COLOUR_SEP + c for c in COLOURS] if TYPE_COLOUR[t] else [])])
+
+
+def base_of(key):
+    """The design a shot belongs to (a colour shot's ring), and its colour or None."""
+    if COLOUR_SEP in key:
+        b, c = key.split(COLOUR_SEP, 1)
+        return b, c
+    return key, None
 
 
 def kind_of(key):
+    key = base_of(key)[0]
+    if key in TYPE_KEYS:
+        return "type"
     if key.startswith("Geo_"):
         return "geo"
     return "ring" if key.startswith("M_") else "game"
@@ -236,6 +276,127 @@ def find_cutout(folder, shot):
     return None
 
 
+BLACK_MIN = 12          # a pixel brighter than this (0-255 luminance) above the background's own level is part of the portal
+BLACK_LIFT = 6          # ... where the background's level is its border's 99th percentile plus this
+BLACK_MARGIN = 12       # pixels of black kept around the portal (in the screenshot's own pixels)
+BLACK_SCALE = 1.0       # a colours run's pictures at the screenshot's own pixels (LuciDin, 16 Nov: "Full size": ~200 px per metre, sharp when
+                        # the editor's preview fills its box; a 3 m Door ~860 px tall)
+BLACK_COLOURS = 256     # ... saved as 256-colour PNGs (dithered) to keep the 297 pictures to ~27 MB; 0 = full colour
+# LuciDin's crop for the colours run (16 Nov, his example on the Black Hole shot of his grid backdrop: "Crop all previews to these
+# dimensions"): one fixed box, left, top, width, height in the 1920 x 1080 screenshot, centred on the portal, kept at full size with
+# the grid ("I made the grid as the backdrop on purpose so that the edges are cleanly noticed").
+FIXED_BOX = (561, 90, 794, 900)
+FIXED_SCALE = 0.5       # ... then halved to 397 x 450 (LuciDin: "we won't need the full size images if they're cropped"): the editor's
+                        # locked window never shows the preview taller than ~420 px
+
+
+def make_fixed(src, dst, box=FIXED_BOX, colours=BLACK_COLOURS, scale=FIXED_SCALE):
+    """One shot cropped to box (left, top, width, height in pixels; scaled with the screenshot when it isn't 1920 wide), then sized by
+    scale, no key, no grey; a palette PNG of colours colours (0 = RGB). Returns a note."""
+    from PIL import Image
+    with Image.open(src) as im:
+        im = im.convert("RGB")
+        k = im.width / 1920.0
+        x, y, w, h = (round(v * k) for v in box)
+        out = im.crop((x, y, x + w, y + h))
+    if scale != 1.0:
+        out = out.resize((max(1, round(out.width * scale)), max(1, round(out.height * scale))), Image.LANCZOS)
+    if colours:
+        out = out.quantize(colors=colours, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+    out.save(dst, "PNG", optimize=True)
+    return "fixed box %d,%d %dx%d -> %dx%d" % (x, y, w, h, out.width, out.height) + (", %d colours" % colours if colours else "")
+
+
+def black_level(im):
+    """The level (0-255) above which a pixel of this shot is portal, not the black background: its border's 99th percentile + a lift."""
+    lum = im.convert("L")
+    w, h = lum.size
+    px = lum.load()
+    border = [px[x, y] for x in range(0, w, 2) for y in (0, 1, 2, h - 3, h - 2, h - 1)]
+    border += [px[x, y] for y in range(0, h, 2) for x in (0, 1, 2, w - 3, w - 2, w - 1)]
+    border.sort()
+    return max(BLACK_MIN, border[int(len(border) * 0.99)] + BLACK_LIFT)
+
+
+def content_box(im):
+    """The box (left, top, right, bottom) around everything brighter than the background, or None for an all-black shot."""
+    t = black_level(im)
+    return im.convert("L").point(lambda v: 255 if v > t else 0).getbbox()
+
+
+def union_box(boxes, size, margin=BLACK_MARGIN):
+    """One box holding every box given, with margin, inside the frame (width, height)."""
+    boxes = [b for b in boxes if b]
+    if not boxes:
+        return None
+    w, h = size
+    return (max(0, min(b[0] for b in boxes) - margin), max(0, min(b[1] for b in boxes) - margin),
+            min(w, max(b[2] for b in boxes) + margin), min(h, max(b[3] for b in boxes) + margin))
+
+
+def make_black_set(paths, out_dir, scale=BLACK_SCALE, colours=BLACK_COLOURS):
+    """A colours run's shots of one ring ({key: screenshot}): one tight box around the portal over all of them (on its black
+    background), each cropped with it and kept at scale of its own pixels, no key, no grey; colours > 0 saves a palette PNG of that many
+    colours (dithered), else RGB. Returns {key: note}."""
+    from PIL import Image
+    ims = {}
+    for key, p in paths.items():
+        with Image.open(p) as im:
+            ims[key] = im.convert("RGB")
+    size = next(iter(ims.values())).size
+    box = union_box([content_box(im) for im in ims.values()], size)
+    notes = {}
+    for key, im in ims.items():
+        if box is None:
+            out, note = im, "WARNING: nothing brighter than the background (all black?): not cropped"
+        else:
+            out = im.crop(box)
+            note = "crop on black %d,%d %dx%d" % (box[0], box[1], box[2] - box[0], box[3] - box[1])
+        if scale != 1.0:
+            out = out.resize((max(1, round(out.width * scale)), max(1, round(out.height * scale))), Image.LANCZOS)
+        size = out.size
+        if colours:
+            out = out.quantize(colors=colours, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.FLOYDSTEINBERG)
+        out.save(os.path.join(out_dir, key + ".png"), "PNG", optimize=True)
+        notes[key] = note + ", %dx%d" % size + (", %d colours" % colours if colours else "")
+    return notes
+
+
+# sizes run (the lab's sizes mode, CRD-048): each game look with only its ring part on, then its ring material on our plane at 1.8 m, at
+# the same place. The hub draws a game ring so that it is seen at the design's size (the plane = size / fill), so a game ring drawn at
+#   width  = look box width  / plane ring box width  x (fill x 1.8 m)      (and the same for height)
+# is seen exactly as big as the game's own portal: those are its starting width and height.
+SIZE_LOOK, SIZE_RING = "size_look:", "size_ring:"
+
+
+def measure_sizes(entries, got, fills, plane=1.8):
+    """{ring material: (width m, height m, note)} from a sizes run's paired shots ({key: screenshot}); fills = {ring: fill}."""
+    from PIL import Image
+    boxes = {}
+    for key, p in got.items():
+        with Image.open(p) as im:
+            boxes[key] = content_box(im.convert("RGB"))
+    out, look = {}, None
+    for e in entries:
+        k = e["key"]
+        if k.startswith(SIZE_LOOK):
+            look = k[len(SIZE_LOOK):]
+            continue
+        if not k.startswith(SIZE_RING) or look is None:
+            continue
+        ring = k[len(SIZE_RING):]
+        lb, rb = boxes.get(SIZE_LOOK + look), boxes.get(k)
+        if not (lb and rb and ring in fills):
+            out[ring] = (None, None, "not measured (%s)" % ("no shot" if not (lb and rb) else "unknown ring"))
+            continue
+        seen = fills[ring] * plane
+        w = (lb[2] - lb[0]) / float(rb[2] - rb[0]) * seen
+        h = (lb[3] - lb[1]) / float(rb[3] - rb[1]) * seen
+        out[ring] = (round(w, 2), round(h, 2), "%s %dx%d px, its ring on our plane %dx%d px (seen %.2f m)" % (
+            look, lb[2] - lb[0], lb[3] - lb[1], rb[2] - rb[0], rb[3] - rb[1], seen))
+    return out
+
+
 CUT_MAX_ERR = 2.0   # mean difference (0-255) over a cut-out's opaque pixels above which it is not where it was cut from
 
 
@@ -289,25 +450,33 @@ def to_grey(im):
 
 
 def write_index(out_dir, size=SIZE):
-    """index.json: every design that has a picture in out_dir, in the lab's order."""
+    """index.json: every design that has a picture in out_dir, in the lab's order; a ring's preset-colour pictures (CRD-048) right
+    after its grey one."""
     from PIL import Image
     designs = []
-    for key in design_keys():
+    order = list(hubdata.DESIGN_NAMES) + colour_keys()
+    for key in order:
         name = key + ".png"
         path = os.path.join(out_dir, name)
         if os.path.isfile(path):
             d = {"key": key, "file": name, "kind": kind_of(key), "licence": licence_of(key)}
+            ring, colour = base_of(key)
+            if colour:
+                d["ring"], d["colour"] = ring, colour
             try:
                 with Image.open(path) as im:
                     if "A" in im.getbands():
                         d["alpha"] = True     # green screen keyed out: a grey ring for the editor to tint (CRD-047)
+                    d["size"] = list(im.size)
             except OSError:
                 pass
             designs.append(d)
     index = {"version": 1, "size": list(out_size(size)), "designs": designs,
              "note": "Screenshots from the game (its looks, rings, scenery and cube maps; Geo = our own ring on that scenery), "
                      "committed and shipped with LuciDin's OK (15 Nov 2026). Made by tools/dev/make_previews.py from the lab's stills run (CRD-046). "
-                     "alpha = a ring shot grey on a green screen with the green keyed out, for the editor to tint (CRD-047)."}
+                     "alpha = a ring shot grey on a green screen with the green keyed out, for the editor to tint (CRD-047). "
+                     "colour = a ring shot in game in one of the editor's preset colours, cropped on its black background (CRD-048).",
+             "colours": COLOURS}
     with open(os.path.join(out_dir, "index.json"), "w", encoding="utf-8", newline="\n") as f:
         json.dump(index, f, indent=1)
         f.write("\n")
@@ -329,6 +498,17 @@ def main(argv=None):
                     "each is put back in place on a transparent frame instead of the shot's background")
     ap.add_argument("--grey", choices=("auto", "on", "off"), default="auto",
                     help="turn the pictures fully grey: auto = for a rings run (LuciDin, 16 Nov), on = always, off = never (default: %(default)s)")
+    ap.add_argument("--crop", choices=("auto", "fixed", "black", "frame"), default="auto",
+                    help="fixed = LuciDin's one box for every picture at full size (--crop-px; CRD-048); black = tight around the portal on a "
+                         "black background, one box per ring; frame = the 4:3 box sized to --size; auto = fixed for a colours run, else frame "
+                         "(default: %(default)s)")
+    ap.add_argument("--crop-px", default=",".join(str(v) for v in FIXED_BOX),
+                    help="with --crop fixed: left,top,width,height in pixels of a 1920 x 1080 shot (default: %(default)s)")
+    ap.add_argument("--scale", type=float, default=None,
+                    help="the pictures at this share of the screenshot's own pixels: --crop black (default %s) and --crop fixed (default %s)"
+                         % (BLACK_SCALE, FIXED_SCALE))
+    ap.add_argument("--colours", type=int, default=BLACK_COLOURS,
+                    help="with --crop black: a palette PNG of this many colours (2-256), 0 = full colour (default: %(default)s)")
     a = ap.parse_args(argv)
     stills = a.stills or find_stills()
     if not stills or not os.path.isfile(stills):
@@ -339,14 +519,43 @@ def main(argv=None):
         print("--box needs four fractions left,top,width,height inside the frame")
         return 2
     entries, started, mode = read_run(stills, a.run)
+    if mode == "sizes":         # CRD-048: measure the game portals' own width and height; writes no picture
+        got, problems = pair(entries, list_shots(a.shots, started))
+        sizes = measure_sizes(entries, got, dict(hubdata.GAME_RING_FILL))
+        print("sizes run: %d notes, %d paired; each game ring's starting size so it is seen as big as its game look:" % (len(entries), len(got)))
+        for ring, (w, h, note) in sizes.items():
+            print("  %-26s %s   %s" % (ring, "%.2f x %.2f m" % (w, h) if w else "-", note))
+        for p in problems:
+            print("  ! " + p)
+        return 0 if not problems and all(v[0] for v in sizes.values()) else 1
     keyed = a.key == "green" or (a.key == "auto" and mode == "rings")
     grey = a.grey == "on" or (a.grey == "auto" and mode == "rings")
+    fixed = a.crop == "fixed" or (a.crop == "auto" and mode == "colours")
+    black = a.crop == "black"
+    if a.scale is None:
+        a.scale = FIXED_SCALE if fixed else BLACK_SCALE
+    try:
+        fbox = tuple(int(v) for v in a.crop_px.split(","))
+    except ValueError:
+        fbox = ()
+    if fixed and (len(fbox) != 4 or min(fbox) < 0 or fbox[2] < 16 or fbox[3] < 16 or fbox[0] + fbox[2] > 1920 or fbox[1] + fbox[3] > 1080):
+        print("--crop-px needs left,top,width,height inside a 1920 x 1080 shot")
+        return 2
+    if (black or fixed) and not 0.05 <= a.scale <= 1.0:
+        print("--scale needs a share between 0.05 and 1")
+        return 2
+    if (black or fixed) and a.colours and not 2 <= a.colours <= 256:
+        print("--colours needs 2-256, or 0 for full colour")
+        return 2
     shots = list_shots(a.shots, started)
     got, problems = pair(entries, shots)
-    unknown = sorted(set(got) - set(design_keys()))
+    order = list(hubdata.DESIGN_NAMES) + colour_keys()
+    unknown = sorted(set(got) - set(order))
     print("%s run with %d notes, %d screenshots since it started, %d paired%s" % (mode, len(entries), len(shots), len(got),
-                                                                                  ("; green screen keyed out" if keyed else "") + ("; made grey" if grey else "")))
-    for key in design_keys():
+                                                                                  ("; green screen keyed out" if keyed else "") + ("; made grey" if grey else "")
+                                                                                  + ("; cropped on black at %.2f of full size%s" % (a.scale, ", %d colours" % a.colours if a.colours else "") if black else "")
+                                                                                  + ("; LuciDin's fixed box %s at %.2f of full size%s" % (a.crop_px, a.scale, ", %d colours" % a.colours if a.colours else "") if fixed else "")))
+    for key in order:
         if key in got:
             print("  %-34s <- %s" % (key, os.path.basename(got[key])))
     for p in problems:
@@ -357,6 +566,24 @@ def main(argv=None):
         return 0 if not problems else 1
     os.makedirs(a.out, exist_ok=True)
     written = 0
+    if fixed:       # LuciDin's one box for every picture (CRD-048)
+        for design in [k for k in order if k in got and k not in unknown]:
+            note = make_fixed(got[design], os.path.join(a.out, design + ".png"), fbox, a.colours, a.scale)
+            print("  %-34s %s" % (design, note))
+            written += 1
+        got = {}
+    if black:       # one box per ring over all its shots (grey and colours), so the pictures of one ring line up
+        groups = {}
+        for design, path in got.items():
+            if design not in unknown:
+                groups.setdefault(base_of(design)[0], {})[design] = path
+        for ring in [k for k in order if k in groups]:
+            for design, note in make_black_set(groups[ring], a.out, a.scale, a.colours).items():
+                print("  %-34s %s" % (design, note))
+                if "WARNING" in note:
+                    problems.append("%s: %s" % (design, note))
+                written += 1
+        got = {}
     for design, path in got.items():
         if design in unknown:
             continue

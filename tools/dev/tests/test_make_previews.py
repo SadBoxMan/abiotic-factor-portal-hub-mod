@@ -2,7 +2,8 @@
 # run only, the test shot and older screenshots left out, a skipped design and a missing shot reported), every picture cropped with
 # the same 4:3 box and sized alike (320 x 240), file names = design keys, index.json with the licence per design, --check writes
 # nothing, M_Portal_Arch (dropped, CRD-047) is no design any more. CRD-047: a rings run (run line ends in "rings") is keyed:
-# the green screen goes transparent, grey ring pixels stay grey, half-mixed edge pixels come out grey and part see-through.
+# the green screen goes transparent, grey ring pixels stay grey, half-mixed edge pixels come out grey and part see-through. CRD-048: a
+# colours run (run line ends in "colours") is cropped tight on its black background, one box per ring, at half size, named <ring>--<Colour>.
 import io
 import json
 import os
@@ -100,8 +101,8 @@ check("the same centred crop: the design in the middle, background at the corner
 check("each design got its own frame (yellow for Geo_Arch_Con)", Image.open(os.path.join(out, "Geo_Arch_Con.png")).convert("RGB").getpixel((160, 120))[0] > 200)
 idx = json.load(open(os.path.join(out, "index.json"), encoding="utf-8"))
 check("index lists the pictures in the lab's order", [d["key"] for d in idx["designs"]] == ["Niagara_Portal", "Niagara_Portal_Blueverse", "Geo_Arch_Con"], idx["designs"])
-check("index: kind and licence note per design", idx["designs"][0] == {"key": "Niagara_Portal", "file": "Niagara_Portal.png", "kind": "game",
-      "licence": "game screenshot"} and idx["designs"][2]["licence"] == "own ring on game scenery", idx["designs"])
+check("index: kind, licence note and size per design", idx["designs"][0] == {"key": "Niagara_Portal", "file": "Niagara_Portal.png", "kind": "game",
+      "licence": "game screenshot", "size": [320, 240]} and idx["designs"][2]["licence"] == "own ring on game scenery", idx["designs"])
 check("index size and version", idx["size"] == [320, 240] and idx["version"] == 1)
 raw = open(os.path.join(out, "index.json"), "rb").read()
 check("index.json: no BOM, LF only", not raw.startswith(b"\xef\xbb\xbf") and b"\r" not in raw)
@@ -228,6 +229,101 @@ wrong = cut.transpose(Image.FLIP_LEFT_RIGHT)
 wrong.save(os.path.join(cuts, "ScreenTrans__0001_ScreenShot00010.png"))
 code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--key", "none", "--cutouts", cuts])
 check("a cut-out that doesn't match its shot: warned (exit 1)", code == 1 and "the cut-out doesn't match this shot" in text, text)
+print("=== colours run (CRD-048): each ring grey + the 7 presets, cropped on black, full size, 256 colours")
+check("colour names: <ring>, then <ring>--Red ... --Violet (the editor's presets), 34 x 8; then the 4 types (Rift once): 297",
+      len(mp.colour_keys()) == 297 and mp.colour_keys()[-1] == "Rift" and mp.kind_of("BlackHole--Red") == "type" and
+      mp.colour_keys()[:3] == ["Geo_Arch_Con", "Geo_Arch_Con--Red", "Geo_Arch_Con--Orange"] and mp.colour_keys()[8] == "Geo_Arch_Col"
+      and mp.COLOURS == [n for n, _ in mp.hubdata.LIGHT_PRESETS], mp.colour_keys()[:9])
+check("a colour shot belongs to its ring", mp.base_of("M_Portal_Torii--Indigo") == ("M_Portal_Torii", "Indigo") and mp.base_of("Geo_Door_Pri") == ("Geo_Door_Pri", None)
+      and mp.kind_of("Geo_Door_Pri--Red") == "geo")
+
+
+def black_shot(name, when, colour, box, size=(1920, 1080), noise=6):
+    """Near-black all over (a little noise), the portal's colour in box (left, top, right, bottom), a faint glow 20 px around it."""
+    im = Image.new("RGB", size, (noise, noise, noise))
+    glow = tuple(max(noise, c // 6) for c in colour)
+    im.paste(glow, (box[0] - 20, box[1] - 20, box[2] + 20, box[3] + 20))
+    im.paste(colour, box)
+    p = os.path.join(shots, name)
+    im.save(p)
+    os.utime(p, (when, when))
+    return p
+
+
+with open(stills, "a", encoding="utf-8", newline="\n") as f:
+    f.write("run\t%d\t2026-11-16 15:00:00\thub_B1\t272\tcolours\n" % (T + 900))
+    f.write("shot\t1\tGeo_Door_Pri\tgeo\t%d\n" % (T + 903))
+    f.write("shot\t2\tGeo_Door_Pri--Red\tgeo\t%d\n" % (T + 906))
+    f.write("shot\t3\tM_Portal_Salem\tring\t%d\n" % (T + 909))
+    f.write("shot\t4\tM_Portal_Salem--Violet\tring\t%d\n" % (T + 912))
+black_shot("ScreenShot00020.png", T + 903.4, (150, 150, 150), (800, 200, 1100, 800))
+black_shot("ScreenShot00021.png", T + 906.4, (220, 40, 40), (810, 210, 1120, 790))     # the red shot reaches a little further right
+black_shot("ScreenShot00022.png", T + 909.4, (120, 120, 120), (860, 340, 1060, 540))
+black_shot("ScreenShot00023.png", T + 912.4, (150, 40, 220), (860, 340, 1060, 540))
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out])
+fx = Image.open(os.path.join(out, "Geo_Door_Pri--Red.png"))
+check("a colours run by default: LuciDin's one fixed box (561, 90, 794 x 900) for every picture, halved to 397 x 450, 256 colours (said)",
+      code == 0 and "LuciDin's fixed box 561,90,794,900 at 0.50 of full size, 256 colours" in text and fx.size == (397, 450) and fx.mode == "P"
+      and Image.open(os.path.join(out, "M_Portal_Salem.png")).size == (397, 450), (text.splitlines()[0], fx.size, fx.mode))
+check("... the box taken from the shot as it is: the red portal at the box's place", fx.convert("RGB").getpixel(((810 - 561 + 100) // 2, (400 - 90) // 2))[0] > 200)
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--scale", "1"])
+check("--scale 1 with the fixed box: full size 794 x 900", Image.open(os.path.join(out, "Geo_Door_Pri--Red.png")).size == (794, 900))
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--crop-px", "1500,90,794,900"])
+check("--crop-px outside the shot refused", code == 2 and "--crop-px" in text, text)
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--crop", "black"])
+check("--crop black: the tight crop on black, full size, 256 colours, never keyed or greyed (said)", code == 0 and "colours run with 4 notes" in text and
+      "cropped on black at 1.00 of full size, 256 colours" in text and "keyed" not in text.split("\n")[0] and "made grey" not in text, text)
+door_p = Image.open(os.path.join(out, "Geo_Door_Pri.png"))
+door, red = door_p.convert("RGB"), Image.open(os.path.join(out, "Geo_Door_Pri--Red.png")).convert("RGB")
+check("one box per ring over all its shots: grey and red the same size", door.size == red.size, (door.size, red.size))
+check("the box: everything brighter than the black (portal + glow, 800-20 .. 1120+20 x 200-20 .. 800+20) + 12 px, at full size (LuciDin: \"Full size\")",
+      door.size == (1140 - 780 + 24, 820 - 180 + 24), door.size)
+check("a 256-colour PNG on its black background (no alpha), corners black, colours kept", door_p.mode == "P" and max(door.getpixel((1, 1))) < 12 and
+      red.getpixel((door.width // 2, door.height // 2))[0] > 200 and red.getpixel((door.width // 2, door.height // 2))[1] < 60, (door.mode, door.getpixel((1, 1))))
+salem = Image.open(os.path.join(out, "M_Portal_Salem--Violet.png"))
+check("another ring gets its own box", salem.size == (1080 - 840 + 24, 560 - 320 + 24), salem.size)
+idx = json.load(open(os.path.join(out, "index.json"), encoding="utf-8"))
+ent = {d["key"]: d for d in idx["designs"]}
+check("index: a colour picture names its ring and colour, right after the ring's grey one", ent["Geo_Door_Pri--Red"]["ring"] == "Geo_Door_Pri" and
+      ent["Geo_Door_Pri--Red"]["colour"] == "Red" and [d["key"] for d in idx["designs"]].index("Geo_Door_Pri--Red") ==
+      [d["key"] for d in idx["designs"]].index("Geo_Door_Pri") + 1 and idx["colours"] == mp.COLOURS, ent.get("Geo_Door_Pri--Red"))
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--crop", "black", "--scale", "0.5", "--colours", "0"])
+im = Image.open(os.path.join(out, "Geo_Door_Pri.png"))
+check("--scale 0.5 --colours 0: half size, full colour (RGB)", im.size == (round((1140 - 780 + 24) * 0.5), round((820 - 180 + 24) * 0.5)) and im.mode == "RGB", (im.size, im.mode))
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--colours", "300"])
+check("--colours outside 2-256 refused", code == 2 and "--colours" in text, text)
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--crop", "black", "--scale", "3"])
+check("--scale outside 0.05-1 refused", code == 2 and "--scale" in text, text)
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--crop", "frame"])
+check("--crop frame: the old 4:3 320 x 240 pictures for a colours run", Image.open(os.path.join(out, "Geo_Door_Pri.png")).size == (320, 240))
+black_shot("ScreenShot00024.png", T + 915.4, (6, 6, 6), (860, 340, 1060, 540))
+with open(stills, "a", encoding="utf-8", newline="\n") as f:
+    f.write("run\t%d\t2026-11-16 15:10:00\thub_B1\t272\tcolours\n" % (T + 914))
+    f.write("shot\t1\tGeo_Oval_Con\tgeo\t%d\n" % (T + 915))
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--crop", "black"])
+check("an all-black shot (--crop black): warned, not cropped (exit 1)", code == 1 and "nothing brighter than the background" in text, text)
+
+print("=== sizes run (CRD-048): the game portals' own width and height")
+with open(stills, "a", encoding="utf-8", newline="\n") as f:
+    f.write("run\t%d\t2026-11-16 19:00:00\thub_B1\t19\tsizes\n" % (T + 1200))
+    f.write("shot\t1\tsize_look:Niagara_Portal_Friendly\tlook_ring\t%d\n" % (T + 1203))
+    f.write("shot\t2\tsize_ring:M_Portal_Friendly\tring\t%d\n" % (T + 1206))
+    f.write("shot\t3\tsize_look:Niagara_Portal_Door\tlook_ring\t%d\n" % (T + 1209))
+    f.write("shot\t4\tsize_ring:M_WorldPortal_Warehouse\tring\t%d\n" % (T + 1212))
+black_shot("ScreenShot00030.png", T + 1203.4, (200, 200, 200), (900, 300, 1100, 700))      # Friendly in game: 200 x 400 px
+black_shot("ScreenShot00031.png", T + 1206.4, (200, 200, 200), (850, 350, 1150, 650))      # its ring on our plane: 300 x 300 px
+black_shot("ScreenShot00032.png", T + 1209.4, (150, 150, 150), (860, 200, 1140, 760))      # the Mall door: 280 x 560 px
+black_shot("ScreenShot00033.png", T + 1212.4, (150, 150, 150), (860, 340, 1140, 620))      # its ring on our plane: 280 x 280 px
+before = sorted(os.listdir(out))
+code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out])
+fr = mp.hubdata.GAME_RING_FILL["M_Portal_Friendly"] * 1.8
+dr = mp.hubdata.GAME_RING_FILL["M_WorldPortal_Warehouse"] * 1.8
+def size_line(ring, w, h): return "%-26s %.2f x %.2f m" % (ring, w, h)
+check("a sizes run writes no picture, only the measured sizes", code == 0 and sorted(os.listdir(out)) == before and "sizes run: 4 notes, 4 paired" in text, text)
+check("Friendly: look box / its plane box x its seen size (glow included the same on both)",
+      size_line("M_Portal_Friendly", round(240 / 340 * fr, 2), round(440 / 340 * fr, 2)) in text, text)
+check("the Mall door: taller than wide, as the game's door", size_line("M_WorldPortal_Warehouse", round(320 / 320 * dr, 2), round(600 / 320 * dr, 2)) in text, text)
+
 code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--box", "0.5,0.5,0.6,0.1"])
 check("a box outside the frame is refused", code == 2 and "--box" in text, text)
 code, text = run(["--stills", os.path.join(tmp, "none.txt"), "--out", out])
