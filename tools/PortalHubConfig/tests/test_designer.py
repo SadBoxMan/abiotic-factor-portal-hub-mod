@@ -1,5 +1,6 @@
 """PORTAL DESIGNER (CRD-044): designs.lua edited in place, the Designer tab driven as a player would, saved designs in each slot's
-PORTAL LOOK list, rename and delete reaching config.lua, the still previews (coloured with the design's colour, a placeholder when missing)
+PORTAL LOOK list, rename and delete reaching config.lua, the still previews (CRD-048: the game's own picture in grey or a preset colour,
+grey with a note for a custom colour, big and never blown up; a placeholder when missing)
 and the scale preview's maths. A design is a ring, grey by default (LuciDin, 16 Nov).
 Run:  python tools\\PortalHubConfig\\tests\\test_designer.py
 """
@@ -182,10 +183,29 @@ def data_tests():
           and hd.parse_ring("Spiral_Big") is None and hd.parse_ring("") is None, "rings are read as Geo, game or nothing")
     check(hd.parse_ring("M_Portal_Arch") is None and "M_Portal_Arch" not in hd.GAME_RING_FILL, "the Night Realm arch is not offered (LuciDin, 16 Nov)")
     check(len(hd.GAME_RINGS) == 10 and len([1 for s in hd.GEO_SHAPES for t in hd.GEO_TYPES]) == 24, "10 game rings and 24 Geo rings")
-    check(hd.ring_size("M_Portal_Garden") == (1.01, 1.01) and hd.ring_size("M_Portal_Salem") == (1.6, 1.6)
-          and hd.ring_size("M_WorldPortal_Warehouse") == (1.42, 1.42), "a game ring starts at its size in the stills (1.8 m plane x fill)")
-    check(hd.ring_shape("M_WorldPortal_Warehouse") == "rect" and hd.ring_shape("M_Portal_Salem") == "round" and hd.ring_shape("Gothic_Con") == "gothic"
+    check(hd.ring_size("M_Portal_Garden") == (1.36, 1.82) and hd.ring_size("M_Portal_Salem") == (2.42, 2.68)
+          and hd.ring_size("M_WorldPortal_Warehouse") == (1.54, 1.84) and set(hd.GAME_RING_SIZE) == set(hd.GAME_RING_FILL),
+          "a game ring starts at its game portal's own width and height (CRD-048, measured in the lab), every one of the 10")
+    check(hd.ring_shape("M_Portal_Friendly") == "oval" and hd.ring_shape("M_Portal_Torii") == "round" and hd.ring_shape("M_WorldPortal_Warehouse") == "rect",
+          "outline: a round ring taller than wide is an oval; Torii stays round; the Mall door a rectangle")
+    check(hd.ring_shape("M_WorldPortal_Warehouse") == "rect" and hd.ring_shape("M_Portal_Salem") == "oval" and hd.ring_shape("Gothic_Con") == "gothic"
           and hd.ring_shape("Door_Pri") == "rect" and hd.ring_shape("Oval_Col") == "oval", "each ring's outline shape matches its still")
+    check(hd.ring_preview("Arch_Col", "") == (["Geo_Arch_Col.png"], "grey") and hd.ring_preview("M_Portal_Torii", "#2a6bff") ==
+          (["M_Portal_Torii--Blue.png", "M_Portal_Torii.png"], "preset") and hd.ring_preview("Door_Pri", "#123456") == (["Geo_Door_Pri.png"], "custom")
+          and hd.ring_preview("", "#FF2020") == ([], None), "the preview's file: grey, a preset's own (grey as fallback), custom = grey (CRD-048)")
+    check(hd.parse_ring("BlackHole") == ("type", "BlackHole") and hd.ring_label("Rift") == "Portal type: Rift" and hd.ring_size("Tiny") == (0.6, 0.6)
+          and hd.ring_shape("LightningSphere") == "round" and hd.ring_shape("Rift") == "rect" and not hd.ring_takes_scene("BlackHole")
+          and hd.ring_takes_colour("BlackHole") and not hd.ring_takes_colour("Rift") and hd.ring_takes_colour("Arch_Col"),
+          "the 4 portal types (CRD-048): labels, sizes, outlines; no scene; Rift takes no colour")
+    check(hd.ring_preview("BlackHole", "#FF2020") == (["BlackHole--Red.png", "BlackHole.png"], "preset") and hd.ring_preview("Rift", "#FF2020") == (["Rift.png"], "grey"),
+          "a type's preview: its own name (a colour picture per preset); Rift has one picture, colour or not")
+    check(pv.design_height(Design(name="t", ring="Tiny")) == hd.LOOK_HEIGHTS["Niagara_Portal_Tiny"] == 128,
+          "Tiny sits at the game Tiny portal's height (LuciDin: carry the game's own Tiny height)")
+    check(pv.ring_dims(Design(name="s", ring="BlackHole", size=[2.0, 1.0])) == (2.0, 2.0) and pv.design_height(Design(name="r", ring="Rift")) == 158
+          and pv.design_height(Design(name="b", ring="BlackHole")) == 2.0 * 50 + hd.RING_LIFT_CM,
+          "scale preview: a sphere is round (its width); Rift sits where the game's Rift effects are (158 cm); the rest as rings")
+    check([hd.preset_name(h) for _, h in hd.LIGHT_PRESETS] == ["Red", "Orange", "Yellow", "Green", "Blue", "Indigo", "Violet"] and
+          hd.preset_name("") is None and hd.preset_name("#FF2021") is None, "the 7 preset colours by name (ROYGBIV), nothing else")
     check(hd.ring_takes_scene("Arch_Ren") and not hd.ring_takes_scene("Arch_Con") and not hd.ring_takes_scene("M_Portal_Salem")
           and hd.ring_takes_scene("M_Portal_Garden"), "which rings take a scene")
     check(hd.PLAYER_HEIGHT_CM == 192 and "96" in hd.PLAYER_HEIGHT_SOURCE, "the player is the game's capsule: 2 x 96 cm")
@@ -211,8 +231,24 @@ def preview_tests():
     check(abs(lay2.person[2] / (lay2.portal[3] - lay2.portal[1]) - 1.92 / 6.0) < 1e-6, "player and ring keep their real ratio at any scale")
     check(pv.design_height(Design(name="c", ring="Door_Pri", size=[1.75, 3.0])) == 178, "no height: the ring's bottom 28 cm above the pad (as the hub)")
     g = pv.extent(Design(name="d", ring="M_WorldPortal_Warehouse"))
-    check((g.width, g.height, g.shape) == (1.42, 1.42, "rect"), "a game ring with no size: as in its still, in its shape")
+    check((g.width, g.height, g.shape) == (1.54, 1.84, "rect"), "a game ring with no size: its starting size (the Mall door: half the game's), in its shape")
     check("1.04 x" in pv.ratio_text(pv.extent(Design(name="e", ring="Square_Pri", size=[1, 2.0])), 192), "ratio to the player in words")
+
+
+def window_tests():
+    """The window is locked at 1320 x 780 (CRD-048, LuciDin) and shrinks evenly when the screen's work area can't hold it."""
+    W, H, FW, FH = gui.WINDOW_W, gui.WINDOW_H, gui.FRAME_W, gui.FRAME_H
+    check((W, H) == (1320, 780), "the editor's locked size is LuciDin's pick, 1320 x 780")
+    check(gui.fit_scale(1.0, 1920, 1040) == 1.0 and gui.fit_scale(1.25, 1920, 1040) == 1.25, "a 1080p screen at 100% and 125%: no shrink")
+    for scale, sw, sh in ((1.5, 1920, 1032), (1.0, 1366, 728), (1.0, 1280, 680), (1.75, 2560, 1400), (2.0, 1920, 1040)):
+        f = gui.fit_scale(scale, sw, sh)
+        check(f <= scale and (W + FW) * f <= sw + 0.5 and (H + FH) * f <= sh + 0.5,
+              "%d x %d at %d%%: the window and its frame fit (scale %.2f)" % (sw, sh, scale * 100, f), (f, (W + FW) * f, (H + FH) * f))
+    check(gui.fit_scale(1.0, 400, 300) == 0.5, "never below half size")
+    src = open(gui.__file__, encoding="utf-8").read()
+    main = src[src.index("def main():"):]
+    check("root.resizable(False, False)" in main and "root.minsize(" not in main, "the editor window can't be resized or maximized")
+    check('root.tk.call("tk", "scaling"' in main and "fit_scale(S, *work_area(root))" in main, "a shrink scales the fonts with the layout (Tk scaling)")
 
 
 def gui_tests():
@@ -225,7 +261,9 @@ def gui_tests():
     shutil.copy(os.path.join(SCRIPTS, "manual_exits.lua"), os.path.join(d, "manual_exits.lua"))
     prev = os.path.join(d, "previews")
     os.makedirs(prev)
-    png(os.path.join(prev, "Geo_Arch_Col.png"), 320, 240)              # grey, 4:3 (the stills card's size)
+    png(os.path.join(prev, "Geo_Arch_Col.png"), 240, 180)              # grey, 4:3
+    png(os.path.join(prev, "Geo_Arch_Col--Green.png"), 150, 220, (0x20, 0xC0, 0x40))   # CRD-048: shot in game in the Green preset, on black
+    png(os.path.join(prev, "M_Portal_Garden.png"), 800, 600)          # bigger than any box: shrunk to fit, shape kept
     gui.PREVIEW_DIRS = [prev]
     root = tk.Tk()
     root.withdraw()
@@ -246,7 +284,12 @@ def gui_tests():
     check(app.tab_btns["designer"].cget("text") == "PORTAL DESIGNER  3", "the tab shows how many designs there are")
     check(not hasattr(app, "d_look") and not hasattr(app, "d_scale"), "no base look or look scale in the designer: designs are rings")
     vals = [v for _, _, v in app.d_ring_items() if v is not None]
-    check(len(vals) == 34 and "M_Portal_Arch" not in vals and "" not in vals, "the ring list: 24 Geo + 10 game rings, no 'no ring', no Night Realm arch")
+    heads = [t for t, _, v in app.d_ring_items() if v is None]
+    check(heads == ["The game's portals", "Geo", "Special"], "RING list groups in LuciDin's order: the game's portals, Geo, Special", heads)
+    check(vals == [n for n, *_ in hd.GAME_RINGS] + ["Tiny", "Rift"] + ["Geo:" + sh for sh, *_ in hd.GEO_SHAPES] + ["BlackHole", "LightningSphere"]
+          and "M_Portal_Arch" not in vals and "" not in vals,
+          "the game's 10 rings, Tiny and Rift; one entry per Geo shape (6); Black Hole and Lightning Sphere; no 'no ring', no Night Realm arch", vals)
+    check([v for _, _, v in app.d_interior_items() if v] == ["Con", "Col", "Ren", "Pri"], "INTERIOR offers the four Geo types")
 
     # the slot's look list offers the saved designs
     app.show_tab("room")
@@ -281,11 +324,43 @@ def gui_tests():
     check(dsg.scene == "" and app.d_scene.enabled is False, "a ring with no scene clears the scene; its scene list is off")
     check(dsg.size == [1.0, 2.6], "another type of the same Geo shape keeps the size")
     app.d_pick_ring("M_Portal_Salem")
-    check(dsg.size == [1.6, 1.6] and dsg.tint_hex == "#2EE65C", "a game ring starts at its size in its still; the colour stays")
+    check(dsg.size == [2.42, 2.68] and dsg.tint_hex == "#2EE65C", "a game ring starts at its game portal's own size; the colour stays")
     app.d_pick_ring("Gothic_Con")
     app.d_size_set(1, 2.6)
     app.d_pick_tint("")
     check(dsg.tint_hex == "", "the first colour box puts the ring back to grey")
+    # the Geo series as one entry per shape, the interior picked apart (LuciDin, 16 Nov)
+    app.d_pick_ring("M_Portal_Torii")
+    root.update()
+    check(app.d_interior.enabled is False, "INTERIOR is off for a game ring")
+    app.d_pick_ring("Geo:Square")
+    root.update()
+    check(dsg.ring == "Square_Col" and dsg.size == [1.0, 1.0] and app.d_interior.enabled and app.d_interior.value == "Col"
+          and app.d_ring.value == "Geo:Square", "a Geo shape picked fresh starts as Colloform at its shape's size; RING shows the shape, INTERIOR the type")
+    app.d_size_set(0, 1.3)
+    app.d_pick_interior("Pri")
+    check(dsg.ring == "Square_Pri" and dsg.size == [1.3, 1.0], "INTERIOR changes only the type: the size stays")
+    app.d_pick_ring("Geo:Round")
+    check(dsg.ring == "Round_Pri" and dsg.size == [1.8, 1.8], "another Geo shape keeps the interior and starts at its own size")
+    # the portal types (CRD-048)
+    app.d_pick_ring("BlackHole")
+    root.update()
+    check(dsg.ring == "BlackHole" and dsg.size == [2.0, 2.0] and dsg.scene == "" and app.d_scene.enabled is False,
+          "Black Hole: its own starting size, no scene")
+    check(str(app.d_swatches[""].cget("background")).lower() == "#000000" and "black (the default) until you pick a colour" in app.d_msg.cget("text"),
+          "... the first colour box shows black, its default, and the note says so", app.d_msg.cget("text"))
+    app.d_size_set(0, 1.5)
+    check(dsg.size == [1.5, 1.5], "... a sphere is round: setting its width sets its height")
+    app.d_pick_tint("#FF2020")
+    check(dsg.tint_hex == "#FF2020", "... it takes a colour")
+    app.d_pick_ring("Rift")
+    root.update()
+    check(dsg.tint_hex == "" and dsg.size == [2.0, 2.0] and "Rift takes no colour" in app.d_msg.cget("text"), "Rift: the colour is cleared, its own size, the note says why")
+    app.d_pick_tint("#FF2020")
+    check(dsg.tint_hex == "", "... and a colour box does nothing on Rift")
+    check(dsg.height == 160 and app.d_height.get() == 160, "... a height set for the design stays (Rift's usual one, 158 cm, is checked above)")
+    app.d_pick_ring("Gothic_Con")
+    app.d_size_set(1, 2.6)
 
     # duplicate, rename (portals follow), delete (with a confirm; users fall back to the default look)
     app.d_pick("Cordona Arch")
@@ -308,29 +383,63 @@ def gui_tests():
     check(app.designs.get("Mall Door") is None, "DELETE removes the design after the confirm")
     check(app.cfg.portals["A-4"].design == hd.DEFAULT_DESIGN, "a portal that used it falls back to the default look")
 
-    # preview panel: the grey still in the design's colour
-    app.d_pick("Purple Arch")
-    root.update()
-    check(app.preview_file(app.design()).endswith("Geo_Arch_Col.png"), "the still is the ring's picture from the previews folder")
-    ids = [i for i in app.d_still.find_all() if app.d_still.type(i) == "image"]
-    check(len(ids) == 1, "the still is drawn")
-    img = app.d_images[(app.preview_file(app.design()), app.design().tint_hex.upper())]
-    check(img.height() == gui.px(128) and abs(img.width() / img.height() - 4 / 3) < 0.02, "a 4:3 still fills the box's height and stays 4:3",
-          (img.width(), img.height()))
-    r, g, b = (int(x) for x in img.get(img.width() // 2, img.height() // 2))
-    tr, tg, tb = (int(app.design().tint_hex[i:i + 2], 16) for i in (1, 3, 5))
-    check(abs(r - 0x80 * tr // 255) <= 2 and abs(g - 0x80 * tg // 255) <= 2 and abs(b - 0x80 * tb // 255) <= 2,
-          "the grey still is shown in the design's colour (grey x RGB)", ((r, g, b), app.design().tint_hex))
-    check("shown in your colour" in app.d_still_note.cget("text"), "the note says the still is coloured")
-    app.d_pick("New design 2")
-    root.update()
-    still = [i for i in app.d_still.find_all() if app.d_still.type(i) == "image"]
-    check(not still and "Geo_Gothic_Con.png" in app.d_still_note.cget("text"), "a missing still: a placeholder naming the file it looked for")
+    # preview panel (CRD-048): the game's own picture, grey or in a preset colour; a custom colour shows grey with a note; never tinted here
+    def shown():
+        ids = [i for i in app.d_still.find_all() if app.d_still.type(i) == "image"]
+        if len(ids) != 1:
+            return None
+        return app.d_still.itemcget(ids[0], "image")
+
+    def img_now():
+        name = shown()
+        return next((im for im in app.d_images.values() if im is not None and str(im) == name), None)
+
     app.d_pick("Purple Arch")
     app.d_pick_tint("")
     root.update()
-    img = app.d_images[(app.preview_file(app.design()), "")]
-    check(tuple(int(x) for x in img.get(5, 5)) == (0x80, 0x80, 0x80) and "grey" in app.d_still_note.cget("text"), "no colour: the still as it is (grey)")
+    W, H = app.still_box()
+    check(W >= gui.px(gui.STILL_MIN_W) - 2 and H >= gui.px(gui.STILL_MIN_H) - 2, "the preview box is big: 300 x 300 px or more (it takes the room the window leaves)", (W, H))
+    check(str(app.d_still.cget("background")).lower() == "#000000", "the preview box is black, like the pictures' background")
+    check(app.preview_file(app.design()).endswith("Geo_Arch_Col.png"), "grey: the ring's grey picture from the previews folder")
+    img = img_now()
+    fills = lambda im, iw, ih: im is not None and abs(im.width() / im.height() - iw / ih) < 0.02 and (
+        abs(im.width() - (W - gui.px(4))) <= 1 or abs(im.height() - (H - gui.px(4))) <= 1) and im.width() <= W - gui.px(4) + 1 and im.height() <= H - gui.px(4) + 1
+    check(fills(img, 240, 180) and img.width() > 240, "a picture smaller than the box is blown up to fill it, its shape kept (LuciDin's proof of concept)",
+          img and (img.width(), img.height(), W, H))
+    check(tuple(int(x) for x in img.get(img.width() // 2, img.height() // 2)) == (0x80, 0x80, 0x80) and "grey: the default" in app.d_still_note.cget("text"),
+          "grey: as it is (smooth blow-up: a flat picture stays flat, not tinted)")
+    app.d_pick_tint("#2EE65C")
+    root.update()
+    img = img_now()
+    check(app.preview_file(app.design()).endswith("Geo_Arch_Col--Green.png") and fills(img, 150, 220),
+          "a preset colour: that colour's own in-game picture, filling the box", (app.preview_file(app.design()), img and (img.width(), img.height())))
+    mid = tuple(int(x) for x in img.get(img.width() // 2, img.height() // 2))
+    check(mid == (0x20, 0xC0, 0x40) and "shot in game in Green" in app.d_still_note.cget("text"),
+          "... shown as shot, not tinted again", (mid, app.d_still_note.cget("text")))
+    app.d_pick_tint("#FF2020")
+    root.update()
+    check(app.preview_file(app.design()).endswith("Geo_Arch_Col.png") and "no in-game picture in Red" in app.d_still_note.cget("text"),
+          "a preset with no picture yet: the grey one, said", app.d_still_note.cget("text"))
+    app.d_pick_tint("#123456")
+    root.update()
+    img = img_now()
+    check(app.preview_file(app.design()).endswith("Geo_Arch_Col.png") and tuple(int(x) for x in img.get(img.width() // 2, img.height() // 2)) == (0x80, 0x80, 0x80),
+          "a custom colour: the grey picture, untinted")
+    check(hd.CUSTOM_COLOUR_NOTE in app.d_still_note.cget("text") and "can't be shown in the preview" in hd.CUSTOM_COLOUR_NOTE,
+          "... with the note that custom colours can't be shown in the preview (LuciDin)", app.d_still_note.cget("text"))
+    app.d_pick("Garden Ring")
+    root.update()
+    img = img_now()
+    check(app.preview_file(app.design()).endswith("M_Portal_Garden.png"), "Garden Ring (a custom colour): the Garden ring's grey picture", app.preview_file(app.design()))
+    W, H = app.still_box()
+    check(img is not None and img.width() <= W - gui.px(4) and img.height() <= H - gui.px(4) and abs(img.width() / img.height() - 4 / 3) < 0.02,
+          "a picture bigger than the box is shrunk to fit, its shape kept", img and (img.width(), img.height(), W, H))
+    app.d_pick("New design 2")
+    root.update()
+    check(shown() is None and "Geo_Gothic_Con.png" in app.d_still_note.cget("text"), "a missing still: a placeholder naming the file it looked for")
+    app.d_pick("Purple Arch")
+    app.d_pick_tint("")
+    root.update()
     app.d_size_set(1, 3.0)
     root.update()
     texts_on = [app.d_scale_cv.itemcget(i, "text") for i in app.d_scale_cv.find_all() if app.d_scale_cv.type(i) == "text"]
@@ -341,6 +450,27 @@ def gui_tests():
     app.d_pick("Purple Arch")
     root.update()
     check([app.d_scale_cv.type(i) for i in app.d_scale_cv.find_withtag("ring")] == ["line"], "an arched Geo ring is drawn as an arch")
+    # the player: LuciDin's picture of the game's scientist (CRD-048), 1.92 m tall, feet on the floor line, background see-through
+    pl = app.d_scale_cv.find_withtag("player")
+    check(len(pl) == 1 and app.d_scale_cv.type(pl[0]) == "image", "the scale preview's player is LuciDin's scientist picture")
+    ext = pv.extent(app.design())
+    lay = pv.layout(ext, hd.PLAYER_HEIGHT_CM, gui.px(gui.SCALE_W), gui.px(gui.SCALE_H), margin=gui.px(14), top_room=gui.px(40))
+    sci = app.d_scale_cv.itemcget(pl[0], "image")
+    simg = next(im for im in app.d_images.values() if im is not None and str(im) == sci)
+    check(abs(simg.height() - int(lay.person[2])) <= 1 and abs(simg.width() / simg.height() - 203 / 660) < 0.03,
+          "... scaled to the player's 1.92 m at the preview's scale, its shape kept", (simg.width(), simg.height(), lay.person[2]))
+    x_, y_ = app.d_scale_cv.coords(pl[0])
+    check(abs(y_ - lay.floor) < 1 and app.d_scale_cv.itemcget(pl[0], "anchor") == "s", "... standing on the floor line")
+    check(simg.transparency_get(0, 0) and not simg.transparency_get(simg.width() // 2, simg.height() // 2), "... its background see-through, the figure not")
+    keep = gui.SCIENTIST_FILES
+    gui.SCIENTIST_FILES = [os.path.join(d, "no-scientist.png")]
+    app.d_images = {}
+    app.d_draw()
+    root.update()
+    check(not app.d_scale_cv.find_withtag("player") and len(app.d_scale_cv.find_all()) > 12, "picture missing: our own drawn scientist instead")
+    gui.SCIENTIST_FILES = keep
+    app.d_images = {}
+    app.d_draw()
 
     # save writes both files; the hub's format
     check(app.is_dirty(), "edits make the editor dirty")
@@ -371,6 +501,7 @@ def main():
     data_tests()
     alpha_tests()
     preview_tests()
+    window_tests()
     gui_tests()
     print(f"{checks} checks, {fails} failed")
     sys.exit(1 if fails else 0)

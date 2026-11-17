@@ -31,9 +31,15 @@ APP = "Cordona Corporations Portal Hub Assistant Tool"
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 TOOL_DIR = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else BASE_DIR
 ICON_DIR = os.path.join(BASE_DIR, "icons")
+# The scale preview's player: LuciDin's picture of the game's scientist (CRD-048, 16 Nov: "use this for the scientist reference"; game art,
+# shipped with his OK), head to toe filling the picture. Missing = our own drawn silhouette (CC0) instead.
+SCIENTIST_FILES = [os.path.join(TOOL_DIR, "assets", "scientist.png"), os.path.join(BASE_DIR, "assets", "scientist.png")]
 # Still pictures of the looks and rings (the stills card, CRD-046, fills this folder; the editor only reads it): <look>.png,
 # Geo_<Shape>_<Type>.png, M_Portal_<...>.png. Looked for beside the tool first, then inside a packaged exe.
 PREVIEW_DIRS = [os.path.join(TOOL_DIR, "previews"), os.path.join(BASE_DIR, "previews")]
+FORM_W = 410                # the Designer's form column (px before scaling)
+STILL_MIN_W, STILL_MIN_H = 300, 300     # the Designer's preview box at least this big; it takes all the width and height the window leaves
+SCALE_W, SCALE_H = 200, 320             # the scale preview: a tall narrow column
 SETTINGS_FILE = os.path.join(os.environ.get("APPDATA", ""), "PortalHubConfig", "config-path.txt")
 GAME_FILE = os.path.join(os.environ.get("APPDATA", ""), "PortalHubConfig", "game-path.txt")
 PAD_ID_RX = re.compile(r"^[A-Za-z0-9_\-]+$")
@@ -51,6 +57,33 @@ S = 1.0            # screen scale: 1.0 at 96 DPI
 
 def px(n):
     return int(round(n * S))
+
+
+# The window is locked at the size the layout was made for (CRD-048; LuciDin, 16 Nov: "locked to a specific window size. The elements
+# get a bit wonky when the window is maximized"; his pick 1320 x 780). On a screen whose work area can't hold it at the display scaling
+# (a small laptop, 125-150% scaling), everything shrinks by one factor so nothing is cut off.
+WINDOW_W, WINDOW_H = 1320, 780
+FRAME_W, FRAME_H = 16, 40           # what Windows adds around the window (border, title bar), in pixels at 100%
+
+
+def fit_scale(scale, work_w, work_h, w=WINDOW_W, h=WINDOW_H):
+    """The screen scale to use: the display's own (scale) unless the window and its frame at that scale don't fit in the work area
+    (work_w x work_h pixels, the screen without the taskbar); then the largest scale that fits. Never below 0.5."""
+    k = min(1.0, work_w / ((w + FRAME_W) * scale), work_h / ((h + FRAME_H) * scale))
+    return max(0.5, scale * k)
+
+
+def work_area(root):
+    """The screen's work area (without the taskbar) in pixels: Windows' own figure, else the whole screen less a taskbar's worth."""
+    try:
+        class RECT(ctypes.Structure):
+            _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long), ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+        r = RECT()
+        if ctypes.windll.user32.SystemParametersInfoW(0x30, 0, ctypes.byref(r), 0):      # SPI_GETWORKAREA
+            return r.right - r.left, r.bottom - r.top
+    except (AttributeError, OSError):
+        pass
+    return root.winfo_screenwidth(), root.winfo_screenheight() - 48
 
 
 def font(size=10, bold=False):
@@ -731,9 +764,10 @@ def read_png(path):
     return w, h, out
 
 
-def still_image(root, path, w, h, hexv="", background="#000000"):
-    """A still resized to fit w x h keeping its shape (box filter, alpha-weighted), its RGB multiplied by the colour hexv ("" = as it is:
-    grey), then drawn over background by its alpha. The game tints a grey ring the same way (grey x RGB). None if it can't be read."""
+def still_image(root, path, w, h, hexv="", background="#000000", grow=True):
+    """A still resized to fit w x h keeping its shape (box filter when it shrinks, bilinear when it grows; alpha-weighted), its RGB
+    multiplied by the colour hexv ("" = as it is: grey), then drawn over background by its alpha. The game tints a grey ring the same way
+    (grey x RGB). grow=False never makes it bigger than its own size. None if it can't be read."""
     png = read_png(path)
     if png is None:
         try:                                        # some other PNG: Tk reads it, without alpha (flattened onto the background)
@@ -744,9 +778,13 @@ def still_image(root, path, w, h, hexv="", background="#000000"):
         png = (src.width(), src.height(), [[(int(c[1:3], 16), int(c[3:5], 16), int(c[5:7], 16), 255) for c in r] for r in rows])
     iw, ih, px_rows = png
     f = min(w / iw, h / ih)
+    if not grow:
+        f = min(f, 1.0)
     tw, th = max(1, int(iw * f)), max(1, int(ih * f))
     tr, tg, tb = (int(hexv[i:i + 2], 16) / 255.0 for i in (1, 3, 5)) if hexv else (1.0, 1.0, 1.0)
     br, bg_, bb = (int(background[i:i + 2], 16) for i in (1, 3, 5))
+    if f > 1.0:            # growing (CRD-048: the preview fills its box): bilinear, so a ring blown up stays smooth, not blocky
+        return grown_image(root, iw, ih, px_rows, tw, th, (tr, tg, tb), (br, bg_, bb))
     step = max(1, min(iw // (2 * tw), ih // (2 * th)))      # very large pictures: sample every step-th pixel inside each box
     out = []
     for y in range(th):
@@ -777,6 +815,44 @@ def still_image(root, path, w, h, hexv="", background="#000000"):
     return img
 
 
+def grown_image(root, iw, ih, px_rows, tw, th, tint, back):
+    """still_image's growing path: each target pixel from the four source pixels around it (alpha-weighted), tinted, over back."""
+    tr, tg, tb = tint
+    br, bg_, bb = back
+    pm = [[(r * a, g * a, b * a, a) for r, g, b, a in row] for row in px_rows]     # premultiplied: no dark fringe at the alpha's edge
+    sx, sy = iw / tw, ih / th
+    xs = []
+    for x in range(tw):
+        fx = min(max((x + 0.5) * sx - 0.5, 0.0), iw - 1.0)
+        x0 = int(fx)
+        xs.append((x0, min(x0 + 1, iw - 1), fx - x0))
+    out = []
+    for y in range(th):
+        fy = min(max((y + 0.5) * sy - 0.5, 0.0), ih - 1.0)
+        y0 = int(fy)
+        wy = fy - y0
+        r0, r1 = pm[y0], pm[min(y0 + 1, ih - 1)]
+        line = []
+        for x0, x1, wx in xs:
+            a00, a01, a10, a11 = r0[x0], r0[x1], r1[x0], r1[x1]
+            w00, w01, w10, w11 = (1 - wx) * (1 - wy), wx * (1 - wy), (1 - wx) * wy, wx * wy
+            pr = a00[0] * w00 + a01[0] * w01 + a10[0] * w10 + a11[0] * w11
+            pg = a00[1] * w00 + a01[1] * w01 + a10[1] * w10 + a11[1] * w11
+            pb = a00[2] * w00 + a01[2] * w01 + a10[2] * w10 + a11[2] * w11
+            pa = a00[3] * w00 + a01[3] * w01 + a10[3] * w10 + a11[3] * w11
+            al = pa / 255.0
+            if pa:
+                r, g, b = pr / pa * tr, pg / pa * tg, pb / pa * tb
+            else:
+                r = g = b = 0.0
+            line.append("#{:02x}{:02x}{:02x}".format(min(255, int(r * al + br * (1 - al) + 0.5)), min(255, int(g * al + bg_ * (1 - al) + 0.5)),
+                                                     min(255, int(b * al + bb * (1 - al) + 0.5))))
+        out.append("{" + " ".join(line) + "}")
+    img = tk.PhotoImage(master=root, width=tw, height=th)
+    img.put(" ".join(out))
+    return img
+
+
 def arch_points(x0, y0, x1, y1, gothic=False):
     """A closed outline of an arched door (round top) or a gothic arch (pointed, equilateral) filling x0..x1, y0 (top) .. y1 (bottom)."""
     r = (x1 - x0) / 2
@@ -796,6 +872,28 @@ def arch_points(x0, y0, x1, y1, gothic=False):
     for px_, py_ in arc:
         pts += [px_, py_]
     return pts + [x1, ys, x1, y1, x0, y1]
+
+
+def scientist_image(root, h, background):
+    """LuciDin's scientist picture, h pixels tall (its shape kept), its see-through background left see-through on the canvas (so the
+    metre lines show behind it); its soft edge is blended over background. (photo, width) or (None, 0) when the picture isn't there."""
+    path = next((p for p in SCIENTIST_FILES if os.path.isfile(p)), None)
+    png = read_png(path) if path else None
+    if png is None:
+        return None, 0
+    iw, ih, rows = png
+    th = max(2, int(h))
+    tw = max(1, round(iw * th / ih))
+    img = still_image(root, path, tw, th, "", background)
+    if img is None:
+        return None, 0
+    for y in range(img.height()):                 # the transparent background stays transparent (alpha read from the picture itself)
+        sy = min(ih - 1, int((y + 0.5) * ih / img.height()))
+        for x in range(img.width()):
+            sx = min(iw - 1, int((x + 0.5) * iw / img.width()))
+            if rows[sy][sx][3] < 64:
+                img.transparency_set(x, y, True)
+    return img, img.width()
 
 
 def draw_scientist(c, x, top, h, fill, line):
@@ -1153,17 +1251,23 @@ class App:
         grid.columnconfigure(0, weight=1)
         grid.columnconfigure(1, weight=1)
 
-        f = tk.Frame(main, bg=T["panel"], padx=px(14), pady=px(10), highlightthickness=1, highlightbackground=T["line"])
-        f.pack(side="left", fill="both", expand=True, padx=(px(12), 0))
+        # CRD-048 ("They're far too small in-editor"): four columns: the designs, the form at a fixed width, the preview taking all the
+        # width and height left, the scale preview as a tall narrow column (a standing scientist next to a standing portal)
+        f = tk.Frame(main, bg=T["panel"], padx=px(14), pady=px(10), highlightthickness=1, highlightbackground=T["line"], width=px(FORM_W))
+        f.pack(side="left", fill="y", padx=(px(12), 0))
+        f.pack_propagate(False)
         self.d_form = f
         self.d_title = tk.Label(f, bg=T["panel"], fg=T["fg"], font=font(15, True), anchor="w")
         self.d_title.pack(fill="x")
-        self.d_used = tk.Label(f, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w", justify="left", wraplength=px(560))
+        self.d_used = tk.Label(f, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w", justify="left", wraplength=px(FORM_W - 34))
         self.d_used.pack(fill="x")
         self.section(f, "RING", "The portal: one of our 24 Geo rings (6 shapes x 4 types, from the Portal Hub's content pak) or one of the game's "
                                "ring materials. The pad's own look is hidden behind it.")
         self.d_ring = Drop(f, self.d_ring_items, self.d_pick_ring)
         self.d_ring.pack(fill="x")
+        self.section(f, "INTERIOR", "Geo rings only: how the inside looks, from an opaque swirl (Conchoidal) to a clear window (Prismatic).")
+        self.d_interior = Drop(f, self.d_interior_items, self.d_pick_interior)
+        self.d_interior.pack(fill="x")
         self.section(f, "SIZE  WIDTH x HEIGHT  (METRES)", "The ring's size as you see it, in metres; it keeps its shape at any size.")
         row = tk.Frame(f, bg=T["panel"])
         row.pack(fill="x")
@@ -1175,8 +1279,9 @@ class App:
             self.d_size.append(st)
         self.d_size_reset_btn = Btn(row, "STARTING SIZE", self.d_size_reset, small=True)
         self.d_size_reset_btn.pack(side="left", padx=(px(10), 0))
-        Tip(self.d_size_reset_btn, "Back to the ring's starting size (a Geo shape's own size; a game ring's size in its still).")
-        self.section(f, "COLOUR", "The ring's colour. It is grey until you pick one (the first box); the still shows it in the colour you pick.")
+        Tip(self.d_size_reset_btn, "Back to the ring's starting size (a Geo shape's own size; a game ring at its game portal's own width and height).")
+        self.section(f, "COLOUR", "The ring's colour. It is grey until you pick one (the first box). The preview shows the game's own picture of "
+                                  "the ring in grey and in the 7 colour boxes; a custom colour (...) can't be shown in the preview.")
         sw = tk.Frame(f, bg=T["panel"])
         sw.pack(fill="x")
         self.d_swatches = {}
@@ -1212,28 +1317,35 @@ class App:
         Tip(self.d_mhe_btn, "The height on this portal's Manual Hub Exit (MHE): the same as the portal, or its own.")
         self.d_mhe = Stepper(row, 0, 500, 1, 0, self.d_mhe_set, T["panel"])
         self.d_mhe.pack(side="left", padx=(px(8), 0))
-        self.d_msg = tk.Label(f, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w", justify="left", wraplength=px(560))
+        self.d_msg = tk.Label(f, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w", justify="left", wraplength=px(FORM_W - 34))
         self.d_msg.pack(fill="x", pady=(px(8), 0))
         self.d_empty = tk.Label(main, text="No saved designs yet.\n\nClick NEW to make one. A design is a look, a ring, colours, sizes and a height "
                                           "under a name of your own; pick it for any slot in the PORTAL ROOM tab.",
                                 bg=T["panel"], fg=T["dim"], font=font(10), justify="left", padx=px(20), pady=px(20), wraplength=px(520),
                                 highlightthickness=1, highlightbackground=T["line"], anchor="nw")
 
-        right = tk.Frame(main, bg=T["panel"], padx=px(12), pady=px(10), highlightthickness=1, highlightbackground=T["line"], width=px(300))
-        right.pack(side="left", fill="y", padx=(px(12), 0))
-        right.pack_propagate(False)
+        right = tk.Frame(main, bg=T["chassis"])
+        right.pack(side="left", fill="both", expand=True, padx=(px(12), 0))
         self.d_right = right
-        self.section(right, "STILL", "A picture of the look (or of the ring, if the design has one) in the game, from the previews folder.")
-        self.d_still = tk.Canvas(right, width=px(274), height=px(132), bg=T["crt"], highlightthickness=1, highlightbackground=T["crt_edge"])
-        self.d_still.pack()
-        self.d_still_note = tk.Label(right, bg=T["panel"], fg=T["dim"], font=font(8), anchor="w", justify="left", wraplength=px(274))
-        self.d_still_note.pack(fill="x")
-        lab = self.section(right, "SCALE PREVIEW", "The portal next to a scientist, both to the same scale. The player's height is "
-                                                   + hd.PLAYER_HEIGHT_SOURCE + ".")
-        self.d_scale_cv = tk.Canvas(right, width=px(274), height=px(248), bg=T["crt"], highlightthickness=1, highlightbackground=T["crt_edge"])
+        scale = tk.Frame(right, bg=T["panel"], padx=px(10), pady=px(10), highlightthickness=1, highlightbackground=T["line"], width=px(SCALE_W + 22))
+        scale.pack(side="right", fill="y", padx=(px(12), 0))
+        scale.pack_propagate(False)
+        self.section(scale, "SCALE PREVIEW", "The portal next to a scientist, both to the same scale. The player's height is "
+                                             + hd.PLAYER_HEIGHT_SOURCE + ".")
+        self.d_scale_cv = tk.Canvas(scale, width=px(SCALE_W), height=px(SCALE_H), bg=T["crt"], highlightthickness=1, highlightbackground=T["crt_edge"])
         self.d_scale_cv.pack()
-        self.d_scale_txt = tk.Label(right, bg=T["panel"], fg=T["dim"], font=font(8), anchor="w", justify="left", wraplength=px(274))
+        self.d_scale_txt = tk.Label(scale, bg=T["panel"], fg=T["dim"], font=font(8), anchor="w", justify="left", wraplength=px(SCALE_W))
         self.d_scale_txt.pack(fill="x")
+        still = tk.Frame(right, bg=T["panel"], padx=px(12), pady=px(10), highlightthickness=1, highlightbackground=T["line"])
+        still.pack(side="left", fill="both", expand=True)
+        self.section(still, "PREVIEW", "The ring as the game draws it, shot in game: grey, or in the colour box you picked, on a black background, "
+                                       "as large as the box allows (it grows with the window). Its size next to the player is in the scale preview.")
+        self.d_still_note = tk.Label(still, bg=T["panel"], fg=T["dim"], font=font(8), anchor="w", justify="left", wraplength=px(STILL_MIN_W))
+        self.d_still_note.pack(side="bottom", fill="x", pady=(px(4), 0))
+        self.d_still = tk.Canvas(still, width=px(STILL_MIN_W), height=px(STILL_MIN_H), bg="#000000", highlightthickness=1, highlightbackground=T["crt_edge"])
+        self.d_still.pack(fill="both", expand=True)
+        self.d_still.bind("<Configure>", lambda e: self.d_still_resized())
+        self.d_still_size = None
         self.d_images = {}
 
     def build_hub_exits(self):
@@ -1776,8 +1888,8 @@ class App:
             self.d_empty.pack(side="left", fill="both", expand=True, padx=(px(12), 0))
             return
         self.d_empty.pack_forget()
-        self.d_form.pack(side="left", fill="both", expand=True, padx=(px(12), 0))
-        self.d_right.pack(side="left", fill="y", padx=(px(12), 0))
+        self.d_form.pack(side="left", fill="y", padx=(px(12), 0))
+        self.d_right.pack(side="left", fill="both", expand=True, padx=(px(12), 0))
         self.d_fill(d)
         self.d_draw()
 
@@ -1814,7 +1926,15 @@ class App:
         users = self.d_users(d.name)
         self.d_used.configure(text=("Used by " + ", ".join(users) + "." if users else "Not used by any slot yet: pick it in a slot's PORTAL LOOK list.")
                               + (f"  Also in designs.lua, kept as written: {', '.join(d.extras)}." if d.extras else ""))
-        self.d_ring.show(hd.ring_label(d.ring), d.ring)
+        r = hd.parse_ring(d.ring)
+        geo = bool(r) and r[0] == "geo"
+        if geo:
+            self.d_ring.show("Geo " + hd.GEO_SHAPE_LABELS[r[1]], "Geo:" + r[1])
+            self.d_interior.show(hd.GEO_TYPE_LABELS[r[2]], r[2])
+        else:
+            self.d_ring.show(hd.ring_label(d.ring), d.ring)
+            self.d_interior.show("Geo rings only" if known else "", None)
+        self.d_interior.set_enabled(on and geo)
         self.d_ring.set_enabled(on)
         self.d_ring.set_bad(not known)
         w, hh = pv.ring_dims(d) if known else (1.0, 1.0)
@@ -1824,8 +1944,11 @@ class App:
             st.set_enabled(on and known)
         self.d_size_reset_btn.set_enabled(on and known)
         tint = d.tint_hex.upper()
+        colour_on = on and hd.ring_takes_colour(d.ring)
         for k, w2 in self.d_swatches.items():
-            w2.configure(highlightbackground=T["accent"] if k == tint else T["line"], cursor="hand2" if on else "arrow")
+            w2.configure(highlightbackground=T["accent"] if k == tint else T["line"], cursor="hand2" if colour_on else "arrow")
+        # the first box shows what "no colour" is on this ring: grey, or a type's own default (Black Hole black, CRD-048)
+        self.d_swatches[""].configure(bg={"BlackHole": "#000000", "Tiny": "#ffffff", "LightningSphere": "#30a8ff"}.get(d.ring, "#8c8c8c"))
         if tint and tint not in self.d_swatches:
             self.d_custom_sw.configure(bg=tint, fg=T["on_accent"], highlightbackground=T["accent"])
         else:
@@ -1837,7 +1960,9 @@ class App:
         self.d_height.set(h)
         self.d_height.set_enabled(on and known)
         self.d_height_auto.set_enabled(on and d.height is not None)
-        self.d_height_note.configure(text="set for this design" if d.height is not None else f"usual place: bottom {hd.RING_LIFT_CM} cm above the pad")
+        usual = (f"as the game {hd.TYPE_LABELS[d.ring]}" if d.ring in hd.TYPE_HEIGHT_OF        # short: the form column is narrow
+                 else f"bottom {hd.RING_LIFT_CM} cm up")
+        self.d_height_note.configure(text="set for this design" if d.height is not None else usual)
         self.d_mhe_btn.configure(text="MHE: OWN HEIGHT" if d.mhe_height is not None else "MHE: SAME HEIGHT")
         self.d_mhe_btn.set_enabled(on and known)
         self.d_mhe.set(d.mhe_height if d.mhe_height is not None else h)
@@ -1849,6 +1974,11 @@ class App:
             notes.append("This ring isn't one the hub draws, so its portals keep the default look. Pick a ring.")
         elif hd.parse_ring(d.ring)[0] == "geo":
             notes.append("Geo rings come from the Portal Hub's content pak (PortalHubLooks_P in Content\\Paks\\~mods). Without it, the portal keeps its default look.")
+        elif d.ring == "Rift":
+            notes.append("Rift takes no colour. Its distortion, smoke and sparks are the game's own and keep their size; SIZE changes the crack.")
+        elif d.ring in hd.UNTINTED:
+            notes.append(f"{hd.TYPE_LABELS[d.ring]}: {hd.UNTINTED[d.ring].lower()} until you pick a colour."
+                         + (" It is round: its width is its size." if d.ring in hd.TYPE_SPHERES else ""))
         self.d_msg.configure(text="  ".join(notes), fg=T["warn"] if d.raw or not known else T["dim"])
         self.guard = False
 
@@ -1975,18 +2105,34 @@ class App:
         self.d_changed(refill=False)
 
     def d_ring_items(self):
-        items = []
-        for s, slabel, w, h in hd.GEO_SHAPES:
-            items.append((f"Geo {slabel}  ({w:g} x {h:g} m)", None, None))
-            items += [(f"Geo {slabel} - {tlabel}", what, f"{s}_{t}") for t, tlabel, what in hd.GEO_TYPES]
-        items.append(("The game's rings", None, None))
-        items += [(label, f"game ring, {shape}", name) for name, label, shape, _ in hd.GAME_RINGS]
+        """The RING list (LuciDin, 16 Nov): the game's portals, then the Geo series (one entry per shape; INTERIOR picks its type), then
+        Special. A Geo entry's value is "Geo:<Shape>"."""
+        items = [("The game's portals", None, None)]
+        items += [(label, "%g x %g m" % hd.ring_size(name), name) for name, label, _, _ in hd.GAME_RINGS]
+        items += [(hd.TYPE_LABELS[n], "%g x %g m" % hd.TYPE_SIZE[n], n) for n in hd.GAME_PORTAL_TYPES]
+        items.append(("Geo", None, None))
+        items += [(f"Geo {slabel}", f"{w:g} x {h:g} m", "Geo:" + s) for s, slabel, w, h in hd.GEO_SHAPES]
+        items.append(("Special", None, None))
+        items += [(hd.TYPE_LABELS[n], "%g m across" % hd.TYPE_SIZE[n][0], n) for n in hd.SPECIAL_TYPES]
         return items
+
+    def d_interior_items(self):
+        return [("Interior", None, None)] + [(tlabel, what, t) for t, tlabel, what in hd.GEO_TYPES]
+
+    def d_pick_interior(self, t):
+        d = self.design()
+        r = hd.parse_ring(d.ring) if d is not None else None
+        if d is None or d.raw or not r or r[0] != "geo" or not t:
+            return
+        self.d_pick_ring(f"{r[1]}_{t}")
 
     def d_pick_ring(self, ring):
         d = self.design()
         if d is None or d.raw or not ring:
             return
+        if ring.startswith("Geo:"):          # a Geo shape from the RING list: its current interior if it already is a Geo ring
+            cur = hd.parse_ring(d.ring)
+            ring = ring[4:] + "_" + (cur[2] if cur and cur[0] == "geo" else hd.GEO_DEFAULT_TYPE)
         old, new = hd.parse_ring(d.ring), hd.parse_ring(ring)
         same_shape = bool(d.size) and old is not None and new is not None and old[0] == new[0] == "geo" and old[1] == new[1]
         d.ring = ring
@@ -1994,6 +2140,8 @@ class App:
             d.size = list(hd.ring_size(ring))       # another ring starts at its own size; another type of the same Geo shape keeps the size
         if not hd.ring_takes_scene(ring):
             d.scene = ""
+        if not hd.ring_takes_colour(ring):
+            d.tint_hex = ""                         # Rift takes no colour (CRD-048)
         self.d_changed()
 
     def d_size_set(self, i, v):
@@ -2002,6 +2150,8 @@ class App:
             return
         size = list(pv.ring_dims(d))
         size[i] = v
+        if d.ring in hd.TYPE_SPHERES:
+            size = [v, v]                           # a sphere is round: width and height together
         d.size = size
         self.d_changed(refill=False)
 
@@ -2014,7 +2164,7 @@ class App:
 
     def d_pick_tint(self, hexv):
         d = self.design()
-        if d is None or d.raw:
+        if d is None or d.raw or (hexv and not hd.ring_takes_colour(d.ring)):
             return
         d.tint_hex = hexv.upper()
         self.d_changed()
@@ -2039,11 +2189,8 @@ class App:
 
     # ------------- previews
     def preview_names(self, d):
-        """The still file that pictures a design's ring (the stills card's names)."""
-        r = hd.parse_ring(d.ring)
-        if r is None:
-            return []
-        return [f"Geo_{r[1]}_{r[2]}.png" if r[0] == "geo" else d.ring + ".png"]
+        """The still files that picture a design's ring in its colour, in the order tried (hubdata.ring_preview)."""
+        return hd.ring_preview(d.ring, d.tint_hex)[0]
 
     def preview_file(self, d):
         for name in self.preview_names(d):
@@ -2052,6 +2199,24 @@ class App:
                 if os.path.isfile(path):
                     return path
         return None
+
+    def d_still_resized(self):
+        """The still box changed size (the window was resized): draw the still again at the new size."""
+        c = self.d_still
+        size = (c.winfo_width(), c.winfo_height())
+        if size == self.d_still_size or min(size) < 20:
+            return
+        self.d_still_size = size
+        d = self.design()
+        if d is not None:
+            self.draw_still(d)
+
+    def still_box(self):
+        c = self.d_still
+        w, h = c.winfo_width(), c.winfo_height()
+        if w < 20 or h < 20:                      # not drawn yet: the box's requested size
+            w, h = int(c.cget("width")), int(c.cget("height"))
+        return w, h
 
     def d_draw(self):
         d = self.design()
@@ -2063,17 +2228,27 @@ class App:
     def draw_still(self, d):
         c = self.d_still
         c.delete("all")
-        W, H = px(274), px(132)
+        W, H = self.still_box()
         path = self.preview_file(d)
+        names, what = hd.ring_preview(d.ring, d.tint_hex)
         img = None
         if path:
-            key = (path, d.tint_hex.upper())
-            if key not in self.d_images:          # the ring's still, in the design's colour, over the box (the stills are grey, RGBA)
-                self.d_images[key] = still_image(self.root, path, W - px(4), H - px(4), d.tint_hex, T["crt"])
+            key = (path, W, H)
+            if key not in self.d_images:          # the game's own picture as it is (never tinted here, CRD-048), over black, filling the box
+                self.d_images[key] = still_image(self.root, path, W - px(4), H - px(4), "", "#000000")    # (LuciDin's proof of concept, 16 Nov)
             img = self.d_images[key]
         if img is not None:
             c.create_image(W / 2, H / 2, image=img)
-            self.d_still_note.configure(text=os.path.basename(path) + ("  (shown in your colour)" if d.tint_hex else "  (grey: the default)"))
+            colour = hd.preset_name(d.tint_hex)
+            if what == "custom":
+                note = os.path.basename(path) + "  " + hd.CUSTOM_COLOUR_NOTE
+            elif what == "preset" and os.path.basename(path) == names[0]:
+                note = os.path.basename(path) + f"  (shot in game in {colour})"
+            elif what == "preset":
+                note = os.path.basename(path) + f"  (grey: no in-game picture in {colour} in the previews folder yet)"
+            else:
+                note = os.path.basename(path) + "  (grey: the default)"
+            self.d_still_note.configure(text=note)
             return
         tint = self.card_tint(d.name)
         r, cy = px(40), H / 2 - px(8)
@@ -2089,9 +2264,9 @@ class App:
         if hd.parse_ring(d.ring) is None:
             self.d_scale_txt.configure(text="Pick a ring to see its size next to the player.")
             return
-        W, H = px(274), px(248)
+        W, H = px(SCALE_W), px(SCALE_H)
         ext = pv.extent(d)
-        lay = pv.layout(ext, hd.PLAYER_HEIGHT_CM, W, H, margin=px(14), top_room=px(26))
+        lay = pv.layout(ext, hd.PLAYER_HEIGHT_CM, W, H, margin=px(14), top_room=px(40))
         s = lay.scale
         for m in range(0, 10):                                          # a line every metre
             y = lay.floor - m * s
@@ -2113,9 +2288,15 @@ class App:
         cx = (x0 + x1) / 2
         c.create_line(cx - px(5), (y0 + y1) / 2, cx + px(5), (y0 + y1) / 2, fill=T["crt_dim"])   # the centre (its height)
         feet, top, ph = lay.person
-        draw_scientist(c, feet, top, ph, T["crt_hi"], T["crt_fg"])
+        key = ("scientist", int(ph))
+        if key not in self.d_images:
+            self.d_images[key] = scientist_image(self.root, ph, T["crt"])[0]
+        if self.d_images[key] is not None:           # LuciDin's picture of the game's scientist, feet on the floor line, 1.92 m tall
+            c.create_image(feet, lay.floor, image=self.d_images[key], anchor="s", tags="player")
+        else:
+            draw_scientist(c, feet, top, ph, T["crt_hi"], T["crt_fg"])
         c.create_text(px(6), px(6), text=f"player {hd.PLAYER_HEIGHT_CM / 100:.2f} m", anchor="nw", fill=T["crt_fg"], font=font(8))
-        c.create_text(W - px(6), px(6), text=f"ring {ext.width:.2f} x {ext.height:.2f} m", anchor="ne", fill=tint, font=font(8))
+        c.create_text(px(6), px(21), text=f"ring {ext.width:.2f} x {ext.height:.2f} m", anchor="nw", fill=tint, font=font(8))   # under it: the column is narrow (CRD-048)
         self.d_scale_txt.configure(text=f"{ext.what}, centre {ext.centre:.2f} m above the pad; {pv.ratio_text(ext, hd.PLAYER_HEIGHT_CM)}. "
                                    f"Player: the game's own capsule, {hd.PLAYER_HEIGHT_CM / 100:.2f} m.")
 
@@ -2725,6 +2906,10 @@ def main():
     root.withdraw()
     root.title(APP)
     S = root.winfo_fpixels("1i") / 96.0
+    fit = fit_scale(S, *work_area(root))
+    if fit < S:                     # too big for this screen at this scaling: the layout and its fonts shrink together
+        root.tk.call("tk", "scaling", float(root.tk.call("tk", "scaling")) * fit / S)
+        S = fit
     # The install check comes first. Without --config the editor opens only on an installed hub's own config.lua;
     # with --config (testing) the check is shown but doesn't stop saving.
     report = check_game(args.game, args.config)
@@ -2740,8 +2925,8 @@ def main():
             ask(root, APP, f"config.lua can't be read, so nothing was changed:\n\n{path}\n\n{err}", [("OK", 1)])
             root.destroy()
             return None
-        root.minsize(px(1260), px(700))
-        root.geometry(f"{px(1320)}x{px(780)}")
+        root.geometry(f"{px(WINDOW_W)}x{px(WINDOW_H)}")
+        root.resizable(False, False)            # locked: no resize, no maximize (LuciDin, 16 Nov)
         root.protocol("WM_DELETE_WINDOW", app.on_close)
         return app
 

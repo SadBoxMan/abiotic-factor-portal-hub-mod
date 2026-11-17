@@ -233,6 +233,32 @@ GAME_RINGS = [("M_Portal_Friendly_White", "Friendly White", "round", 0.56), ("M_
               ("M_Portal_Shadowgate_Blue", "Shadowgate Blue", "round", 0.89), ("M_Portal_Botanical_Green", "Botanical Green", "round", 0.56),
               ("M_Portal_Botanical_Red", "Botanical Red", "round", 0.56), ("M_WorldPortal_Warehouse", "Door (the Mall)", "square", 0.79)]
 GAME_RINGS_NO_SCENE = ("M_Portal_Salem", "M_Portal_Shadowgate2", "M_Portal_Shadowgate_Blue")
+# Each game ring's starting size (width, height) as seen: its game look's own (CRD-048; LuciDin, 16 Nov: "carry the game's own
+# dimensions"; measured in the lab's sizes mode, make_previews.py). The Mall door matched on its white frame (3.07 x 3.68 m), then halved
+# (LuciDin: "cut in half from the base game size"). The hub has the same table.
+GAME_RING_SIZE = {"M_Portal_Friendly_White": (1.44, 1.60), "M_Portal_Friendly": (1.38, 1.59), "M_Portal_Garden": (1.36, 1.82),
+                  "M_Portal_Torii": (1.32, 1.34), "M_Portal_Salem": (2.42, 2.68), "M_Portal_Shadowgate2": (2.48, 2.67),
+                  "M_Portal_Shadowgate_Blue": (2.49, 2.77), "M_Portal_Botanical_Green": (1.48, 1.47), "M_Portal_Botanical_Red": (1.48, 1.53),
+                  "M_WorldPortal_Warehouse": (1.54, 1.84)}
+# The four portal types (CRD-048; LuciDin's picks from the lab's variants survey, 16 Nov): name (a design's ring), label, outline as seen,
+# starting width and height in metres, takes a colour. The hub's Designs.TYPES has the same (a test keeps both the same).
+#   Black Hole: SnowFlurry's black-hole sphere, black until you pick a colour. Lightning Sphere: the game's lightning sphere, its own
+#   colours until you pick one. Tiny: a glow on a plane. Rift: the game Rift's distortion, smoke and sparks with its crack on our plane
+#   (no colour took in the lab; size changes the crack, the effects keep the game's size). None shows a scene.
+PORTAL_TYPES = [("BlackHole", "Black Hole", "round", 2.0, 2.0, True), ("LightningSphere", "Lightning Sphere", "round", 2.0, 2.0, True),
+                ("Tiny", "Tiny", "round", 0.6, 0.6, True), ("Rift", "Rift", "rect", 2.0, 2.0, False)]
+TYPE_LABELS = {n: label for n, label, _, _, _, _ in PORTAL_TYPES}
+TYPE_SHAPE = {n: shape for n, _, shape, _, _, _ in PORTAL_TYPES}
+TYPE_SIZE = {n: (w, h) for n, _, _, w, h, _ in PORTAL_TYPES}
+TYPE_COLOUR = {n: c for n, _, _, _, _, c in PORTAL_TYPES}
+TYPE_SPHERES = ("BlackHole", "LightningSphere")     # round on every axis: the width is the size
+UNTINTED = {"BlackHole": "Black (the default)", "LightningSphere": "Its own colours (the default)", "Tiny": "White (the default)"}
+TYPE_HEIGHT_OF = {"Tiny": "Niagara_Portal_Tiny", "Rift": "Niagara_Portal_Rift"}
+# The Designer's RING list (LuciDin, 16 Nov): the game's portals first (its 10 ring materials, then Tiny and Rift, our versions of game
+# portals), then the Geo series (one entry per shape; INTERIOR picks Conchoidal ... Prismatic), then "Special" (Black Hole, Lightning Sphere).
+GAME_PORTAL_TYPES = ("Tiny", "Rift")
+SPECIAL_TYPES = ("BlackHole", "LightningSphere")
+GEO_DEFAULT_TYPE = "Col"            # a Geo shape picked fresh starts as Colloform (NEW's Arch Colloform)   # with no height of its own: that game look's sheet height
 STILL_PLANE_M = 1.8                             # the plane the game-ring stills were shot on
 RING_LIFT_CM = 28                               # a ring with no look and no height stands with its bottom this far above the pad
 # Scenes (cube maps) a ring can show, from the game's own files (CRD-039)
@@ -256,7 +282,10 @@ PLAYER_HEIGHT_SOURCE = ("the player character's capsule, 2 x 96 cm (CapsuleHalfH
 
 
 def parse_ring(ring):
-    """("geo", shape, type) for a Geo ring like "Arch_Col", ("game", name) for a game ring material, or None."""
+    """("geo", shape, type) for a Geo ring like "Arch_Col", ("game", name) for a game ring material, ("type", name) for a portal type
+    (CRD-048), or None."""
+    if ring in TYPE_SIZE:
+        return ("type", ring)
     m = re.fullmatch(r"([A-Za-z]+)_([A-Za-z]+)", ring or "")
     if m and m.group(1) in GEO_SIZE and m.group(2) in GEO_TYPE_LABELS:
         return ("geo", m.group(1), m.group(2))
@@ -271,6 +300,8 @@ def ring_label(ring):
         return "No ring" if not ring else "Unknown ring: " + ring
     if r[0] == "geo":
         return f"Geo {GEO_SHAPE_LABELS[r[1]]} - {GEO_TYPE_LABELS[r[2]]}"
+    if r[0] == "type":
+        return "Portal type: " + TYPE_LABELS[ring]
     return "Game ring: " + GAME_RING_LABELS.get(ring, ring)
 
 
@@ -279,21 +310,70 @@ def ring_size(ring):
     r = parse_ring(ring)
     if r and r[0] == "geo":
         return GEO_SIZE[r[1]]
-    f = round(STILL_PLANE_M * GAME_RING_FILL.get(ring, 1.0), 2)  # a game ring starts at its size in the stills
+    if r and r[0] == "type":
+        return TYPE_SIZE[ring]
+    if ring in GAME_RING_SIZE:
+        return GAME_RING_SIZE[ring]                                # its game look's own width and height (CRD-048)
+    f = round(STILL_PLANE_M * GAME_RING_FILL.get(ring, 1.0), 2)
     return (f, f)
 
 
 def ring_shape(ring):
     """The ring's outline as seen: "arch", "gothic", "rect", "round" or "oval"."""
     r = parse_ring(ring)
+    if r and r[0] == "type":
+        return TYPE_SHAPE[ring]
     if r and r[0] == "geo":
         return {"Arch": "arch", "Gothic": "gothic", "Square": "rect", "Door": "rect", "Round": "round", "Oval": "oval"}[r[1]]
-    return {"square": "rect"}.get(GAME_RING_SHAPE.get(ring, "round"), "round")
+    shape = {"square": "rect"}.get(GAME_RING_SHAPE.get(ring, "round"), "round")
+    w, h = GAME_RING_SIZE.get(ring, (1.0, 1.0))
+    if shape == "round" and abs(w - h) > 0.05 * max(w, h):
+        return "oval"                                              # a round ring at its game look's taller-than-wide size
+    return shape
+
+
+# The Designer's still (CRD-048; LuciDin, 16 Nov: "only do previews of the in-game colors (ROYGBIV) and give a disclaimer that custom
+# colors can't be shown in the preview"): the lab's colours run shoots every ring in game, grey and in each of LIGHT_PRESETS, cropped on
+# its black background (tools/dev/make_previews.py). Files: <ring still>.png (grey) and <ring still>--<Colour>.png.
+PREVIEW_COLOUR_SEP = "--"
+CUSTOM_COLOUR_NOTE = ("Custom colours can't be shown in the preview: this is the ring in grey. In game your colour tints the ring's swirl "
+                      "and edge; the scene inside keeps its own colours.")
+
+
+def preset_name(hexv):
+    """The preset colour's name for a colour (#RRGGBB, any case), or None for grey ("") or a custom colour."""
+    for name, h in LIGHT_PRESETS:
+        if hexv and h.upper() == hexv.upper():
+            return name
+    return None
+
+
+def ring_preview(ring, tint_hex=""):
+    """The still that pictures a ring in a colour: (file names to try, in order, what it shows) where what is "grey", "preset" or
+    "custom"; ([], None) with no ring. A preset falls back to the grey picture when its own is missing (an older previews folder)."""
+    r = parse_ring(ring)
+    if r is None:
+        return [], None
+    base = f"Geo_{r[1]}_{r[2]}" if r[0] == "geo" else ring
+    if not tint_hex or not ring_takes_colour(ring):
+        return [base + ".png"], "grey"
+    name = preset_name(tint_hex)
+    if name:
+        return [base + PREVIEW_COLOUR_SEP + name + ".png", base + ".png"], "preset"
+    return [base + ".png"], "custom"
+
+
+def ring_takes_colour(ring):
+    """Whether a colour does anything on this ring (Rift takes none, CRD-048)."""
+    r = parse_ring(ring)
+    if r is None:
+        return False
+    return TYPE_COLOUR.get(ring, True)
 
 
 def ring_takes_scene(ring):
     r = parse_ring(ring)
-    if r is None:
+    if r is None or r[0] == "type":
         return False
     if r[0] == "geo":
         return r[2] in GEO_SCENE_TYPES

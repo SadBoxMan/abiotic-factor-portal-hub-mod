@@ -231,6 +231,8 @@ def build_gui(gui_dir, tmp):
     data = ["--add-data", os.path.join(gui_dir, "icons") + ";icons"]
     if os.path.isdir(os.path.join(gui_dir, "previews")):          # the stills (CRD-046), when committed
         data += ["--add-data", os.path.join(gui_dir, "previews") + ";previews"]
+    if os.path.isdir(os.path.join(gui_dir, "assets")):            # the scale preview's scientist picture (CRD-048)
+        data += ["--add-data", os.path.join(gui_dir, "assets") + ";assets"]
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onedir", "--windowed", "--name", "PortalHubConfig"] + data
     cmd += ["--distpath", os.path.join(work, "dist"), "--workpath", os.path.join(work, "build"), "--specpath", work, os.path.join(gui_dir, "PortalHubConfig.py")]
     print("building the config editor exe from HEAD (PyInstaller, about a minute)...")

@@ -108,6 +108,14 @@ for p in [br.HUB_DST + "designs.lua", br.LOOKS_DST + "PortalHubLooks_P.pak", br.
 for p in [br.LOOKS_DST + "PortalHubLooks_P.sig", br.LOOKS_DST + "pakchunk120-Windows.pak", br.HUB_DST + "designs.lua.bak",
           br.LOOKS_DST + "WorldA_P.pak", "World Projects/Builds/PortalHubLooks_P.pak", "tools/PortalHubConfig/tests/test_designer.py"]:
     check(not br.allowed_path(p), "refused (CRD-044): " + p)
+# --- CRD-048: the scale preview's scientist picture (LuciDin's, game art, his OK) ships with the editor, in the source and in the exe
+for p in ["tools/PortalHubConfig/assets/scientist.png", "PortalHubConfig/_internal/assets/scientist.png"]:
+    check(br.allowed_path(p), "allowed (CRD-048): " + p)
+bsrc = open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read()
+check('os.path.join(gui_dir, "assets") + ";assets"' in bsrc, "the release exe build adds assets\\ (the scientist picture) like previews\\")
+bat = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", "build_exe.bat"), encoding="utf-8").read()
+check('set ASSETS=--add-data "assets;assets"' in bat and "%ASSETS%" in bat, "build_exe.bat adds assets\\ too")
+check(os.path.isfile(os.path.join(br.ROOT, "tools", "PortalHubConfig", "assets", "scientist.png")), "the scientist picture is in the editor's folder")
 check(br.HUB_FILES[0] == "main.lua" and "designs.lua" in br.HUB_FILES, "designs.lua is one of the hub's shipped files (main.lua first: it alone is stripped)")
 for preset in br.PRESET_NAMES:
     check(not br.allowed_pack_path(br.LOOKS_DST + "PortalHubLooks_P.pak", preset), "a preset pack never carries the content pak: " + preset)

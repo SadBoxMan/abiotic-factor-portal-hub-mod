@@ -27,13 +27,19 @@ class Extent:
 
 
 def ring_dims(d):
-    return tuple(d.size) if d.size else hd.ring_size(d.ring)
+    w, h = tuple(d.size) if d.size else hd.ring_size(d.ring)
+    if d.ring in hd.TYPE_SPHERES:
+        return (w, w)               # a sphere is round: its width (the hub does the same)
+    return (w, h)
 
 
 def design_height(d):
-    """The height (cm) the hub puts this design at: its own, else the ring's bottom RING_LIFT_CM above the pad."""
+    """The height (cm) the hub puts this design at: its own; Tiny and Rift at their game look's height (CRD-048; LuciDin's sheet); else
+    the ring's bottom RING_LIFT_CM above the pad."""
     if d.height is not None:
         return d.height
+    if d.ring in hd.TYPE_HEIGHT_OF:
+        return hd.LOOK_HEIGHTS[hd.TYPE_HEIGHT_OF[d.ring]]
     return ring_dims(d)[1] * 50 + hd.RING_LIFT_CM
 
 
