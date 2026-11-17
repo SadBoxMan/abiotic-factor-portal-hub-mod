@@ -485,10 +485,52 @@ Designs.GEO_TYPES = { Con = true, Col = true, Ren = true, Pri = true }
 Designs.GAME_RING_FILL = { M_Portal_Friendly_White = 0.56, M_Portal_Friendly = 0.56, M_Portal_Garden = 0.56, M_Portal_Torii = 0.56,
     M_Portal_Botanical_Green = 0.56, M_Portal_Botanical_Red = 0.56, M_Portal_Salem = 0.89, M_Portal_Shadowgate2 = 0.89,
     M_Portal_Shadowgate_Blue = 0.89, M_WorldPortal_Warehouse = 0.79 }
+-- Each game ring's starting size, as seen: its game look's own width and height (CRD-048; LuciDin, 16 Nov: our versions of the game's
+-- portals should "carry the game's own dimensions"; measured in the lab's sizes mode against the ring on our plane, make_previews.py).
+-- The Mall door is matched on its white frame (our plane draws its purple border weaker than the game's look does), then halved
+-- (LuciDin, 16 Nov: "Our version of the Door should have its size cut in half from the base game size"; the game's 3.07 x 3.68 m).
+Designs.GAME_RING_SIZE = {
+    M_Portal_Friendly_White = { 1.44, 1.60 }, M_Portal_Friendly = { 1.38, 1.59 }, M_Portal_Garden = { 1.36, 1.82 },
+    M_Portal_Torii = { 1.32, 1.34 }, M_Portal_Salem = { 2.42, 2.68 }, M_Portal_Shadowgate2 = { 2.48, 2.67 },
+    M_Portal_Shadowgate_Blue = { 2.49, 2.77 }, M_Portal_Botanical_Green = { 1.48, 1.47 }, M_Portal_Botanical_Red = { 1.48, 1.53 },
+    M_WorldPortal_Warehouse = { 1.54, 1.84 },
+}
 Designs.RING_LIFT = 28              -- a ring with no height of its own stands with its bottom this far (cm) above the pad
 Designs.GREY = { 1.0, 1.0, 1.0 }    -- no tint: each colour at its own grey level (LuciDin, 16 Nov: grey by default, so the stills can be coloured)
 Designs.TINT_PARAMS = { "PortalCenterColor", "PortalCenterColor2", "PortalEdge", "DistortionEdge" }
 Designs.SQUARE_C = { Pitch = 0.0, Yaw = 90.0, Roll = 90.0 }     -- the engine plane stood up, facing out from the pad (CRD-042 / CRD-043)
+-- The four portal types (CRD-048; LuciDin 16 Nov, picked in the lab's variants survey): a game mesh or our plane with a game material,
+-- drawn with the same calls as the ring. ring = "BlackHole" / "LightningSphere" / "Tiny" / "Rift" in a design.
+--   BlackHole        SnowFlurry's black-hole sphere on its own; colour into InnerColor / OuterColor, completely black without one (LuciDin)
+--   LightningSphere  the game's lightning sphere; colour into ShockColor / OutlineColor, its own colours without one
+--   Tiny             a glow (M_Sprite, the game's flare) on our plane; colour into Color, white without one
+--   Rift             Rift's own look with only its rift part off (distortion, smoke, sparks stay) + its crack material on our plane; no
+--                    colour (none took in the lab); size changes the crack only (the effects are sprites and keep the game's size)
+-- size = { w, h } metres as seen; a sphere is round (w). native = metres the mesh spans at scale 1 (both spheres measured in the lab with
+-- StaticMesh GetBounds, 16 Nov: 436.1 cm). params = the type's own settings, set before a design's params: the lightning sphere draws
+-- right from outside only below Opacity 1.0 as the game has it (LuciDin's run 4: "it's the transparency that allows the visual bug to ...
+-- go away"); his in-game test: "Make the Opacity of the Spark type 50%". heightOf = the game look whose sheet height a design with no
+-- height of its own takes (Tiny: "it should carry the height from the game's own Tiny portal"; Rift: its own look's). No scene on any.
+Designs.TYPES = {
+    BlackHole = { mesh = "/Game/Particles/Materials/SM_Sphere_BlackHole.SM_Sphere_BlackHole", mat = "M_BlackHole_SnowPortal", size = { 2.0, 2.0 },
+        native = 4.361, sphere = true, tint = { "InnerColor", "OuterColor" }, untinted = { 0.0, 0.0, 0.0 } },
+    LightningSphere = { mesh = "/Game/Particles/Materials/SM_Sphere_Lightning.SM_Sphere_Lightning", mat = "M_Lightning_Sphere", size = { 2.0, 2.0 },
+        native = 4.361, sphere = true, tint = { "ShockColor", "OutlineColor" }, params = { Opacity = 0.5 } },
+    Tiny = { mat = "M_Sprite", size = { 0.6, 0.6 }, tint = { "Color" }, heightOf = "Niagara_Portal_Tiny" },
+    Rift = { mat = "M_Portal_Rift", size = { 2.0, 2.0 }, look = "/Game/Particles/Niagara_Portal_Rift.Niagara_Portal_Rift", off = { "rift" },
+        heightOf = "Niagara_Portal_Rift" },
+}
+-- MHEs turn to face the player, sideways only; hub portals keep facing the way they send the player out (LuciDin's facing rule, 16 Nov,
+-- mapping confirmed by him). Never turn: the Door and Night Door looks, the Mall door ring, every Geo Door / Arch / Gothic ring. Spheres
+-- need no turn. Of the game's own looks only Garden and Torii turn per pad (CRD-042); Salem and Shadowgate can't (their Designer rings
+-- turn), the rest already face the camera by themselves.
+Designs.FIXED_GEO = { Door = true, Arch = true, Gothic = true }
+Designs.FIXED_RINGS = { M_WorldPortal_Warehouse = true }
+Designs.TURN_LOOKS = { Niagara_Portal_Garden = true, Niagara_Portal_Torii = true }
+Designs.FACE_MS = 100           -- the turn's step while the player is near: 10 times a second
+Designs.FACE_IDLE_MS = 500      -- while no MHE that turns is near: is the player near one yet?
+Designs.FACE_NEAR = 4000        -- cm: only MHEs this close to the player turn
+Designs.face = { list = {}, gen = 0, near = false, pawn = nil }
 
 -- one line per thing per spawn (a missing pak would otherwise be logged for every pad)
 function Designs.note(key, msg)
@@ -580,11 +622,14 @@ function Designs.resolve(v, where)
     if d.mheHeight ~= nil and not s.mheHeight then bad[#bad + 1] = "mheHeight" end
     local ring = type(d.ring) == "string" and d.ring or ""
     local shape, kind = ring:match("^(%a+)_(%a+)$")
-    if shape and Designs.GEO_SIZES[shape] and Designs.GEO_TYPES[kind] then
-        s.ring = { geo = true, name = "MI_Geo" .. shape .. "_" .. kind, size = Designs.GEO_SIZES[shape], fill = 1.0 }
+    local T = Designs.TYPES[ring]
+    if T then
+        s.ring = { type = T, key = ring, name = T.mat, size = T.size, fill = 1.0 }
+    elseif shape and Designs.GEO_SIZES[shape] and Designs.GEO_TYPES[kind] then
+        s.ring = { geo = true, shape = shape, name = "MI_Geo" .. shape .. "_" .. kind, size = Designs.GEO_SIZES[shape], fill = 1.0 }
     elseif Designs.GAME_RING_FILL[ring] then
         local f = Designs.GAME_RING_FILL[ring]
-        s.ring = { geo = false, name = ring, size = { 1.8 * f, 1.8 * f }, fill = f }
+        s.ring = { geo = false, name = ring, size = Designs.GAME_RING_SIZE[ring] or { 1.8 * f, 1.8 * f }, fill = f }
     end
     if not s.ring then
         log(where .. ": design '" .. v .. "' has " .. (ring == "" and "no ring" or ("a ring the hub doesn't know ('" .. ring .. "')"))
@@ -593,10 +638,17 @@ function Designs.resolve(v, where)
     end
     local size = Designs.vec(d.size, 2, 0.05, 50)
     if size then s.ring.size = size elseif d.size ~= nil then bad[#bad + 1] = "size" end
+    if T and T.sphere then s.ring.size = { s.ring.size[1], s.ring.size[1] } end      -- a sphere is round: its width
     s.tint = Designs.vec(d.tint, 3, 0, 1)
     if d.tint ~= nil and not s.tint then bad[#bad + 1] = "tint" end
-    s.tint = s.tint or Designs.GREY
-    if type(d.scene) == "string" and d.scene:match("^[%w_]+$") then s.scene = d.scene elseif d.scene ~= nil then bad[#bad + 1] = "scene" end
+    if T then          -- a portal type: its own colour rule (no grey levels), and no scene
+        if not T.tint and s.tint then bad[#bad + 1] = "tint (" .. ring .. " takes no colour)"; s.tint = nil end
+        s.tint = s.tint or T.untinted
+        if d.scene ~= nil then bad[#bad + 1] = "scene (" .. ring .. " shows none)" end
+    else
+        s.tint = s.tint or Designs.GREY
+        if type(d.scene) == "string" and d.scene:match("^[%w_]+$") then s.scene = d.scene elseif d.scene ~= nil then bad[#bad + 1] = "scene" end
+    end
     if type(d.params) == "table" then
         s.params = {}
         for k, x in pairs(d.params) do
@@ -624,6 +676,11 @@ end
 function Designs.material(r)
     local m = Designs.mats[r.name]
     if m and m:IsValid() then return m end
+    if r.type and not Designs.said["first " .. r.key] then   -- a new draw path (CRD-048): named before its first load in this Lua state
+        Designs.said["first " .. r.key] = true
+        log("design: first draw of the " .. r.key .. " type next (" .. r.name .. (r.type.mesh and (" on " .. r.type.mesh:match("%.([%w_]+)$")) or " on the plane")
+            .. "; if the game crashes now, it was this)")
+    end
     if not r.geo then
         m = Designs.game_asset("/Game/Particles/Materials/" .. r.name .. "." .. r.name)
         if not m then Designs.note("ring " .. r.name, "design: the game ring " .. r.name .. " was not found; those portals keep their look") end
@@ -658,7 +715,7 @@ function Designs.ring(actor, s, loc, tag)
     if not mat then return false end
     local cls = StaticFindObject("/Script/Engine.StaticMeshComponent")
     local lib = StaticFindObject("/Script/Engine.Default__KismetMaterialLibrary")
-    local plane = Designs.game_asset("/Engine/BasicShapes/Plane.Plane")
+    local plane = Designs.game_asset((r.type and r.type.mesh) or "/Engine/BasicShapes/Plane.Plane")
     if not (cls and cls:IsValid() and lib and lib:IsValid() and plane) then
         Designs.note("ring parts", "design: the mesh component class, the material library or the engine plane was not found; rings are not drawn")
         return false
@@ -679,11 +736,27 @@ function Designs.ring(actor, s, loc, tag)
     if not pcall(function() comp:SetMaterial(0, mid) end) then return drop("the material could not be set") end
     local w, h = r.size[1], r.size[2]
     local pw, ph = w / r.fill, h / r.fill                 -- a game ring fills only part of the plane: the plane is sized so the ring is w x h
+    local sphere = r.type and r.type.sphere
     pcall(function() comp:K2_SetRelativeLocation({ X = loc.X, Y = loc.Y, Z = loc.Z }, false, {}, true) end)
-    pcall(function() comp:K2_SetRelativeRotation(Designs.SQUARE_C, false, {}, true) end)
-    pcall(function() comp:SetRelativeScale3D({ X = pw, Y = ph, Z = 1.0 }) end)
-    local what = { string.format("%.2f x %.2f m", w, h) .. (r.fill ~= 1.0 and string.format(" (plane %.2f x %.2f m)", pw, ph) or "") }
-    if s.tint then
+    pcall(function() comp:K2_SetRelativeRotation(sphere and { Pitch = 0.0, Yaw = 0.0, Roll = 0.0 } or Designs.SQUARE_C, false, {}, true) end)
+    if sphere then
+        local k = w / r.type.native
+        pcall(function() comp:SetRelativeScale3D({ X = k, Y = k, Z = k }) end)
+    else
+        pcall(function() comp:SetRelativeScale3D({ X = pw, Y = ph, Z = 1.0 }) end)
+    end
+    local what = { sphere and string.format("%.2f m across", w) or
+        (string.format("%.2f x %.2f m", w, h) .. (r.fill ~= 1.0 and string.format(" (plane %.2f x %.2f m)", pw, ph) or "")) }
+    if r.type then         -- a portal type: the colour straight into its own colour settings (as in the lab), or its own colours
+        if s.tint and r.type.tint then
+            for _, p in ipairs(r.type.tint) do
+                pcall(function() mid:SetVectorParameterValue(FName(p), { R = s.tint[1], G = s.tint[2], B = s.tint[3], A = 1.0 }) end)
+            end
+            what[#what + 1] = string.format("colour %.2f, %.2f, %.2f", s.tint[1], s.tint[2], s.tint[3])
+        else
+            what[#what + 1] = r.type.tint and "its own colours" or "no colour"
+        end
+    elseif s.tint then
         for _, p in ipairs(Designs.TINT_PARAMS) do
             local grey = 1.0
             pcall(function()
@@ -699,19 +772,23 @@ function Designs.ring(actor, s, loc, tag)
         local okS = cube and pcall(function() mid:SetTextureParameterValue(FName("PortalTexture"), cube) end)
         what[#what + 1] = "scene " .. s.scene .. (okS and "" or " (not found)")
     end
+    for k, x in pairs(r.type and r.type.params or {}) do      -- a type's own settings (CRD-048), before the design's
+        if not (s.params and s.params[k]) then pcall(function() mid:SetScalarParameterValue(FName(k), x) end) end
+    end
     for k, x in pairs(s.params or {}) do
         pcall(function() mid:SetScalarParameterValue(FName(k), x) end)
         what[#what + 1] = k .. " " .. tostring(x)
     end
-    log("  " .. tag .. ": ring " .. r.name .. ", " .. table.concat(what, ", "))
-    return true
+    log("  " .. tag .. ": " .. (r.type and (r.key .. " (" .. r.name .. ")") or ("ring " .. r.name)) .. ", " .. table.concat(what, ", "))
+    return true, comp
 end
 -- Style a pad with a style from Designs.resolve (nil = the default look). A plain look: the look at its sheet height. A design: the default
 -- look first (the fallback), then the ring at the design's height, then the look hidden once the ring is on. mhe = true on a Manual Hub
 -- Exit (the design's mheHeight, if set). Every step is guarded: a pad that can't take one keeps the rest.
 function Designs.apply(actor, s, mhe)
     s = s or { path = DEFAULT_DESIGN }
-    apply_design(actor, s.path or DEFAULT_DESIGN)
+    local T = s.ring and s.ring.type
+    apply_design(actor, (T and T.look) or s.path or DEFAULT_DESIGN)     -- Rift: its own look is the fallback and keeps its other parts
     local pl = nil
     pcall(function() pl = actor.ParticleLoop end)
     if not pl then return end
@@ -719,18 +796,92 @@ function Designs.apply(actor, s, mhe)
     local base = nil
     pcall(function() local l = pl.RelativeLocation; base = { X = l.X, Y = l.Y, Z = l.Z } end)
     local h = (mhe and s.mheHeight) or s.height
+    if not h and T and T.heightOf then h = Designs.HEIGHTS[T.heightOf] end    -- Tiny / Rift: the game look's own height (LuciDin's sheet)
     if not h and s.ring then h = s.ring.size[2] * 50 + Designs.RING_LIFT end
     if not h then h = Designs.HEIGHTS[Designs.look_name(s.path)] end
     if h and base then
         if pcall(function() pl:K2_SetRelativeLocation({ X = base.X, Y = base.Y, Z = h }, false, {}, true) end) then base.Z = h end
     end
-    if not s.ring then return end
+    if not s.ring then
+        if mhe and Designs.TURN_LOOKS[Designs.look_name(s.path)] then Designs.face_add(actor, pl, "look") end
+        return
+    end
     log(string.format("  %s: height %s", tag, base and string.format("%.0f cm", base.Z) or "not readable"))
     if not base then log("  " .. tag .. ": the look's place on the pad can't be read; no ring") return end
-    if Designs.ring(actor, s, base, tag) then
+    local on, comp = Designs.ring(actor, s, base, tag)
+    if not on then return end
+    if T and T.look then        -- Rift: its rift part off now the crack is on; distortion, smoke and sparks stay
+        for _, part in ipairs(T.off) do
+            local ok = pcall(function() pl:SetEmitterEnable(FName(part), false) end)
+            if not ok then log("  " .. tag .. ": Rift's " .. part .. " part could not be switched off") end
+        end
+    else
         local ok = pcall(function() pl:SetVisibility(false, false) end)
         if not ok then log("  " .. tag .. ": the pad's own look could not be hidden") end
     end
+    local r = s.ring
+    if mhe and not (T and T.sphere) and not (r.geo and Designs.FIXED_GEO[r.shape]) and not Designs.FIXED_RINGS[r.name] then
+        Designs.face_add(actor, comp, "ring")
+    end
+end
+-- Facing (LuciDin's rule, 16 Nov): an MHE that turns is noted at spawn (its pad's place and turn, the part to turn: our flat ring, or the
+-- look itself for Garden / Torii). After the MHEs spawn, face_start runs one shared check on the game thread (state.later) while any such
+-- MHE exists: every FACE_IDLE_MS it reads the player's place; with one within FACE_NEAR it steps every FACE_MS instead, turning each near
+-- one sideways towards the player, and drops back when the player walks away. No MHE that turns = no check at all. A host or solo player
+-- only (a client spawns no MHEs). Generation-checked: a respawn (NUMPAD 1, a reload) starts a new check and the old one ends; removed pads
+-- (NUMPAD 2) drop out and an empty list ends it. Calls: K2_GetActorLocation / Rotation, K2_SetRelativeRotation.
+function Designs.face_add(actor, part, kind)
+    local okL, l = pcall(function() return actor:K2_GetActorLocation() end)
+    local okR, r = pcall(function() return actor:K2_GetActorRotation() end)
+    local okB, b = true, Designs.SQUARE_C
+    if kind == "look" then okB, b = pcall(function() local x = part.RelativeRotation; return { Pitch = x.Pitch, Yaw = x.Yaw, Roll = x.Roll } end) end
+    if not (okL and okR and okB and l and r and b) then log("  facing: this MHE's place or turn can't be read; it keeps its spawn facing") return end
+    table.insert(Designs.face.list, { actor = actor, part = part, at = { X = l.X, Y = l.Y }, yaw = r.Yaw, base = b, last = nil })
+end
+function Designs.face_reset()
+    Designs.face.list = {}
+    Designs.face.gen = Designs.face.gen + 1      -- a check still queued sees the new generation and ends
+    Designs.face.near = false
+end
+function Designs.face_start(pawn_of)
+    local F = Designs.face
+    if #F.list == 0 then return end
+    F.pawn, F.near = pawn_of, false
+    F.gen = F.gen + 1
+    local gen = F.gen
+    log(string.format("facing: %d MHE(s) turn to face the player (checked every %d ms; every %d ms within %d m)", #F.list,
+        Designs.FACE_IDLE_MS, Designs.FACE_MS, Designs.FACE_NEAR / 100))
+    state.later(Designs.FACE_IDLE_MS, function() Designs.face_step(gen) end)
+end
+function Designs.face_step(gen)
+    local F = Designs.face
+    if gen ~= F.gen then return end
+    local live = {}
+    for _, f in ipairs(F.list) do if f.actor:IsValid() and f.part:IsValid() then live[#live + 1] = f end end     -- removed pads drop out
+    F.list = live
+    if #live == 0 then log("facing: no MHE that turns is left; the check ends") return end
+    local pawn = F.pawn and F.pawn()
+    local okP, p = false, nil
+    if pawn then okP, p = pcall(function() return pawn:K2_GetActorLocation() end) end
+    local n2, near = Designs.FACE_NEAR * Designs.FACE_NEAR, 0
+    if okP and p then
+        for _, f in ipairs(live) do
+            local dx, dy = p.X - f.at.X, p.Y - f.at.Y
+            if dx * dx + dy * dy < n2 then
+                near = near + 1
+                local a = ((math.deg(math.atan(dy, dx)) - f.yaw + 180) % 360) - 180     -- the player's direction in the pad's frame (0 = out of its front)
+                if not f.last or math.abs(a - f.last) > 0.5 then
+                    f.last = a
+                    pcall(function() f.part:K2_SetRelativeRotation({ Pitch = f.base.Pitch, Yaw = f.base.Yaw + a, Roll = f.base.Roll }, false, {}, true) end)
+                end
+            end
+        end
+    end
+    if (near > 0) ~= F.near then
+        F.near = near > 0
+        if F.near and not Designs.said.facing then Designs.said.facing = true; log("facing: you are near an MHE that turns; it turns to face you") end
+    end
+    state.later(F.near and Designs.FACE_MS or Designs.FACE_IDLE_MS, function() Designs.face_step(gen) end)
 end
 -- The player's height for the editor's scale preview (read-only, once per load): the capsule's half height x 2 (lab F2 reads it the same way).
 function Designs.player_height(pawn)
@@ -2924,6 +3075,7 @@ spawn_all = function()
     install_hook()
     local mheChanged, mheCount = load_manual_exits()
     Designs.said = {}
+    Designs.face_reset()                                     -- CRD-048: the MHEs are spawned again below
     local designsChanged, designCount = Designs.load()       -- CRD-044: designs saved in the editor apply after NUMPAD 1
     local before = DLC.checked and (tostring(DLC.owned["Stone Garden"]) .. tostring(DLC.owned.Torii)) or nil
     DLC.check_owned("the portals spawn")          -- CRD-033: DLC destinations are allowed only where this session owns the DLC
@@ -2947,6 +3099,7 @@ spawn_all = function()
     end
     apply_hum(added)
     spawn_mhes(world, class)
+    Designs.face_start(local_pawn)                           -- CRD-048: MHEs that turn face the player (none: nothing runs)
     ensure_worlds(world)
     log(added .. " of " .. #state.entries .. " configured portal(s) spawned")
 end
