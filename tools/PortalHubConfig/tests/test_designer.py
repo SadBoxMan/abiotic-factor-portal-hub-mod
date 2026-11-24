@@ -195,10 +195,10 @@ def data_tests():
           and hd.ring_preview("", "#FF2020") == ([], None), "the preview's file: grey, a preset's own (grey as fallback), custom = grey (CRD-048)")
     check(hd.parse_ring("BlackHole") == ("type", "BlackHole") and hd.ring_label("Rift") == "Portal type: Rift" and hd.ring_size("Tiny") == (0.6, 0.6)
           and hd.ring_shape("LightningSphere") == "round" and hd.ring_shape("Rift") == "rect" and not hd.ring_takes_scene("BlackHole")
-          and hd.ring_takes_colour("BlackHole") and not hd.ring_takes_colour("Rift") and hd.ring_takes_colour("Arch_Col"),
-          "the 4 portal types (CRD-048): labels, sizes, outlines; no scene; Rift takes no colour")
-    check(hd.ring_preview("BlackHole", "#FF2020") == (["BlackHole--Red.png", "BlackHole.png"], "preset") and hd.ring_preview("Rift", "#FF2020") == (["Rift.png"], "grey"),
-          "a type's preview: its own name (a colour picture per preset); Rift has one picture, colour or not")
+          and hd.ring_takes_colour("BlackHole") and hd.ring_takes_colour("Rift") and hd.ring_takes_colour("Arch_Col"),
+          "the 4 portal types (CRD-048): labels, sizes, outlines; no scene; Rift takes a colour (CRD-050)")
+    check(hd.ring_preview("BlackHole", "#FF2020") == (["BlackHole--Red.png", "BlackHole.png"], "preset") and hd.ring_preview("Rift", "#FF2020") == (["Rift--Red.png", "Rift.png"], "preset"),
+          "a type's preview: its own name (a colour picture per preset); Rift too since CRD-050")
     check(pv.design_height(Design(name="t", ring="Tiny")) == hd.LOOK_HEIGHTS["Niagara_Portal_Tiny"] == 128,
           "Tiny sits at the game Tiny portal's height (LuciDin: carry the game's own Tiny height)")
     check(pv.ring_dims(Design(name="s", ring="BlackHole", size=[2.0, 1.0])) == (2.0, 2.0) and pv.design_height(Design(name="r", ring="Rift")) == 158
@@ -355,9 +355,14 @@ def gui_tests():
     check(dsg.tint_hex == "#FF2020", "... it takes a colour")
     app.d_pick_ring("Rift")
     root.update()
-    check(dsg.tint_hex == "" and dsg.size == [2.0, 2.0] and "Rift takes no colour" in app.d_msg.cget("text"), "Rift: the colour is cleared, its own size, the note says why")
-    app.d_pick_tint("#FF2020")
-    check(dsg.tint_hex == "", "... and a colour box does nothing on Rift")
+    msg = app.d_msg.cget("text")
+    check(dsg.tint_hex == "#FF2020" and dsg.size == [2.0, 2.0] and "white until you pick a colour" in msg and "PortalHubLooks_P" in msg
+          and "uncoloured" in msg, "Rift (CRD-050): the colour is kept, its own size; the note says white by default and that the colour needs the pak", msg)
+    check(str(app.d_swatches[""].cget("background")).lower() == "#ffffff", "... the first colour box shows white, Rift's default")
+    app.d_pick_tint("")
+    app.d_pick_tint("#2020FF")
+    check(dsg.tint_hex == "#2020FF", "... a colour box sets Rift's colour")
+    app.d_pick_tint("")                     # back to no colour, as the steps below expect
     check(dsg.height == 160 and app.d_height.get() == 160, "... a height set for the design stays (Rift's usual one, 158 cm, is checked above)")
     app.d_pick_ring("Gothic_Con")
     app.d_size_set(1, 2.6)

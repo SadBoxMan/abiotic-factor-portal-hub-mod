@@ -2484,9 +2484,9 @@ LK.next_mode = function()
         mesh = "SCROLL LOCK builds a ring on a plain 3D shape (SM_Portal) step by step, then next ring; . tint, , picture, M/N scale and LEFT/RIGHT turn (I = axis), O/P height, L next shape (oval / square), U back face on / off, Shift + U removes it",
         stills = "SCROLL LOCK: camera at the nearest pad, its view, one test shot, then every design shot in turn; M/N distance, O/P height, LEFT/RIGHT other side, PAUSE ends (CRD-046)",
         rings = "as stills, but only the 34 rings (24 Geo + 10 game rings), each grey (its colours at their own grey levels, as the hub draws a design with no colour), camera starting at 439 cm / -20 cm (CRD-047)",
-        colours = "as rings, but each ring shot 8 times: grey, then the editor's 7 preset colours (Red Orange Yellow Green Blue Indigo Violet) by the hub's formula (grey level x colour); then the 4 portal types (Black Hole, Lightning Sphere, Tiny in their default and the 7 colours, Rift once): 297 shots, about 16 min (CRD-048)",
+        colours = "as rings, but each ring shot 8 times: grey, then the editor's 7 preset colours (Red Orange Yellow Green Blue Indigo Violet) by the hub's formula (grey level x colour); then the 4 portal types (Black Hole, Lightning Sphere, Tiny, Rift in their default and the 7 colours): 304 shots, about 16 min (CRD-048); Shift + SCROLL LOCK after the test shot: only Rift's 8 (CRD-050)",
         sizes = "as stills, but only the 9 game looks whose ring the Designer offers, each with every part but its ring off, then that ring on our plane at 1.8 m: 19 shots on black for make_previews.py to measure the game portals' own width and height (CRD-048)",
-        variants = "Black Hole / Rift / Tiny survey on the nearest pad: SCROLL LOCK next candidate (8), . next colour, , Tiny A's window material / Tiny C's setting, LEFT/RIGHT that setting, / measure our mesh, M/N size, O/P height, U our mesh inside out, I turn to face me, PAUSE ends and puts the pad back (CRD-048)",
+        variants = "Black Hole / Rift / Tiny survey on the nearest pad: SCROLL LOCK next candidate (9; Rift D = our own colourable crack, CRD-050), . next colour, , Tiny A's window material / Tiny C's or Rift D's setting, LEFT/RIGHT that setting, / measure our mesh, M/N size, O/P height, U our mesh inside out, I turn to face me, PAUSE ends and puts the pad back (CRD-048)",
     }
     log("---- LOOK KEYS MODE ([): " .. m .. ": " .. help[m])
     say("Look keys: " .. m)
@@ -3098,7 +3098,12 @@ LK.sl_gate = function(kind)
 end
 LK.shift_scroll = function()
     if LK.mode_name() == "mesh" then LK.sl_gate("shift") return end
-    log("Shift + SCROLL LOCK: mesh mode only (next Geo ring on the mesh ring; [ switches mode)")
+    if LK.mode_name() == "colours" then       -- CRD-050: after the test shot, only Rift's shots (its default and the 7 presets)
+        if LK.st_rift_ready() then LK.st_gate("shift") return end
+        if not LK.st.running then log("Shift + SCROLL LOCK in colours mode: after the test shot (SCROLL LOCK x3 first) it shoots only Rift's 8") end
+        return
+    end
+    log("Shift + SCROLL LOCK: mesh mode only (next Geo ring on the mesh ring), or colours mode after the test shot (Rift only; [ switches mode)")
 end
 -- PAUSE in mesh mode (LuciDin, 15 Nov: "Can the portal I am looking at be entirely replaced with the new mesh ring?"): hides the pad's
 -- own look (its ParticleLoop effect only; base, trigger and light stay) so the mesh ring stands alone; the next PAUSE shows it again,
@@ -3243,8 +3248,11 @@ LK.ST_RING_SEEN = {
 }
 LK.st_mode_label = function(s) return s.sizes and "sizes" or (s.colours and "colours" or (s.grey and "rings" or "stills")) end
 -- The four portal types (CRD-048) in the colours run, after the rings, drawn as the hub draws them (its Designs.TYPES): each at the hub's
--- starting size, with its colour rule (Black Hole black, the others their own; Rift takes none: one shot), the lightning sphere at
--- Opacity 0.5 (LuciDin's in-game test, 16 Nov). Names as the editor looks for them: <type>.png, <type>--<Colour>.png.
+-- starting size, with its colour rule (Black Hole black, Tiny and Rift white, the lightning sphere its own), the lightning sphere at
+-- Opacity 0.5 (LuciDin's in-game test, 16 Nov). Names as the editor looks for them: <type>.png, <type>--<Colour>.png. Rift (CRD-050):
+-- our own crack M_PortalHubLooks_Rift from the pak (colour into Color, white without one: LuciDin, 24 Nov), as the hub draws it; without
+-- the pak the game's M_Portal_Rift, uncoloured (one shot, noted). In colours mode Shift + SCROLL LOCK after the test shot shoots only
+-- Rift's 8 (default + 7 presets, under a minute) instead of the whole run.
 LK.ST_SPHERE_CM = 436.1     -- both spheres at scale 1 (StaticMesh GetBounds in the variants mode, 16 Nov)
 LK.ST_TYPES = {
     { key = "BlackHole", mesh = "/Game/Particles/Materials/SM_Sphere_BlackHole.SM_Sphere_BlackHole", mat = "M_BlackHole_SnowPortal", d = 2.0,
@@ -3252,15 +3260,17 @@ LK.ST_TYPES = {
     { key = "LightningSphere", mesh = "/Game/Particles/Materials/SM_Sphere_Lightning.SM_Sphere_Lightning", mat = "M_Lightning_Sphere", d = 2.0,
         tint = { "ShockColor", "OutlineColor" }, params = { Opacity = 0.5 } },
     { key = "Tiny", mat = "M_Sprite", w = 0.6, h = 0.6, tint = { "Color" } },
-    { key = "Rift", mat = "M_Portal_Rift", w = 2.0, h = 2.0, look = "Niagara_Portal_Rift", off = { "rift" } },
+    { key = "Rift", mat = "M_Portal_Rift", own = "/Game/Mods/PortalHubLooks/Materials/M_PortalHubLooks_Rift.M_PortalHubLooks_Rift", w = 2.0, h = 2.0,
+        look = "Niagara_Portal_Rift", off = { "rift" }, tint = { "Color" }, untinted = { 1.0, 1.0, 1.0 } },
 }
+LK.ST_RIFT_PATH = LK.ST_TYPES[4].own
 LK.ST_EMPTY = function()
     return { step = 0, pad = nil, pl = nil, look0 = nil, base = nil, cam = nil, viewing = false, dist = 300, up = 0, side = 1,
         running = false, i = 0, list = nil, ring = nil, hidden = false, standin = nil, grey = false, colours = false, sizes = false }
 end
 LK.st = LK.ST_EMPTY()
 LK.st_gen = 0   -- bumped on every start, stop and end: a delayed step of an old run sees the change and does nothing
-LK.stills_list = function(grey, colours, sizes)
+LK.stills_list = function(grey, colours, sizes, only)
     local list = {}
     if sizes then
         for _, z in ipairs(LK.ST_SIZES) do
@@ -3293,13 +3303,18 @@ LK.stills_list = function(grey, colours, sizes)
             out[#out + 1] = { kind = d.kind, key = d.key .. "--" .. c[1], mi = d.mi, w = d.w, h = d.h, tint = { c[2] / 255, c[3] / 255, c[4] / 255 }, colour = c[1] }
         end
     end
-    for _, t in ipairs(LK.ST_TYPES) do     -- then the four portal types, each in its own default and (but Rift) the presets
+    for _, t in ipairs(LK.ST_TYPES) do     -- then the four portal types, each in its own default and the presets (Rift too, CRD-050)
         out[#out + 1] = { kind = "type", key = t.key, t = t }
         if t.tint then
             for _, c in ipairs(LK.ST_PRESETS) do
                 out[#out + 1] = { kind = "type", key = t.key .. "--" .. c[1], t = t, tint = { c[2] / 255, c[3] / 255, c[4] / 255 }, colour = c[1] }
             end
         end
+    end
+    if only then        -- Shift + SCROLL LOCK in colours mode: one type's shots only (CRD-050: Rift)
+        local some = {}
+        for _, d in ipairs(out) do if d.t and d.t.key == only then some[#some + 1] = d end end
+        return some
     end
     return out
 end
@@ -3414,7 +3429,17 @@ end
 LK.st_show_type = function(d)
     local s, t = LK.st, d.t
     local mesh = LK.obj(t.mesh or LK.MESH_SHAPES[LK.square_c()].path)
-    local parent = LK.obj("/Game/Particles/Materials/" .. t.mat .. "." .. t.mat)
+    local parent, own = nil, false
+    if t.own then       -- Rift (CRD-050): our own crack from the pak, else the game's (uncoloured)
+        if not LK.st_own_tried then
+            LK.st_own_tried = true
+            log("  first load of our own Rift crack next: " .. t.own .. " from PortalHubLooks_P (if the game crashes now, it was this load or its shaders)")
+        end
+        parent = LK.load_own(t.own)
+        own = parent ~= nil
+        if not own then log("  " .. t.key .. ": our crack not found (is PortalHubLooks_P in Content\\Paks\\~mods?); the game's " .. t.mat .. " instead, uncoloured") end
+    end
+    parent = parent or LK.obj("/Game/Particles/Materials/" .. t.mat .. "." .. t.mat)
     local lib = StaticFindObject("/Script/Engine.Default__KismetMaterialLibrary")
     if not (mesh and parent and valid(lib)) then log("  " .. t.key .. ": mesh or material not found") return false end
     pcall(function() s.ring:SetStaticMesh(mesh) end)
@@ -3434,7 +3459,9 @@ LK.st_show_type = function(d)
     end
     for k, x in pairs(t.params or {}) do pcall(function() mid:SetScalarParameterValue(FName(k), x) end) end
     local col = d.tint or t.untinted
-    if col and t.tint then
+    if t.own and not own then
+        d.note = d.note .. ", the game's " .. t.mat .. " (no pak), no colour"
+    elseif col and t.tint then
         for _, p in ipairs(t.tint) do pcall(function() mid:SetVectorParameterValue(FName(p), { R = col[1], G = col[2], B = col[3], A = 1.0 }) end) end
         d.note = d.note .. string.format(", %s %.3f, %.3f, %.3f", d.colour or "default", col[1], col[2], col[3])
     else
@@ -3574,15 +3601,16 @@ LK.stills_press = function()
         if not LK.st_shoot("test", "test", 0) then return end
         s.step = 3
         log("  sent. Look in %LOCALAPPDATA%\\AbioticFactor\\Saved\\Screenshots for the picture (no HUD in it?); next SCROLL LOCK: shoot all " .. #LK.stills_list(s.grey, s.colours, s.sizes) .. (s.sizes and " shots: each game look's ring alone, then that ring on our plane" or s.colours and " shots: the rings grey and in the 7 preset colours, then the 4 portal types" or (s.grey and " rings, grey" or " designs")))
+        if s.colours then log("  or Shift + SCROLL LOCK: only Rift's " .. #LK.stills_list(true, true, false, "Rift") .. " shots (its default and the 7 presets, CRD-050)") end
         say("Test shot taken: next SCROLL LOCK shoots every design")
         return
     end
     LK.stills_run()
 end
-LK.stills_run = function()
+LK.stills_run = function(only)
     local s = LK.st
     LK.st_gen = LK.st_gen + 1
-    s.running, s.i, s.list = true, 0, LK.stills_list(s.grey, s.colours, s.sizes)
+    s.running, s.i, s.list = true, 0, LK.stills_list(s.grey, s.colours, s.sizes, only)
     local secs = #s.list * (LK.ST_SETTLE_MS + LK.ST_AFTER_MS) / 1000
     LK.st_note(string.format("run\t%d\t%s\t%s\t%d\t%s", os.time(), os.date("%Y-%m-%d %H:%M:%S"), tostring(pad_id(s.pad)), #s.list, LK.st_mode_label(s)))
     log(string.format("---- STILLS RUN: %d designs on %s, about %.0f s; SCROLL LOCK stops it, PAUSE ends it", #s.list, tostring(pad_id(s.pad)), secs))
@@ -3676,7 +3704,31 @@ LK.in_stills = function(name, fn)
         return base(...)
     end
 end
-LK.in_stills("make_mid", LK.stills_press)
+-- Colours mode after the test shot (CRD-050): SCROLL LOCK starts the whole run, Shift + SCROLL LOCK only Rift's shots. The plain bind
+-- fires with Shift held too, so both are gathered LK.STEP_WINDOW_MS (Shift wins), as SCROLL LOCK in mesh mode.
+LK.st_rift_ready = function()
+    local s = LK.st
+    return LK.mode_name() == "colours" and s.step == 3 and not s.running and valid(s.pad) and valid(s.pl) and valid(s.cam)
+end
+LK.st_gate = function(kind)
+    if LK.st_pending then
+        if kind == "shift" then LK.st_pending = "shift" end
+        return
+    end
+    LK.st_pending = kind
+    later(LK.STEP_WINDOW_MS, function()
+        local k = LK.st_pending
+        LK.st_pending = nil
+        if not LK.st_rift_ready() then return end
+        if k == "shift" then
+            log("---- STILLS (Shift + SCROLL LOCK in colours mode): only Rift's shots")
+            LK.stills_run("Rift")
+        else
+            LK.stills_press()
+        end
+    end)
+end
+LK.in_stills("make_mid", function() if LK.st_rift_ready() then LK.st_gate("plain") else LK.stills_press() end end)
 LK.in_stills("hide_own", function() LK.stills_end("PAUSE") end)
 LK.in_stills("rescale", LK.stills_distance)
 LK.in_stills("nudge", LK.stills_height)
@@ -3707,6 +3759,10 @@ end
 --   8 Rift C        (LuciDin, run 1: "I want that look for our own mesh version (all the rift effects as a bundle really tie it
 --                   together)") Rift's look with only its rift part off (distortion, smoke, sparks stay) + Rift B's plane in its place:
 --                   M / N size the plane only (the effects are sprites and keep their size); . colours the plane and User.Color
+--   9 Rift D        (CRD-050) Rift C with our own crack instead (M_PortalHubLooks_Rift from PortalHubLooks_P; the game's crack takes
+--                   its colour from its particles, so nothing coloured Rift C): starts white (LuciDin, 24 Nov: "Grey / white"),
+--                   . steps white and the 7 presets into its Color; , picks one of its settings (Glow, HaloGlow, CoreWhite, Flicker,
+--                   DistortionAmount, HaloSpread) and LEFT / RIGHT change it, to tune the look. Without the pak: the game's crack.
 -- (Run 2 and 3 dropped Tiny D, the window alone, and Tiny E, Tiny's look under our glow: "doesn't look good"; LuciDin's picks: Black Hole
 -- B, Tiny B, Rift C, and the lightning sphere as a 4th type. The Salem / Shadowgate MHE routes were dropped too: their Designer rings
 -- already turn, a plain look stays fixed. Garden and Torii turned per pad with I, as CRD-042 found.)
@@ -3740,6 +3796,10 @@ LK.VARIANTS = {
         tune = { "Fresnel_ExponentIn", "Fresnel_BaseReflectFractionIn", "Opacity", "Zaps_Speed" }, unit = { Fresnel_BaseReflectFractionIn = true, Opacity = true } },
     { key = "rift_bundle", label = "Rift C: Rift's effects + M_Portal_Rift on our plane", look = "Niagara_Portal_Rift", off = { "rift" },
         mesh = LK.VA_PLANE, flat = true, mat = "M_Portal_Rift", size = { 2.0, 2.0, 1.0 }, params = { "ColorMultiplier" }, colour = "both" },
+    { key = "rift_own", label = "Rift D: Rift's effects + our own crack (M_PortalHubLooks_Rift) on our plane", look = "Niagara_Portal_Rift", off = { "rift" },
+        mesh = LK.VA_PLANE, flat = true, mat = "M_Portal_Rift", own = "/Game/Mods/PortalHubLooks/Materials/M_PortalHubLooks_Rift.M_PortalHubLooks_Rift",
+        size = { 2.0, 2.0, 1.0 }, params = { "Color" }, white = true,
+        tune = { "Glow", "HaloGlow", "CoreWhite", "Flicker", "DistortionAmount", "HaloSpread" }, unit = { CoreWhite = true, Flicker = true } },
 }
 LK.VA_FACE_MS = 100     -- the face-me turn's step: 10 times a second
 LK.VA_WINDOW_MATS = { "M_WorldPortal", "M_Sprite", "M_Portal_Friendly_White", "M_Lightning" }
@@ -3823,8 +3883,16 @@ LK.va_put = function(c)
     local lib = StaticFindObject("/Script/Engine.Default__KismetMaterialLibrary")
     LK.va_first("first load of " .. c.mesh .. " (a game mesh not loaded by us before)")
     local mesh = LK.obj(c.mesh)
-    LK.va_first("first load of the game material " .. c.mat .. " (not drawn on our mesh before)")
-    local parent = LK.obj("/Game/Particles/Materials/" .. c.mat .. "." .. c.mat)
+    local parent = nil
+    if c.own then       -- Rift D (CRD-050): our own crack from the pak; the game's crack if it isn't there
+        LK.va_first("first load of our own Rift crack " .. c.own .. " from PortalHubLooks_P (if the game crashes now, it was this load or its shaders)")
+        parent = LK.load_own(c.own)
+        if not parent then log("  our crack not found (PortalHubLooks_P installed?): the game's " .. c.mat .. " instead, uncoloured") end
+    end
+    if not parent then
+        LK.va_first("first load of the game material " .. c.mat .. " (not drawn on our mesh before)")
+        parent = LK.obj("/Game/Particles/Materials/" .. c.mat .. "." .. c.mat)
+    end
     if not (valid(cls) and valid(lib) and mesh and parent) then
         log("  missing: " .. (mesh and "" or (c.mesh .. " ")) .. (parent and "" or (c.mat .. " ")) .. ((valid(cls) and valid(lib)) and "" or "the mesh class / material library"))
         return false
@@ -3837,7 +3905,7 @@ LK.va_put = function(c)
     if not pcall(function() comp:SetCollisionEnabled(0) end) then log("  its collision could not be switched off; removed") LK.va_clear() return false end
     log("  " .. c.mesh .. " on our component next")
     if not pcall(function() comp:SetStaticMesh(mesh) end) then log("  SetStaticMesh failed; removed") LK.va_clear() return false end
-    log("  an instance of " .. c.mat .. " next")
+    log("  an instance of " .. LK.name(parent) .. " next")
     local okM, mid = pcall(function() return lib:CreateDynamicMaterialInstance(v.pad, parent, FName("None"), 0) end)
     if not (okM and valid(mid)) then log("  no instance (" .. one_line(mid) .. "); removed") LK.va_clear() return false end
     pcall(function() comp:SetMaterial(0, mid) end)
@@ -3861,6 +3929,10 @@ LK.va_put = function(c)
     if c.black then      -- LuciDin: the Black Hole's default colour is completely black
         for _, p in ipairs(c.params) do pcall(function() mid:SetVectorParameterValue(FName(p), { R = 0.0, G = 0.0, B = 0.0, A = 1.0 }) end) end
         log("  " .. table.concat(c.params, " and ") .. " set to black (0, 0, 0): the Black Hole's default")
+    end
+    if c.white then      -- Rift D: white without a colour, as the hub draws it (LuciDin, 24 Nov)
+        for _, p in ipairs(c.params) do pcall(function() mid:SetVectorParameterValue(FName(p), { R = 1.0, G = 1.0, B = 1.0, A = 1.0 }) end) end
+        log("  " .. table.concat(c.params, " and ") .. " set to white (1, 1, 1): Rift's default")
     end
     return true
 end
@@ -4060,7 +4132,7 @@ LK.va_tune = function(d)
     local c = LK.va_ready("setting")
     if not c then return end
     local v = LK.va
-    if not (c.tune and v.tune_i > 0 and valid(v.mid)) then log("variants LEFT / RIGHT: , on Tiny C first (picks one of its settings)") say(", on Tiny C first", 2) return end
+    if not (c.tune and v.tune_i > 0 and valid(v.mid)) then log("variants LEFT / RIGHT: , on Tiny C or Rift D first (picks one of its settings)") say(", on Tiny C or Rift D first", 2) return end
     local p = c.tune[v.tune_i]
     local x = v.tune_v or 0
     if d > 0 then x = (x <= 0) and 0.1 or x * 1.5 else x = (x < 0.01) and 0 or x / 1.5 end

@@ -7,6 +7,8 @@
 # there); the pak missing = the look stays, one log line per spawn, the pak never asked for; designs.lua read again on NUMPAD 1; a BOM;
 # client mode styles its own pads with its own designs; no new object scans, timers or watches; the editor's output; the shipped file.
 # CRD-048: the four portal types (Black Hole, Lightning Sphere, Tiny, Rift) and the MHE facing rule.
+# CRD-050: Rift's crack is our own M_PortalHubLooks_Rift from the pak (colour into Color, white without one); the game's uncoloured
+# M_Portal_Rift without the pak.
 #   python test_hub_designs.py [path to a main.lua, default the repo's]
 import sys, os, csv, re, tempfile
 sys.path.insert(0, os.path.join(os.environ.get("TEMP", ""), "pylib"))   # lupa fallback (pip install --target %TEMP%\pylib lupa)
@@ -446,11 +448,43 @@ check("... at the game Tiny portal's height from LuciDin's sheet (128 cm), not t
 check("Rift: the game's Rift look on the pad, only its rift part switched off, still visible",
       h.ev("look('hub_C1')") == "/Game/Particles/Niagara_Portal_Rift.Niagara_Portal_Rift" and list(h.ev("find('hub_C1').ParticleLoop.hidden").values()) == ["rift"]
       and h.ev("find('hub_C1').ParticleLoop.visible") is True)
-check("... the crack (M_Portal_Rift) on our plane, 2 x 2 m, where Rift's effects are (158 cm, the sheet)",
-      h.ev("ring('hub_C1').mat.parent.path").endswith("M_Portal_Rift") and h.ev("ring('hub_C1').scale.X") == 2 and h.ev("ring('hub_C1').loc.Z") == 158)
-check("... no colour: a tint is named and ignored", h.has("design 'Crack': ignored: tint (Rift takes no colour)") and h.ev("next(ring('hub_C1').mat.vec)") is None)
+OWN_RIFT = "/Game/Mods/PortalHubLooks/Materials/M_PortalHubLooks_Rift"
+check("... the crack is our own M_PortalHubLooks_Rift, loaded by name with GetAsset from our pak (CRD-050)",
+      h.ev("ring('hub_C1').mat.parent.path") == OWN_RIFT + ".M_PortalHubLooks_Rift"
+      and OWN_RIFT + " | M_PortalHubLooks_Rift" in list(h.ev("GETASSET").values()))
+check("... on our plane as square C, 2 x 2 m, where Rift's effects are (158 cm, the sheet)",
+      h.ev("ring('hub_C1').mesh") == "/Engine/BasicShapes/Plane.Plane" and h.ev("ring('hub_C1').rot.Roll") == 90
+      and h.ev("ring('hub_C1').scale.X") == 2 and h.ev("ring('hub_C1').loc.Z") == 158)
+check("... a colour goes straight into Color (no grey levels), not ignored any more",
+      h.ev("ring('hub_C1').mat.vec.Color.R") == 1 and h.ev("ring('hub_C1').mat.vec.Color.G") == 0 and h.ev("ring('hub_C1').mat.vec.Color.B") == 0
+      and not h.has("Rift takes no colour") and h.has("Rift (M_PortalHubLooks_Rift), 2.00 x 2.00 m, colour 1.00, 0.00, 0.00"),
+      [l for l in h.logs() if "Rift" in l])
+check("... the first draw names both crack materials before it loads", h.has("first draw of the Rift type next (M_PortalHubLooks_Rift from PortalHubLooks_P, else M_Portal_Rift on the plane"))
+RIFTS = TYPES.replace('["Crack"] = { ring = "Rift", tint = { 1, 0, 0 } },', '["Crack"] = { ring = "Rift", tint = { 1, 0, 0 } }, ["White Crack"] = { ring = "Rift" },')
+h = Hub(portals(P("A-3", "train_start", "White Crack"), P("A-4", "train_start", "Crack")), RIFTS)
+check("Rift with no colour: white (LuciDin, 24 Nov: \"Grey / white\"), Color 1, 1, 1",
+      all(h.ev("ring('hub_A3').mat.vec.Color.%s" % c_) == 1 for c_ in "RGB") and h.has("Rift (M_PortalHubLooks_Rift), 2.00 x 2.00 m, colour 1.00, 1.00, 1.00"))
+check("... our crack is loaded once for both pads (kept for the Lua state)",
+      list(h.ev("GETASSET").values()).count(OWN_RIFT + " | M_PortalHubLooks_Rift") == 1)
+h = Hub(portals(P("A-3", "train_start", "Crack"), P("A-4", "train_start", "White Crack")), RIFTS, pak=False)
+check("pak missing: Rift draws the game's crack (M_Portal_Rift) instead, its rift part off, the rest of the look on",
+      h.ev("ring('hub_A3').mat.parent.path").endswith("M_Portal_Rift.M_Portal_Rift") and list(h.ev("find('hub_A3').ParticleLoop.hidden").values()) == ["rift"]
+      and h.ev("find('hub_A3').ParticleLoop.visible") is True)
+check("... uncoloured: nothing set on it, the colour named as not reaching it, our pak never asked for",
+      h.ev("next(ring('hub_A3').mat.vec)") is None and h.ev("next(ring('hub_A4').mat.vec)") is None
+      and h.has("Rift (M_Portal_Rift), 2.00 x 2.00 m, the game's M_Portal_Rift, no colour (the pak's M_PortalHubLooks_Rift isn't there)")
+      and len(list(h.ev("GETASSET").values())) == 0, [l for l in h.logs() if "Rift" in l])
+check("... one line names the missing pak, one says Rift falls back", h.count("is not in Content\Paks\~mods") == 1
+      and h.count("Rift draws the game's M_Portal_Rift instead, which takes no colour") == 1)
+h = Hub(portals(P("A-3", "train_start", "Crack")), TYPES, before="NO_PAK_CONTENT = true")
+check("pak files there but our crack won't load: logged, the game's crack instead, uncoloured",
+      h.has("Rift's material M_PortalHubLooks_Rift could not be loaded from PortalHubLooks_P")
+      and h.ev("ring('hub_A3').mat.parent.path").endswith("M_Portal_Rift.M_Portal_Rift") and h.ev("next(ring('hub_A3').mat.vec)") is None)
 h = Hub(portals(P("A-3", "train_start", "Crack")), TYPES, before="MISSING_GAME_RING = true")
-check("Rift whose crack can't be found: the whole Rift look stays (no part switched off), no ring", h.ev("nring('hub_A3')") == 0
+check("the game's crack missing but our pak there: our crack still draws (it needs no game material)", h.ev("nring('hub_A3')") == 1
+      and h.ev("ring('hub_A3').mat.parent.path").endswith("M_PortalHubLooks_Rift"))
+h = Hub(portals(P("A-3", "train_start", "Crack")), TYPES, pak=False, before="MISSING_GAME_RING = true")
+check("no pak and the game's crack can't be found: the whole Rift look stays (no part switched off), no ring", h.ev("nring('hub_A3')") == 0
       and len(list(h.ev("find('hub_A3').ParticleLoop.hidden").values())) == 0 and h.ev("look('hub_A3')").endswith("Niagara_Portal_Rift"))
 
 print("=== facing: MHEs turn to face the player, sideways only (LuciDin's rule, 16 Nov)")

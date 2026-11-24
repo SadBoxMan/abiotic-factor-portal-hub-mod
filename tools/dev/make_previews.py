@@ -18,7 +18,7 @@ Colours run (the lab's colours mode, CRD-048): each of the 34 rings shot grey an
 include the solid black background", "full sized". So a colours run is cropped tight around the portal on its black background (one
 box per ring, the same for its 8 shots, so a colour change doesn't jump), kept at the screenshot's own pixels (LuciDin: "Full size":
 about 200 px per metre at the lab's 439 cm framing) as 256-colour PNGs, never keyed and never greyed. Names: <ring>.png (grey),
-<ring>--<Colour>.png; the four portal types the same way (Rift once).
+<ring>--<Colour>.png; the four portal types the same way (Rift too since CRD-050, its crack coloured).
 
     python tools/dev/make_previews.py                       # a colours run: crop on black, full size, 256 colours
 
@@ -76,7 +76,7 @@ TYPE_COLOUR = {n: c for n, _, _, _, _, c in hubdata.PORTAL_TYPES}
 
 def colour_keys():
     """The colours run's shots in the lab's order: each ring grey (its own key), then <ring>--<Colour> for the 7 presets; then the four
-    portal types the same way, but Rift (no colour) once."""
+    portal types the same way (a type that takes no colour once; none since CRD-050)."""
     return ([k for r in ring_keys() for k in [r] + [r + COLOUR_SEP + c for c in COLOURS]]
             + [k for t in TYPE_KEYS for k in [t] + ([t + COLOUR_SEP + c for c in COLOURS] if TYPE_COLOUR[t] else [])])
 

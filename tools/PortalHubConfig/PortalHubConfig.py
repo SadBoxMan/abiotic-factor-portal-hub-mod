@@ -1948,7 +1948,7 @@ class App:
         for k, w2 in self.d_swatches.items():
             w2.configure(highlightbackground=T["accent"] if k == tint else T["line"], cursor="hand2" if colour_on else "arrow")
         # the first box shows what "no colour" is on this ring: grey, or a type's own default (Black Hole black, CRD-048)
-        self.d_swatches[""].configure(bg={"BlackHole": "#000000", "Tiny": "#ffffff", "LightningSphere": "#30a8ff"}.get(d.ring, "#8c8c8c"))
+        self.d_swatches[""].configure(bg={"BlackHole": "#000000", "Tiny": "#ffffff", "Rift": "#ffffff", "LightningSphere": "#30a8ff"}.get(d.ring, "#8c8c8c"))
         if tint and tint not in self.d_swatches:
             self.d_custom_sw.configure(bg=tint, fg=T["on_accent"], highlightbackground=T["accent"])
         else:
@@ -1975,7 +1975,9 @@ class App:
         elif hd.parse_ring(d.ring)[0] == "geo":
             notes.append("Geo rings come from the Portal Hub's content pak (PortalHubLooks_P in Content\\Paks\\~mods). Without it, the portal keeps its default look.")
         elif d.ring == "Rift":
-            notes.append("Rift takes no colour. Its distortion, smoke and sparks are the game's own and keep their size; SIZE changes the crack.")
+            notes.append("Rift: white until you pick a colour. The colour is on the crack, which comes from the Portal Hub's content pak "
+                         "(PortalHubLooks_P); without it the game's own crack shows, uncoloured. Its distortion, smoke and sparks are the "
+                         "game's own and keep their size and colours; SIZE changes the crack.")
         elif d.ring in hd.UNTINTED:
             notes.append(f"{hd.TYPE_LABELS[d.ring]}: {hd.UNTINTED[d.ring].lower()} until you pick a colour."
                          + (" It is round: its width is its size." if d.ring in hd.TYPE_SPHERES else ""))
@@ -2141,7 +2143,7 @@ class App:
         if not hd.ring_takes_scene(ring):
             d.scene = ""
         if not hd.ring_takes_colour(ring):
-            d.tint_hex = ""                         # Rift takes no colour (CRD-048)
+            d.tint_hex = ""                         # a ring that takes no colour (none since CRD-050)
         self.d_changed()
 
     def d_size_set(self, i, v):

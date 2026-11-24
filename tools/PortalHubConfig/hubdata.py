@@ -243,16 +243,19 @@ GAME_RING_SIZE = {"M_Portal_Friendly_White": (1.44, 1.60), "M_Portal_Friendly": 
 # The four portal types (CRD-048; LuciDin's picks from the lab's variants survey, 16 Nov): name (a design's ring), label, outline as seen,
 # starting width and height in metres, takes a colour. The hub's Designs.TYPES has the same (a test keeps both the same).
 #   Black Hole: SnowFlurry's black-hole sphere, black until you pick a colour. Lightning Sphere: the game's lightning sphere, its own
-#   colours until you pick one. Tiny: a glow on a plane. Rift: the game Rift's distortion, smoke and sparks with its crack on our plane
-#   (no colour took in the lab; size changes the crack, the effects keep the game's size). None shows a scene.
+#   colours until you pick one. Tiny: a glow on a plane. Rift: the game Rift's distortion, smoke and sparks with a crack on our plane
+#   (size changes the crack, the effects keep the game's size and colours); the crack is our own from the content pak and takes a
+#   colour, white until you pick one (CRD-050; LuciDin, 24 Nov: "Grey / white"); without the pak, the game's crack, uncoloured. None
+#   shows a scene.
 PORTAL_TYPES = [("BlackHole", "Black Hole", "round", 2.0, 2.0, True), ("LightningSphere", "Lightning Sphere", "round", 2.0, 2.0, True),
-                ("Tiny", "Tiny", "round", 0.6, 0.6, True), ("Rift", "Rift", "rect", 2.0, 2.0, False)]
+                ("Tiny", "Tiny", "round", 0.6, 0.6, True), ("Rift", "Rift", "rect", 2.0, 2.0, True)]
 TYPE_LABELS = {n: label for n, label, _, _, _, _ in PORTAL_TYPES}
 TYPE_SHAPE = {n: shape for n, _, shape, _, _, _ in PORTAL_TYPES}
 TYPE_SIZE = {n: (w, h) for n, _, _, w, h, _ in PORTAL_TYPES}
 TYPE_COLOUR = {n: c for n, _, _, _, _, c in PORTAL_TYPES}
 TYPE_SPHERES = ("BlackHole", "LightningSphere")     # round on every axis: the width is the size
-UNTINTED = {"BlackHole": "Black (the default)", "LightningSphere": "Its own colours (the default)", "Tiny": "White (the default)"}
+UNTINTED = {"BlackHole": "Black (the default)", "LightningSphere": "Its own colours (the default)", "Tiny": "White (the default)",
+            "Rift": "White (the default)"}
 TYPE_HEIGHT_OF = {"Tiny": "Niagara_Portal_Tiny", "Rift": "Niagara_Portal_Rift"}
 # The Designer's RING list (LuciDin, 16 Nov): the game's portals first (its 10 ring materials, then Tiny and Rift, our versions of game
 # portals), then the Geo series (one entry per shape; INTERIOR picks Conchoidal ... Prismatic), then "Special" (Black Hole, Lightning Sphere).
@@ -364,7 +367,7 @@ def ring_preview(ring, tint_hex=""):
 
 
 def ring_takes_colour(ring):
-    """Whether a colour does anything on this ring (Rift takes none, CRD-048)."""
+    """Whether a colour does anything on this ring (every one since CRD-050 gave Rift a colourable crack; kept for a ring that takes none)."""
     r = parse_ring(ring)
     if r is None:
         return False

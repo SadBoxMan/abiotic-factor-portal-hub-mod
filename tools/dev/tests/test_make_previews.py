@@ -230,8 +230,8 @@ wrong.save(os.path.join(cuts, "ScreenTrans__0001_ScreenShot00010.png"))
 code, text = run(["--stills", stills, "--shots", os.path.join(tmp, "Screenshots"), "--out", out, "--key", "none", "--cutouts", cuts])
 check("a cut-out that doesn't match its shot: warned (exit 1)", code == 1 and "the cut-out doesn't match this shot" in text, text)
 print("=== colours run (CRD-048): each ring grey + the 7 presets, cropped on black, full size, 256 colours")
-check("colour names: <ring>, then <ring>--Red ... --Violet (the editor's presets), 34 x 8; then the 4 types (Rift once): 297",
-      len(mp.colour_keys()) == 297 and mp.colour_keys()[-1] == "Rift" and mp.kind_of("BlackHole--Red") == "type" and
+check("colour names: <ring>, then <ring>--Red ... --Violet (the editor's presets), 34 x 8; then the 4 types the same (Rift too, CRD-050): 304",
+      len(mp.colour_keys()) == 304 and mp.colour_keys()[-8:] == ["Rift"] + ["Rift--" + c for c in mp.COLOURS] and mp.kind_of("BlackHole--Red") == "type" and
       mp.colour_keys()[:3] == ["Geo_Arch_Con", "Geo_Arch_Con--Red", "Geo_Arch_Con--Orange"] and mp.colour_keys()[8] == "Geo_Arch_Col"
       and mp.COLOURS == [n for n, _ in mp.hubdata.LIGHT_PRESETS], mp.colour_keys()[:9])
 check("a colour shot belongs to its ring", mp.base_of("M_Portal_Torii--Indigo") == ("M_Portal_Torii", "Indigo") and mp.base_of("Geo_Door_Pri") == ("Geo_Door_Pri", None)

@@ -6,6 +6,9 @@
 #            ours in its window, a glow on our plane, the lightning sphere), . colours, , Tiny's window material, M / N size, O / P
 #            height, PAUSE / [ put the pad back. Run 1 (LuciDin) added: Black Hole B black by default with colours, U = our mesh inside
 #            out, Rift C (Rift's effects + our plane), Tiny D (Tiny's window with scenes on our plane). Existing keys only.
+# CRD-050: Rift's crack is our own M_PortalHubLooks_Rift (white by default, the presets into Color) in the colours run, which is 304
+#            shots; Shift + SCROLL LOCK after the test shot shoots only Rift's 8; without the pak the game's crack, uncoloured; Rift D
+#            in the variants (our crack under Rift's effects, . colours, , and LEFT / RIGHT tune its settings).
 import sys, os, re
 sys.path.insert(0, os.path.join(os.environ.get("TEMP", ""), "pylib"))
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..", "..", "Cordona pylib"))
@@ -142,8 +145,9 @@ check("Black Hole A switches off every SnowFlurry part but Blackhole (the editor
       set(re.search(r'off = \{ ([^}]*) \}', vblock).group(1).replace('"', "").replace(" ", "").split(",")) == set(hubdata.DESIGN_PARTS["Niagara_Portal_SnowFlurry"]) - {"Blackhole"})
 
 colour_keys = make_previews.colour_keys()
-check("the colours run's names are make_previews.py's: 34 rings x 8, then Black Hole, Lightning Sphere, Tiny x 8 and Rift once (297)",
-      len(colour_keys) == 297 and colour_keys[272:274] == ["BlackHole", "BlackHole--Red"] and colour_keys[-1] == "Rift" and colour_keys[-2] == "Tiny--Violet")
+check("the colours run's names are make_previews.py's: 34 rings x 8, then Black Hole, Lightning Sphere, Tiny and Rift x 8 (304)",
+      len(colour_keys) == 304 and colour_keys[272:274] == ["BlackHole", "BlackHole--Red"] and colour_keys[-8] == "Rift" and colour_keys[-1] == "Rift--Violet"
+      and colour_keys[-9] == "Tiny--Violet")
 
 print("=== colours mode: 34 rings x (grey + 7 presets), then the 4 portal types")
 L = lab()
@@ -153,15 +157,15 @@ check("[ x6 = colours mode, logged", has(L, "LOOK KEYS MODE ([): colours"))
 press(L, "SCROLL_LOCK")
 check("step 1 says colours mode, camera from 439 cm / -20 cm", has(L, "STILLS step 1/3 (SCROLL LOCK in colours mode)") and calls(L)[-1] == "spawn CameraActor 100 439 138 yaw 270", calls(L))
 press(L, "SCROLL_LOCK"); press(L, "SCROLL_LOCK")
-check("test shot says 297 shots", has(L, "shoot all 297 shots: the rings grey and in the 7 preset colours, then the 4 portal types"))
+check("test shot says 304 shots", has(L, "shoot all 304 shots: the rings grey and in the 7 preset colours, then the 4 portal types"))
 n = len(calls(L))
 press(L, "SCROLL_LOCK")
 drain(L)
 c = calls(L)[n:]
-check("297 shots", c.count("console shot") == 297, c.count("console shot"))
+check("304 shots", c.count("console shot") == 304, c.count("console shot"))
 names = [x.split("\t")[2] for x in notes(L) if x.startswith("shot\t") and x.split("\t")[2] != "test"]
 check("stills.txt: each ring grey, then <ring>--Red ... --Violet, rings in make_previews.py's order, then the types", names == colour_keys, names[:9] + names[-3:])
-check("the run line says colours", any(x.startswith("run\t") and x.endswith("\thub_B1\t297\tcolours") for x in notes(L)), [x for x in notes(L) if x.startswith("run")])
+check("the run line says colours", any(x.startswith("run\t") and x.endswith("\thub_B1\t304\tcolours") for x in notes(L)), [x for x in notes(L) if x.startswith("run")])
 i = next(k for k, x in enumerate(c) if x == "mmat 0 MID_MI_GeoArch_Con")
 first = [x for x in c[i:i + 6] if x.startswith("vec ")]
 check("grey first: Friendly White's grey levels x 1", first[:3] == ["vec PortalCenterColor 0.109 0.109 0.109", "vec PortalCenterColor2 1.000 1.000 1.000",
@@ -170,7 +174,7 @@ j = c.index("mmat 0 MID_MI_GeoArch_Con", i + 1)
 red = [x for x in c[j:j + 6] if x.startswith("vec ")]
 check("then Red: grey level x (255, 32, 32) / 255, as the hub draws tint { 1, 0.125, 0.125 }",
       red[:2] == ["vec PortalCenterColor 0.109 0.014 0.014", "vec PortalCenterColor2 1.000 0.125 0.125"], red)
-check("each colour shot logged with its colour", has(L, "STILL 2/297: Geo_Arch_Con--Red (geo, 1.00 x 2.00 m, Red: PortalCenterColor 0.109"))
+check("each colour shot logged with its colour", has(L, "STILL 2/304: Geo_Arch_Con--Red (geo, 1.00 x 2.00 m, Red: PortalCenterColor 0.109"))
 t0 = next(k for k, x in enumerate(c) if x == "mesh SM_Sphere_BlackHole")
 bh = c[t0:t0 + 8]
 check("Black Hole: the sphere unturned, its material, 2 m (scale 200 / 436.1), black by default", "mrot 0 0 0" in bh and "mmat 0 MID_M_BlackHole_SnowPortal" in bh
@@ -188,10 +192,59 @@ check("the lab's sizes and fills are the editor's (and so the hub's)", src_seen 
 check("Lightning Sphere at Opacity 0.5 (LuciDin's in-game test)", "scalar Opacity 0.500" in c[c.index("mesh SM_Sphere_Lightning"):])
 check("Tiny: the glow on the plane again as square C, 0.6 m", c[c.index("mmat 0 MID_M_Sprite") - 3:c.index("mmat 0 MID_M_Sprite")] == ["mesh Plane", "mrot 0 90 90", "kml M_Sprite"]
       and "mscale 0.600 0.600 1.000" in c)
-r0 = c.index("mmat 0 MID_M_Portal_Rift")
-check("Rift last, once: the crack on the plane, Rift's look on the pad and shown", "setasset Niagara_Portal_Rift" in c[r0:] and "ownvis true false" in c[r0:]
-      and has(L, "STILL 297/297: Rift (type, 2.00 x 2.00 m, no colour, Niagara_Portal_Rift with its rift part off)"), c[r0:r0 + 6])
-check("end logged, camera removed", has(L, "STILLS END (run finished: 297 designs") and calls(L)[-1] == "camdestroy", calls(L)[-3:])
+r0 = c.index("mmat 0 MID_M_PortalHubLooks_Rift")
+check("Rift last (CRD-050): our own crack on the plane, white by default, Rift's look on the pad and shown",
+      "setasset Niagara_Portal_Rift" in c[r0:] and "ownvis true false" in c[r0:] and "vec Color 1.000 1.000 1.000" in c[r0:r0 + 6]
+      and "mmat 0 MID_M_Portal_Rift" not in c
+      and has(L, "STILL 297/304: Rift (type, 2.00 x 2.00 m, default 1.000, 1.000, 1.000, Niagara_Portal_Rift with its rift part off)"), c[r0:r0 + 6])
+check("... then in the 7 presets, each into its Color", has(L, "STILL 298/304: Rift--Red (type, 2.00 x 2.00 m, Red 1.000, 0.125, 0.125")
+      and has(L, "STILL 304/304: Rift--Violet (type") and "vec Color 1.000 0.125 0.125" in c[r0:])
+check("our crack's first load named before it runs", has(L, "first load of our own Rift crack next: /Game/Mods/PortalHubLooks/Materials/M_PortalHubLooks_Rift"))
+check("end logged, camera removed", has(L, "STILLS END (run finished: 304 designs") and calls(L)[-1] == "camdestroy", calls(L)[-3:])
+
+print("=== colours mode, Shift + SCROLL LOCK after the test shot: only Rift's 8 (CRD-050)")
+L = lab()
+L.execute("PADS = { (st_pad('hub_B1', 'Niagara_Portal', 100)) }")
+mode(L, 6)
+L.execute("KEYS['SCROLL_LOCK+SHIFT'](); pump()")
+check("before the test shot it only says what it does (no camera)", has(L, "after the test shot (SCROLL LOCK x3 first) it shoots only Rift's 8")
+      and not any(x.startswith("spawn CameraActor") for x in calls(L)))
+press(L, "SCROLL_LOCK"); press(L, "SCROLL_LOCK"); press(L, "SCROLL_LOCK")
+check("the test shot names the Rift-only run too", has(L, "or Shift + SCROLL LOCK: only Rift's 8 shots"))
+n = len(calls(L))
+L.execute("KEYS['SCROLL_LOCK+SHIFT'](); KEYS['SCROLL_LOCK'](); pump()")   # UE4SS fires the plain bind with the Shift one
+drain(L)
+c = calls(L)[n:]
+names = [x.split("\t")[2] for x in notes(L) if x.startswith("shot\t") and x.split("\t")[2] != "test"]
+check("8 shots, Rift and Rift--Red ... --Violet, the plain press gathered (one run, not the whole 304)",
+      names == colour_keys[-8:] and c.count("console shot") == 8 and sum(x.startswith("run\t") for x in notes(L)) == 1, names)
+check("the run line says colours (make_previews.py crops it like the colours run) with 8 shots", any(x.endswith("\thub_B1\t8\tcolours") for x in notes(L)),
+      [x for x in notes(L) if x.startswith("run")])
+check("logged as the Rift-only run, ended", has(L, "STILLS (Shift + SCROLL LOCK in colours mode): only Rift's shots") and has(L, "STILLS END (run finished: 8 designs"))
+
+print("=== colours mode without the pak: Rift shows the game's crack, uncoloured (CRD-050)")
+L = lab()
+L.execute("""
+local oldSFO3 = StaticFindObject
+function StaticFindObject(path)
+    if path == "/Script/AssetRegistry.Default__AssetRegistryHelpers" then
+        return { IsValid = function() return true end, GetFName = function() return FName("Default__AssetRegistryHelpers") end,
+            GetAsset = function(self, d) CALLS2[#CALLS2 + 1] = "getasset " .. d.AssetName:ToString() end }
+    end
+    if path:find("^/Game/Mods/PortalHubLooks/") then return nil end
+    return oldSFO3(path)
+end
+function LoadAsset(p) if p:find("PortalHubLooks") then error("asset not found in the asset registry") end end
+""")
+L.execute("PADS = { (st_pad('hub_B1', 'Niagara_Portal', 100)) }")
+mode(L, 6)
+press(L, "SCROLL_LOCK"); press(L, "SCROLL_LOCK"); press(L, "SCROLL_LOCK")
+n = len(calls(L))
+L.execute("KEYS['SCROLL_LOCK+SHIFT'](); KEYS['SCROLL_LOCK'](); pump()")
+drain(L)
+c = calls(L)[n:]
+check("the game's M_Portal_Rift instead, no Color set, noted", "mmat 0 MID_M_Portal_Rift" in c and not any(x.startswith("vec Color") for x in c)
+      and has(L, "our crack not found (is PortalHubLooks_P in") and has(L, "Rift (type, 2.00 x 2.00 m, the game's M_Portal_Rift (no pak), no colour"), c[:8])
 press(L, "OEM_FOUR")
 check("[ from colours = variants", has(L, "LOOK KEYS MODE ([): variants"))
 L = lab()
@@ -219,7 +272,7 @@ check("SnowFlurry on, then its 5 other parts off, then at its height (no sheet n
       c == ["setasset Niagara_Portal_SnowFlurry", "emitter smoke false", "emitter snowflakes false", "emitter SnowParticle01 false",
             "emitter SnowParticle02 false", "emitter Swirl false", "ownloc 158.0"], c)
 check("each part's switch-off named before its first run", has(L, "untried native call next: NiagaraComponent:SetEmitterEnable('Swirl', false) on this pad's Niagara_Portal_SnowFlurry"))
-check("logged with the pad's start", has(L, "VARIANTS on pad hub_B1 (Niagara_Portal): effect at 0.0, 0.0, 158.0, scale 1.00") and has(L, "VARIANT 1/8 (SCROLL LOCK): Black Hole A"))
+check("logged with the pad's start", has(L, "VARIANTS on pad hub_B1 (Niagara_Portal): effect at 0.0, 0.0, 158.0, scale 1.00") and has(L, "VARIANT 1/9 (SCROLL LOCK): Black Hole A"))
 n = len(calls(L))
 press(L, "OEM_PERIOD")
 check(". on Black Hole A: no colour, no call", calls(L)[n:] == [] and has(L, "Black Hole A takes no colour"))
@@ -318,7 +371,7 @@ check("7: U turns the lightning sphere inside out (it drew inside-out in run 1)"
 print("=== 7: the lightning sphere's own settings (LuciDin, run 3: try them first)")
 n = len(calls(L))
 L.execute("KEYS['RIGHT_ARROW'](); pump()")
-check("RIGHT before , : asks for a setting first, no call", calls(L)[n:] == [] and has(L, ", on Tiny C first"))
+check("RIGHT before , : asks for a setting first, no call", calls(L)[n:] == [] and has(L, ", on Tiny C or Rift D first"))
 press(L, "OEM_COMMA")
 check(", = Fresnel_ExponentIn picked, its value read and logged", has(L, "LEFT / RIGHT now change Fresnel_ExponentIn (reads"))
 L.execute("KEYS['RIGHT_ARROW'](); pump()")
@@ -371,9 +424,33 @@ press(L, "I")
 L.execute("pump(); pump()")
 check("I again: stops, the plane back to square C, no more steps", calls(L)[-1] == "mrot 0 90 90" and L.eval("#DELAYED") == 0 and has(L, "FACE ME (I): stopped"), calls(L)[-2:])
 L.execute("LPAWN_X = 0")
+
+print("=== 9 Rift D: Rift's effects + our own crack (CRD-050)")
 n = len(calls(L))
 press(L, "SCROLL_LOCK")
-check("SCROLL LOCK after 8 = 1 again, new assets not named twice", has(L, "VARIANT 1/8") and calls(L)[n] == "mdestroy" and
+c = calls(L)[n:]
+check("Rift on, only its rift part off, our crack (M_PortalHubLooks_Rift) on our plane as square C at the look's height, white; look visible",
+      "setasset Niagara_Portal_Rift" in c and "emitter rift false" in c and "mmat 0 MID_M_PortalHubLooks_Rift" in c and "mloc 0.0 0.0 158.0" in c
+      and "mrot 0 90 90" in c and c[-1] == "vec Color 1.000 1.000 1.000" and "ownvis false false" not in c and has(L, "VARIANT 9/9 (SCROLL LOCK): Rift D"), c)
+check("its first load named before it runs", has(L, "untried native call next: first load of our own Rift crack /Game/Mods/PortalHubLooks/Materials/M_PortalHubLooks_Rift"))
+n = len(calls(L))
+press(L, "OEM_PERIOD")
+check(". = Red into its Color only (no User.Color, no ColorMultiplier)", calls(L)[n:] == ["vec Color 1.000 0.125 0.125"], calls(L)[n:])
+for _ in range(7):
+    press(L, "OEM_PERIOD")
+check("... Violet, then white again", calls(L)[-2] == "vec Color 0.627 0.188 1.000" and calls(L)[-1] == "vec Color 1.000 1.000 1.000", calls(L)[-2:])
+press(L, "OEM_COMMA")
+check(", picks Glow first (read and logged)", has(L, "VARIANT SETTING (,): Rift D") and has(L, "now change Glow"))
+n = len(calls(L))
+L.execute("KEYS['RIGHT_ARROW'](); pump()")
+check("RIGHT changes Glow (unreadable in the mock: 0 -> 0.1)", calls(L)[n:] == ["scalar Glow 0.100"], calls(L)[n:])
+press(L, "OEM_COMMA"); press(L, "OEM_COMMA")
+for _ in range(9):
+    L.execute("KEYS['RIGHT_ARROW'](); pump()")
+check("CoreWhite stays inside 0-1", calls(L)[-1] == "scalar CoreWhite 1.000", calls(L)[-1])
+n = len(calls(L))
+press(L, "SCROLL_LOCK")
+check("SCROLL LOCK after 9 = 1 again, new assets not named twice", has(L, "VARIANT 1/9") and calls(L)[n] == "mdestroy" and
       sum("first load of the game material M_BlackHole_SnowPortal" in x for x in logs(L)) == 1, calls(L)[n:n + 3])
 press(L, "I")
 check("I on a game look (Black Hole A): the look itself turns by the angle", calls(L)[-1] == "ownrot 0 90 0", calls(L)[-1])
@@ -385,7 +462,7 @@ L.execute("pump(); pump()")
 check("... and no turn step runs after the switch", not any(x.startswith("ownrot 0 9") for x in calls(L)[n + len(c):]), calls(L)[n + len(c):])
 press(L, "I")
 check("I on a sphere (Black Hole B): no turning needed", has(L, "is a sphere: it looks the same from every side"))
-for _ in range(7):
+for _ in range(8):
     press(L, "SCROLL_LOCK")
 n = len(calls(L))
 press(L, "PAUSE")
@@ -393,7 +470,7 @@ c = calls(L)[n:]
 check("PAUSE: own look, scale and place back, logged", c == ["setasset Niagara_Portal", "ownscale 1.000 1.000 1.000", "ownloc 158.0"] and
       has(L, "VARIANTS END (PAUSE): own look back (Niagara_Portal): true"), c)
 press(L, "SCROLL_LOCK")
-check("SCROLL LOCK after PAUSE starts again at 1", sum("VARIANT 1/8" in x for x in logs(L)) == 4)
+check("SCROLL LOCK after PAUSE starts again at 1", sum("VARIANT 1/9" in x for x in logs(L)) == 4)
 n = len(calls(L))
 press(L, "OEM_FOUR")
 check("[ out of variants ends it (own look back)", calls(L)[n:][:1] == ["setasset Niagara_Portal"] and has(L, "VARIANTS END ([)"), calls(L)[n:])

@@ -504,21 +504,25 @@ Designs.SQUARE_C = { Pitch = 0.0, Yaw = 90.0, Roll = 90.0 }     -- the engine pl
 --   BlackHole        SnowFlurry's black-hole sphere on its own; colour into InnerColor / OuterColor, completely black without one (LuciDin)
 --   LightningSphere  the game's lightning sphere; colour into ShockColor / OutlineColor, its own colours without one
 --   Tiny             a glow (M_Sprite, the game's flare) on our plane; colour into Color, white without one
---   Rift             Rift's own look with only its rift part off (distortion, smoke, sparks stay) + its crack material on our plane; no
---                    colour (none took in the lab); size changes the crack only (the effects are sprites and keep the game's size)
+--   Rift             Rift's own look with only its rift part off (distortion, smoke, sparks stay) + a crack on our plane; size changes the
+--                    crack only (the effects are sprites and keep the game's size). The crack is our own M_PortalHubLooks_Rift from the
+--                    pak (CRD-050: the game's crack takes its colour from its particles, so none took in the lab): colour into Color,
+--                    white without one (LuciDin, 24 Nov: "Grey / white"); without the pak, the game's M_Portal_Rift, uncoloured. The
+--                    sparks and smoke keep the game's colours.
 -- size = { w, h } metres as seen; a sphere is round (w). native = metres the mesh spans at scale 1 (both spheres measured in the lab with
 -- StaticMesh GetBounds, 16 Nov: 436.1 cm). params = the type's own settings, set before a design's params: the lightning sphere draws
 -- right from outside only below Opacity 1.0 as the game has it (LuciDin's run 4: "it's the transparency that allows the visual bug to ...
 -- go away"); his in-game test: "Make the Opacity of the Spark type 50%". heightOf = the game look whose sheet height a design with no
--- height of its own takes (Tiny: "it should carry the height from the game's own Tiny portal"; Rift: its own look's). No scene on any.
+-- height of its own takes (Tiny: "it should carry the height from the game's own Tiny portal"; Rift: its own look's). own = our pak's
+-- material, drawn instead of mat when the pak is there (its colour only then; mat is the uncoloured fallback). No scene on any.
 Designs.TYPES = {
     BlackHole = { mesh = "/Game/Particles/Materials/SM_Sphere_BlackHole.SM_Sphere_BlackHole", mat = "M_BlackHole_SnowPortal", size = { 2.0, 2.0 },
         native = 4.361, sphere = true, tint = { "InnerColor", "OuterColor" }, untinted = { 0.0, 0.0, 0.0 } },
     LightningSphere = { mesh = "/Game/Particles/Materials/SM_Sphere_Lightning.SM_Sphere_Lightning", mat = "M_Lightning_Sphere", size = { 2.0, 2.0 },
         native = 4.361, sphere = true, tint = { "ShockColor", "OutlineColor" }, params = { Opacity = 0.5 } },
     Tiny = { mat = "M_Sprite", size = { 0.6, 0.6 }, tint = { "Color" }, heightOf = "Niagara_Portal_Tiny" },
-    Rift = { mat = "M_Portal_Rift", size = { 2.0, 2.0 }, look = "/Game/Particles/Niagara_Portal_Rift.Niagara_Portal_Rift", off = { "rift" },
-        heightOf = "Niagara_Portal_Rift" },
+    Rift = { mat = "M_Portal_Rift", own = "M_PortalHubLooks_Rift", size = { 2.0, 2.0 }, look = "/Game/Particles/Niagara_Portal_Rift.Niagara_Portal_Rift",
+        off = { "rift" }, heightOf = "Niagara_Portal_Rift", tint = { "Color" }, untinted = { 1.0, 1.0, 1.0 } },
 }
 -- MHEs turn to face the player, sideways only; hub portals keep facing the way they send the player out (LuciDin's facing rule, 16 Nov,
 -- mapping confirmed by him). Never turn: the Door and Night Door looks, the Mall door ring, every Geo Door / Arch / Gothic ring. Spheres
@@ -671,47 +675,64 @@ function Designs.game_asset(path)
     if o and o:IsValid() then return o end
     return nil
 end
--- The ring's material: a game ring from the game's files; a Geo ring from our pak, by name with GetAsset (CRD-043), and only when the pak's
--- files are there (a missing package is never asked for). Kept for the life of this Lua state.
-function Designs.material(r)
-    local m = Designs.mats[r.name]
+-- A material from our own pak (PortalHubLooks_P) by package and name, with GetAsset (CRD-043), and only when the pak's files are there
+-- (a missing package is never asked for); nil if not. what names it in the one-line notes.
+function Designs.pak_material(pkg, name, what)
+    local f = io.open(Designs.PAK, "rb")
+    if not f then
+        Designs.note("pak", "design: PortalHubLooks_P (.pak / .ucas / .utoc) is not in Content\\Paks\\~mods, so the Geo rings and Rift's "
+            .. "colourable crack can't be drawn; Geo portals keep their look, Rift shows the game's crack uncoloured (install the Portal Hub's content pak)")
+        return nil
+    end
+    f:close()
+    local m = StaticFindObject(pkg .. "." .. name)
+    if not (m and m:IsValid()) then
+        local helpers = StaticFindObject("/Script/AssetRegistry.Default__AssetRegistryHelpers")
+        if helpers and helpers:IsValid() then
+            pcall(function() m = helpers:GetAsset({ PackageName = UEHelpers.FindOrAddFName(pkg), AssetName = UEHelpers.FindOrAddFName(name) }) end)
+        end
+    end
     if m and m:IsValid() then return m end
-    if r.type and not Designs.said["first " .. r.key] then   -- a new draw path (CRD-048): named before its first load in this Lua state
+    Designs.note("own " .. name, "design: " .. what .. " " .. name .. " could not be loaded from PortalHubLooks_P")
+    return nil
+end
+-- The ring's material and whether it is our own: a game ring from the game's files; a Geo ring from our pak; a type with an own material
+-- (Rift, CRD-050) from our pak when it can, else its game material (own = false: the hub sets no colour on it). Kept for the life of
+-- this Lua state.
+function Designs.material(r)
+    local T = r.type
+    local own = T and T.own
+    local key = own or r.name
+    local m = Designs.mats[key]
+    if m and m:IsValid() then return m, own ~= nil or r.geo end
+    if own then
+        local fb = Designs.mats[r.name]
+        if fb and fb:IsValid() then return fb, false end         -- tried before in this Lua state: the pak's material isn't there
+    end
+    if T and not Designs.said["first " .. r.key] then   -- a new draw path (CRD-048): named before its first load in this Lua state
         Designs.said["first " .. r.key] = true
-        log("design: first draw of the " .. r.key .. " type next (" .. r.name .. (r.type.mesh and (" on " .. r.type.mesh:match("%.([%w_]+)$")) or " on the plane")
-            .. "; if the game crashes now, it was this)")
+        log("design: first draw of the " .. r.key .. " type next (" .. (own and (own .. " from PortalHubLooks_P, else " .. r.name) or r.name)
+            .. (T.mesh and (" on " .. T.mesh:match("%.([%w_]+)$")) or " on the plane") .. "; if the game crashes now, it was this)")
+    end
+    if own then
+        m = Designs.pak_material("/Game/Mods/PortalHubLooks/Materials/" .. own, own, r.key .. "'s material")
+        if m then Designs.mats[own] = m return m, true end
+        Designs.note("fallback " .. r.key, "design: " .. r.key .. " draws the game's " .. r.name .. " instead, which takes no colour")
     end
     if not r.geo then
         m = Designs.game_asset("/Game/Particles/Materials/" .. r.name .. "." .. r.name)
         if not m then Designs.note("ring " .. r.name, "design: the game ring " .. r.name .. " was not found; those portals keep their look") end
     else
-        local f = io.open(Designs.PAK, "rb")
-        if not f then
-            Designs.note("pak", "design: PortalHubLooks_P (.pak / .ucas / .utoc) is not in Content\\Paks\\~mods, so the Geo rings can't be drawn; "
-                .. "those portals keep their look (install the Portal Hub's content pak)")
-            return nil
-        end
-        f:close()
-        local pkg = "/Game/Mods/PortalHubLooks/Geo/" .. r.name
-        m = StaticFindObject(pkg .. "." .. r.name)
-        if not (m and m:IsValid()) then
-            local helpers = StaticFindObject("/Script/AssetRegistry.Default__AssetRegistryHelpers")
-            if helpers and helpers:IsValid() then
-                pcall(function() m = helpers:GetAsset({ PackageName = UEHelpers.FindOrAddFName(pkg), AssetName = UEHelpers.FindOrAddFName(r.name) }) end)
-            end
-        end
-        if not (m and m:IsValid()) then
-            m = nil
-            Designs.note("ring " .. r.name, "design: the Geo ring " .. r.name .. " could not be loaded from PortalHubLooks_P; those portals keep their look")
-        end
+        m = Designs.pak_material("/Game/Mods/PortalHubLooks/Geo/" .. r.name, r.name, "the Geo ring")
+        if not m then Designs.note("ring " .. r.name, "design: the Geo ring " .. r.name .. " can't be drawn; those portals keep their look") end
     end
     Designs.mats[r.name] = m
-    return m
+    return m, (m ~= nil and r.geo) or false
 end
 -- The mesh ring on a pad, at loc (the look's place, in the pad's frame). true if it is on; on any failure nothing is left behind.
 function Designs.ring(actor, s, loc, tag)
     local r = s.ring
-    local mat = Designs.material(r)
+    local mat, own = Designs.material(r)
     if not mat then return false end
     local cls = StaticFindObject("/Script/Engine.StaticMeshComponent")
     local lib = StaticFindObject("/Script/Engine.Default__KismetMaterialLibrary")
@@ -748,7 +769,9 @@ function Designs.ring(actor, s, loc, tag)
     local what = { sphere and string.format("%.2f m across", w) or
         (string.format("%.2f x %.2f m", w, h) .. (r.fill ~= 1.0 and string.format(" (plane %.2f x %.2f m)", pw, ph) or "")) }
     if r.type then         -- a portal type: the colour straight into its own colour settings (as in the lab), or its own colours
-        if s.tint and r.type.tint then
+        if r.type.own and not own then  -- Rift without the pak: the game's crack, which no colour reaches (CRD-048)
+            what[#what + 1] = "the game's " .. r.name .. ", no colour (the pak's " .. r.type.own .. " isn't there)"
+        elseif s.tint and r.type.tint then
             for _, p in ipairs(r.type.tint) do
                 pcall(function() mid:SetVectorParameterValue(FName(p), { R = s.tint[1], G = s.tint[2], B = s.tint[3], A = 1.0 }) end)
             end
@@ -779,7 +802,7 @@ function Designs.ring(actor, s, loc, tag)
         pcall(function() mid:SetScalarParameterValue(FName(k), x) end)
         what[#what + 1] = k .. " " .. tostring(x)
     end
-    log("  " .. tag .. ": " .. (r.type and (r.key .. " (" .. r.name .. ")") or ("ring " .. r.name)) .. ", " .. table.concat(what, ", "))
+    log("  " .. tag .. ": " .. (r.type and (r.key .. " (" .. ((own and r.type.own) or r.name) .. ")") or ("ring " .. r.name)) .. ", " .. table.concat(what, ", "))
     return true, comp
 end
 -- Style a pad with a style from Designs.resolve (nil = the default look). A plain look: the look at its sheet height. A design: the default
