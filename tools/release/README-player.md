@@ -56,18 +56,25 @@ is installed. It only ever edits the hub's `config.lua` and `designs.lua` (your 
 
 ### The Portal Designer
 
-A design is a portal ring of your own, under a name you choose. It replaces the pad's own look. Click **NEW**, then pick:
+A design is a portal of your own, under a name you choose. It replaces the pad's own look. Click **NEW**, then pick:
 
-- **Ring:** one of the 24 Geo rings (Arched door, Gothic arch, Square, Door, Round, Oval, each as Conchoidal, Colloform, Reniform or
-  Prismatic: from an opaque swirl to a clear window) or one of the game's own ring materials. Geo rings come from the content pak; without
-  it, those portals keep the plain look.
-- **Size:** the ring's width and height in metres, as you see it.
-- **Colour:** grey until you pick one. **Scene:** the picture seen through the ring (for the rings that show one).
-- **Height above the pad:** where the ring's centre sits, in cm; left on its usual place, the ring stands just above the pad. An MHE
-  (section 5) takes the same height unless you give it its own.
+- **Ring**, in three groups:
+  - **The game's portals:** the game's own ring materials (Friendly, Garden, Torii, Salem, Shadowgate, Botanical, the Mall door), each
+    starting at its game portal's size (the Mall door at half), plus **Tiny** (a glow) and **Rift** (the game's rift with a crack you can
+    size and colour, white by default; the colour needs the content pak).
+  - **Geo:** our own rings (Arched door, Gothic arch, Square, Door, Round, Oval); **Interior** picks how the inside looks, from an opaque
+    swirl (Conchoidal, Colloform) to a window (Reniform, Prismatic). Geo rings come from the content pak; without it, those portals keep
+    the plain look.
+  - **Special:** **Black Hole** (black until you pick a colour) and **Lightning Sphere**. Both are round: their width is their size.
+- **Size:** width and height in metres, as you see it.
+- **Colour:** the ring's default until you pick one. **Scene:** the picture seen through the ring (for the rings that show one).
+- **Height above the pad:** where its centre sits, in cm. Left on its usual place, a ring stands just above the pad, and Tiny and Rift
+  sit where the game's own Tiny and Rift do. An MHE (section 5) takes the same height unless you give it its own.
 
-The right side shows a **still** of the ring in your colour and a **scale preview**: the ring beside a scientist the height of the game's
-own player character, both to the same scale.
+The right side shows a **preview**, the portal as the game draws it, shot in game in grey and in the seven colour boxes (a custom colour
+can't be shown there: the preview stays grey), and a **scale preview**: the portal beside the game's scientist, at the player's real
+height, to the same scale. A portal's Manual Hub Exit turns to face you as you walk around it (door and arch shapes stay put; hub portals
+never turn).
 
 **Duplicate**, **Rename** and **Delete** (it asks first) work on the selected design. Renaming updates every slot that uses it; deleting
 puts those slots back on the Default Portal look. Your designs appear at the bottom of every slot's **Portal look** list. **Save** writes
