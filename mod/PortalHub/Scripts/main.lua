@@ -7,7 +7,29 @@
 
 local UEHelpers = require("UEHelpers")
 local Slots = require("slots")
-local Config = require("config")
+-- config.lua (the portals) is read from the file like manual_exits.lua and designs.lua (UE4SS keeps a required module), so a config.lua
+-- the editor saved after the game started is used at the next Restart All Mods. The main download ships none (LuciDin, 26 Nov: an upgrade
+-- must never overwrite the player's portals): a missing file means no hub portals yet (logged once, at the end of this file), and the
+-- editor creates it on its first save. A config.lua that is there but broken still stops the mod with its error, so a typo is never hidden.
+local Config, CONFIG_MISSING = nil, false
+do
+    local f = io.open(rawget(_G, "PORTALHUB_CONFIG_PATH") or "ue4ss/Mods/PortalHub/Scripts/config.lua", "rb")   -- relative to UE4SS's folder
+    if f then
+        local text = f:read("*a")
+        f:close()
+        if text:sub(1, 3) == "\239\187\191" then text = text:sub(4) end      -- a BOM (an editor that adds one) would break load()
+        local chunk, err = load(text, "=config.lua")
+        if not chunk then error("config.lua: " .. tostring(err), 0) end
+        Config = chunk()
+    else
+        package.loaded["config"] = nil
+        local ok, r = pcall(require, "config")
+        if ok then Config = r
+        elseif tostring(r):find("module 'config' not found", 1, true) then Config, CONFIG_MISSING = {}, true
+        else error(r, 0) end
+    end
+    if type(Config) ~= "table" then error("config.lua did not return a table", 0) end
+end
 
 local TELEPORTER_CLASS = "/Game/Blueprints/Environment/Teleporters/BP_Teleporter_ParentBP.BP_Teleporter_ParentBP_C"
 local HOMEWORLD_CLASS = "/Game/Blueprints/Environment/Teleporters/BP_Teleporter_HomeWorld.BP_Teleporter_HomeWorld_C"
@@ -3141,6 +3163,7 @@ end
 
 resolve_worlds()
 resolve_config()
+if CONFIG_MISSING then log("no config.lua yet, so no hub portals: the config editor creates it on its first save (then restart the game)") end
 log(#state.entries .. " portal(s) configured, " .. Designs.count .. " saved design(s) in designs.lua")
 log(CLIENT_MODE and "client mode: on (in someone else's game this hub stands down; clientMode = false in config.lua turns it off)"
     or "client mode: OFF (clientMode = false in config.lua): in someone else's game this hub also spawns its own portals")

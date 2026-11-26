@@ -12,6 +12,7 @@ import tkinter as tk
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 import install_check as ic  # noqa: E402
+import luaconfig  # noqa: E402
 import PortalHubConfig as gui  # noqa: E402
 
 TEMPLATE_DIR = os.path.join(HERE, "..", "..", "..", "mod", "PortalHub", "Scripts")
@@ -47,7 +48,7 @@ MODS_TXT = "PortalLogger : 1\nPortalHub : {on}\n\n; Built-in keybinds, do not mo
 
 
 def make_install(base, name, ue4ss="new", built=ic.RECOMMENDED_BUILT, log_sha=ic.RECOMMENDED_SHA, hub=True,
-                 scripts=ic.HUB_SCRIPTS, mods_txt="1", proxy=True, enabled_txt=False, looks=ic.LOOKS_PAK):
+                 scripts=ic.HUB_SCRIPTS + ("config.lua",), mods_txt="1", proxy=True, enabled_txt=False, looks=ic.LOOKS_PAK):
     """A mock library\\steamapps\\common\\AbioticFactor. Returns (library, game folder)."""
     lib = os.path.join(base, name)
     game = os.path.join(lib, "steamapps", "common", "AbioticFactor")
@@ -165,6 +166,22 @@ def run(base):
     check(r.optional_missing == ["designs.lua"] and r.state == "ok", "no designs.lua: noted, not a problem (the editor makes it)")
     _, g = make_install(base, "withdesigns", scripts=ic.HUB_SCRIPTS + ic.HUB_OPTIONAL)
     check(ic.check_install(g).optional_missing == [], "designs.lua there: nothing noted")
+
+    # ---- a fresh install from the 1.0 zip: no config.lua and no designs.lua (CRD-035, LuciDin 26 Nov); the editor makes both
+    _, g = make_install(base, "fresh", scripts=ic.HUB_SCRIPTS)
+    before = tree(g)
+    r = ic.check_install(g)
+    check(r.state == "ok" and r.hub_installed and r.scripts_missing == [], f"fresh install, no config.lua: ok ({r.state}: {r.text()})")
+    check(r.optional_missing == ["config.lua", "designs.lua"], "fresh install: config.lua and designs.lua noted as not made yet")
+    check(r.config_path and r.config_path.endswith(os.path.join("PortalHub", "Scripts", "config.lua")) and not os.path.exists(r.config_path),
+          "fresh install: the editor still gets the path where config.lua will be saved")
+    check(tree(g) == before, "fresh install: the check writes nothing")
+    check("config.lua" not in ic.HUB_SCRIPTS and "config.lua" in ic.HUB_OPTIONAL, "config.lua is optional, not required")
+    hc = luaconfig.HubConfig(r.config_path)
+    check(hc.portals == {}, "fresh install: the editor opens the missing config.lua blank (its template)")
+    hc.save()
+    check(os.path.isfile(r.config_path) and ic.check_install(g).optional_missing == ["designs.lua"], "fresh install: the first save makes config.lua")
+    check(luaconfig.HubConfig(r.config_path).portals == {}, "fresh install: the saved config.lua reads back")
 
     # ---- a script missing
     _, g = make_install(base, "nomhe", scripts=("main.lua", "config.lua", "slots.lua"))

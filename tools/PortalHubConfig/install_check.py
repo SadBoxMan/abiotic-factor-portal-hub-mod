@@ -15,8 +15,10 @@ import struct
 GAME_EXE = "AbioticFactor-Win64-Shipping.exe"
 REL_WIN64 = os.path.join("AbioticFactor", "Binaries", "Win64")          # under the game folder (steamapps\common\AbioticFactor)
 HUB = "PortalHub"
-HUB_SCRIPTS = ("main.lua", "config.lua", "manual_exits.lua", "slots.lua")
-HUB_OPTIONAL = ("designs.lua",)        # saved portal designs (CRD-044): the hub runs without it and the editor makes it on the first save
+HUB_SCRIPTS = ("main.lua", "manual_exits.lua", "slots.lua")
+# The hub runs without these and the editor makes them on its first save: config.lua (the portals; the main download ships none, so an
+# upgrade never overwrites the player's, LuciDin 26 Nov, CRD-035) and designs.lua (saved portal designs, CRD-044).
+HUB_OPTIONAL = ("config.lua", "designs.lua")
 # The Portal Hub's own content pak set (the Geo rings, CRD-043), shipped in the main download (CRD-044). All three files are needed; without
 # them the hub draws no Geo ring (those portals keep their look), so a missing set is a warning, not a block.
 REL_MODS_PAKS = os.path.join("AbioticFactor", "Content", "Paks", "~mods")
@@ -257,7 +259,9 @@ class Report:
 
     @property
     def config_path(self):
-        if self.hub_dir and "config.lua" not in self.scripts_missing:
+        """The hub's Scripts\\config.lua whenever the hub's folder is there, even before the file exists (a fresh install: the editor
+        starts from its template and writes the file on the first save)."""
+        if self.hub_dir:
             return os.path.join(self.hub_dir, "Scripts", "config.lua")
         return None
 
