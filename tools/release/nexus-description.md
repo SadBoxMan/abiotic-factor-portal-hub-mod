@@ -21,24 +21,29 @@ slots, and each one can lead to any of the game's portal worlds, with its own lo
 - **Manual Hub Exits**: an extra exit portal inside a world that always leads back to the hub (one in every portal world, placed by hand),
   with a **Failsafe Exit** in the portal room for worlds that have no hub portal.
 - The portal hum gets quieter as you add portals (or set it yourself).
-- **Config editor** (Windows): click a slot, pick a world, look, light and exit mode, then save. It checks your install too.
+- **Config editor** (Windows, a separate optional file): click a slot, pick a world, look, light and exit mode, then save. Its Portal
+  Designer builds your own portal looks. It checks your install too.
 - Starts **blank**: you choose the portals. Or grab one of the author's **preset packs** (optional files): Pack 1 Demo, Pack 2 Story,
   Pack 3 Builder Worlds, Pack 4 Custom Worlds.
-- **2.0 teaser** (in Pack 4): four small custom worlds (unsupported in 1.0), a first look at connecting worlds that are not in the game.
+- **2.0 teaser** (World A-D, its own optional file and also in Pack 4): four small custom worlds (unsupported in 1.0), a first look at
+  connecting worlds that are not in the game.
 
 **Requirements**
 - Abiotic Factor v1.5.0
 - [UE4SS for Abiotic Factor](https://www.nexusmods.com/abioticfactor/mods/35), 1.25.0 or later
 
-**Install:** install UE4SS, copy the zip's `AbioticFactor` folder into your game folder, and add `PortalHub : 1` to
-`ue4ss\Mods\mods.txt` above `Keybinds : 1`. The README in the zip has every step, the exit modes and the known issues.
+**Install:** install UE4SS, then unzip the main file into your game folder (the one that holds `AbioticFactor`): every zip starts with
+`AbioticFactor\`, so the hub and its three-file content pak land in the right places. Add `PortalHub : 1` to `ue4ss\Mods\mods.txt`
+above `Keybinds : 1`. Unzip the Config Editor the same way and start `ue4ss\PortalHubConfig\PortalHubConfig.bat`. The README on the
+project's GitHub page has every step, the exit modes and the known issues.
 
 **Keys:** NUMPAD 1 respawns the hub portals, NUMPAD 2 removes them. That's all.
 
 **Multiplayer (experimental):** the host's hub runs the portals for everyone; joining players don't need the mod for the game's own
 worlds. Tested in two two-player sessions so far, so please report what you see.
 
-**The config editor is an unsigned exe.** Windows may warn about it (More info > Run anyway). Its full Python source is included.
+**The config editor is an unsigned exe**, so it is its own file, not part of the main file. Windows may warn about it (More info > Run
+anyway). Its full Python source is included in the same zip.
 
 **Known issues:** see the README. In short: the **hub** exit mode and the true-exit buffs option are not tried in game yet; on very rare
 occasions UE4SS stops all delayed actions (restart the game); custom worlds are a preview.
@@ -52,6 +57,8 @@ occasions UE4SS stops all delayed actions (restart the game); custom worlds are 
 
 ---
 
-**File descriptions (Files tab):** Main file, Portal Hub 1.0.0: the hub and the config editor (blank, no portals of its own). Optional
-files, one per preset pack: Pack 1 Demo (the flagship sample), Pack 2 Story, Pack 3 Builder Worlds, Pack 4 Custom Worlds (with the 2.0
-teaser worlds). Upload only the packs that were built.
+**File descriptions (Files tab):** Main file, `PortalHub-1.0.0.zip` "Portal Hub 1.0.0": the hub mod and its content pak (blank, no
+portals of its own; no exe). Optional files: `PortalHub-1.0.0-Config-Editor.zip` "Config Editor 1.0.0" (the Windows editor, unsigned
+exe, with its Python source); `PortalHub-1.0.0-World-A-D.zip` "World A-D teaser worlds" (2.0 preview, unsupported); one per preset pack:
+Pack 1 Demo (the flagship sample), Pack 2 Story, Pack 3 Builder Worlds, Pack 4 Custom Worlds (with the World A-D files). Upload only the
+packs that were built. The GitHub Release carries the same files.

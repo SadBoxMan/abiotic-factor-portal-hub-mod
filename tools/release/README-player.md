@@ -1,17 +1,28 @@
 # Portal Hub 1.0 for Abiotic Factor
 
 *Cordona Corporations Portal Hub*: turns the portal room in the Office Sector into a real hub. Extra portals fill the room's nine empty
-slots, and each one can lead to any of the game's portal worlds. A config editor is included, so you never have to touch a file by hand.
+slots, and each one can lead to any of the game's portal worlds. A config editor (its own download) sets it all up, so you never have to
+touch a file by hand.
 
 - Made for **Abiotic Factor v1.5.0**, with **UE4SS for Abiotic Factor 1.25.0** or later.
 - Works with the game's own worlds. No game files are replaced: the hub is a UE4SS Lua mod.
 - Starts **blank**: only the game's own portals, until you add yours. Every portal world already has a Manual Hub Exit (section 5).
 - **Optional preset packs:** ready-made portal rooms by the author, as separate downloads. Pack 4 includes a 2.0 teaser: four small
-  custom worlds (World A-D). Custom worlds are unsupported in 1.0 (see section 7).
+  custom worlds (World A-D), which are also a download of their own. Custom worlds are unsupported in 1.0 (see section 7).
+
+**The downloads** (on the mod's Nexus page and its GitHub Release; the files are the same in both places). Every zip starts with an
+`AbioticFactor` folder: **unzip it into the game folder** (section 1 says where that is) and its files land in the right places.
+
+| Download | What is in it, inside `AbioticFactor\` |
+|---|---|
+| `PortalHub-1.0.0.zip` (**main file, required**) | The hub, `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\`, and its content pak, the three `PortalHubLooks_P` files in `Content\Paks\~mods\` |
+| `PortalHub-1.0.0-Config-Editor.zip` (recommended) | The config editor, all in one folder: `Binaries\Win64\ue4ss\PortalHubConfig\` (`PortalHubConfig.bat`, the program, its Python source) |
+| `PortalHub-1.0.0-World-A-D.zip` (optional) | The four 2.0 teaser worlds, twelve `World?_P` files in `Content\Paks\~mods\` (section 7) |
+| `PortalHub-1.0.0-Pack<N>-<name>.zip` (optional) | One preset in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`; Pack 4 also has the World A-D files (section 7) |
 
 ## 1. Install UE4SS first (not included)
 
-UE4SS is someone else's tool, so it is not in this zip. Get **"UE4SS for Abiotic Factor", version 1.25.0 or later**, from its Nexus
+UE4SS is someone else's tool, so it is in none of these zips. Get **"UE4SS for Abiotic Factor", version 1.25.0 or later**, from its Nexus
 Mods page, https://www.nexusmods.com/abioticfactor/mods/35, and follow that page's install steps. When it is right, the game folder
 has `AbioticFactor\Binaries\Win64\ue4ss\` with a `Mods` folder in it. Start the game once and quit, so UE4SS sets itself up.
 
@@ -25,21 +36,25 @@ before you play on (see Known issues). The hub works without it; you then restar
 
 ## 2. Install the Portal Hub
 
-1. Open the `PortalHub 1.0.0` folder in this zip and copy its **`AbioticFactor`** folder into `<game>`, merging it with the folder that
-   is already there. This puts the hub in `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\` and its content pak (the three
-   `PortalHubLooks_P` files: the Geo portal rings) in `<game>\AbioticFactor\Content\Paks\~mods\`. Do this with the game closed.
+1. With the game closed, unzip `PortalHub-1.0.0.zip` into `<game>` (extract it there, or drag its `AbioticFactor` folder onto `<game>`),
+   merging with the `AbioticFactor` folder that is already there. This puts the hub in
+   `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\` and its content pak (the three `PortalHubLooks_P` files: the Geo portal
+   rings and the Rift's colour) in `<game>\AbioticFactor\Content\Paks\~mods\`. Keep those three files together.
 2. Open `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\mods.txt` in Notepad and add this line **above** the `Keybinds : 1` line:
 
        PortalHub : 1
 
-3. Copy `PortalHubConfig.bat`, the `PortalHubConfig` folder and the `tools` folder anywhere you like (your desktop, for example).
-   Keep them side by side.
+   (No zip carries a `mods.txt` or `enabled.txt`, so your own list of mods is never overwritten.)
+3. **The config editor:** unzip `PortalHub-1.0.0-Config-Editor.zip` into `<game>` the same way. It puts one folder,
+   `<game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\`, with `PortalHubConfig.bat` in it. Double-click that (a desktop
+   shortcut to it is handy).
 4. Start the game and load a save. A fresh config has no portals of its own: add yours in the config editor (section 3), or use a
    preset pack (section 7). The hub portals appear when the portal room loads.
 
-**Upgrading from an earlier copy:** your `config.lua` holds your portals. Back it up, install, then put it back. `manual_exits.lua` holds
-the Manual Hub Exit spots (section 5): keep yours if you recorded or edited any. `designs.lua` holds your saved portal designs: keep yours
-too.
+**Upgrading from an earlier copy:** unzipping replaces the hub's files, `config.lua` included, which holds your portals. Back it up,
+install, then put it back. `manual_exits.lua` holds
+the Manual Hub Exit spots (section 5): keep yours if you recorded or edited any. `designs.lua` (your saved portal designs) is not in the zip, so
+unzipping never touches it.
 
 ## 3. The config editor
 
@@ -56,7 +71,8 @@ is installed. It only ever edits the hub's `config.lua` and `designs.lua` (your 
 
 ### The Portal Designer
 
-A design is a portal of your own, under a name you choose. It replaces the pad's own look. Click **NEW**, then pick:
+A design is a portal of your own, under a name you choose. It replaces the pad's own look. The hub ships with none: the list starts
+empty, and the editor creates `designs.lua` when you first save. Click **NEW**, then pick:
 
 - **Ring**, in three groups:
   - **The game's portals:** the game's own ring materials (Friendly, Garden, Torii, Salem, Shadowgate, Botanical, the Mall door), each
@@ -83,8 +99,9 @@ always takes that portal's design.
 
 **The exe is not signed.** Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**. To stop it
 asking, right-click the downloaded zip **before extracting it** > Properties > tick **Unblock** > OK, then extract again. Some antivirus
-tools flag unsigned programs made with PyInstaller. The editor's full Python source is in `tools\PortalHubConfig\`. If you have Python
-with Tkinter, the `.bat` runs that source when the exe is missing.
+tools flag unsigned programs made with PyInstaller. The editor's full Python source is in its folder, under `tools\PortalHubConfig\`. If you have Python
+with Tkinter, the `.bat` runs that source when the exe is missing (without the Designer's preview stills, which are inside the exe only;
+the project's GitHub page has them).
 
 ## 4. Exit modes: where a world's own exits take you
 
@@ -133,7 +150,8 @@ Controls list, so they don't clash with normal play.
 ## 7. Preset packs and the 2.0 teaser worlds (optional)
 
 The author's preset packs are **separate optional downloads** on the mod page, one zip each. A preset is a ready-made `config.lua` that
-fills the portal room. Each pack's zip has its own README with the details.
+fills the portal room. Unzipping a pack into `<game>` puts its preset in `Mods\PortalHub\Presets\`, beside `Scripts`; it never
+replaces your own `config.lua`.
 
 | Pack | Download | What it is |
 |---|---|---|
@@ -142,13 +160,14 @@ fills the portal room. Each pack's zip has its own README with the details.
 | 3, Builder Worlds | `PortalHub-1.0.0-Pack3-Builder-Worlds.zip` | Five worlds for building: The World in the Mirror, Furniture Store, The Pool Room, Dunkeltaler Forest, Some Distant Shore |
 | 4, Custom Worlds | `PortalHub-1.0.0-Pack4-Custom-Worlds.zip` | The four 2.0 teaser worlds (World A-D) on slots C-1 to C-4, with the worlds themselves included (unsupported preview) |
 
-**To use a pack:** back up `Mods\PortalHub\Scripts\config.lua`, copy the pack's preset (in its `Presets` folder) over it, keeping the
-name `config.lua`, and restart the game. You can change it in the editor afterwards like any other config.
+**To use a pack:** back up `Mods\PortalHub\Scripts\config.lua`, copy the pack's preset from `Mods\PortalHub\Presets\` over it, keeping
+the name `config.lua`, and restart the game. You can change it in the editor afterwards like any other config.
 
 **The 2.0 teaser worlds:** custom worlds (worlds that ship their own pak, not part of the game) are what Portal Hub 2.0 is about. The code
 is already in 1.0, and four small test worlds come with Pack 4. **They are unsupported in 1.0:** expect rough edges, and please don't
-report them as bugs. Pack 4's README says how to install them (twelve files in `<game>\AbioticFactor\Content\Paks\~mods\`). Install them
-before you use Pack 4's preset, or its portals lead nowhere.
+report them as bugs. They come in `PortalHub-1.0.0-World-A-D.zip` and inside Pack 4 (the same twelve files: you need only one of the
+two). Unzip it into `<game>`, merging with `AbioticFactor`: this puts four sets of three files (`WorldA_P.pak/.ucas/.utoc` ...
+`WorldD_P.*`) in `<game>\AbioticFactor\Content\Paks\~mods\`. Install them before you use Pack 4's preset, or its portals lead nowhere.
 
 ## 8. Multiplayer (experimental)
 
@@ -189,12 +208,13 @@ player's own machine.
   designs are drawn on each player's own screen from their own `designs.lua`; a player without the content pak sees the plain look. Not
   yet tried with two players.
 - **The old PowerShell editor** (`PortalHubConfig.ps1`) is retired. It knew nothing of exit modes or MHEs; use the new editor.
+- **The editor is its own download** in 1.0 (no exe in the main mod). Pre-release copies had it inside the main zip.
 
 ## 11. Removing it
 
-Delete `Mods\PortalHub\`, its line in `mods.txt`, the three `PortalHubLooks_P.*` files in `Content\Paks\~mods\` and, if you installed
-them, the twelve `World?_P.*` files there.
-Delete the editor's folder. It keeps one small file in `%APPDATA%\PortalHubConfig\` (the game folder it found); delete that too if you like.
+Delete `Mods\PortalHub\` (presets included), its line in `mods.txt`, the three `PortalHubLooks_P.*` files in `Content\Paks\~mods\`
+and, if you installed them, the twelve `World?_P.*` files there.
+Delete the editor's folder, `Binaries\Win64\ue4ss\PortalHubConfig\`. It keeps one small file in `%APPDATA%\PortalHubConfig\` (the game folder it found); delete that too if you like.
 
 ## Credits and licence
 
@@ -205,6 +225,6 @@ Delete the editor's folder. It keeps one small file in `%APPDATA%\PortalHubConfi
   The editor's still pictures of the portal designs are screenshots from the game too (the Geo rings in them are ours), included with
   the author's OK.
 - Everything else, meaning the mod, its content pak (the Geo rings: our own material), the config editor and the teaser worlds, is released under **CC0 1.0** (public domain; see
-  `LICENSE.txt`). Take it apart, change it, reuse it. Credit is welcome but not required.
+  `LICENSE` in the project's GitHub repository). Take it apart, change it, reuse it. Credit is welcome but not required.
 
 Bugs and questions: the mod's Nexus page (Posts and Bugs tabs).

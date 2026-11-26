@@ -1,7 +1,7 @@
 # Portal Hub 1.0 release checklist (Saturday 14 November 2026)
 
-For CRD-015. The builder is `tools/release/build_release.py`; the player README is `tools/release/README-player.md` (it ships as
-`README.md`); the Nexus page text is `tools/release/nexus-description.md`. **Publishing is LuciDin's:** he creates the Nexus page,
+For CRD-015. The builder is `tools/release/build_release.py`; the player README is `tools/release/README-player.md` (read on GitHub
+and the Nexus page; no zip carries it); the Nexus page text is `tools/release/nexus-description.md`. **Publishing is LuciDin's:** he creates the Nexus page,
 uploads the file and pushes to GitHub. Sessions only build, check and install on his word.
 
 **Scope (LuciDin, 10 November):** 1.0 is the hub for the game's own worlds. The custom-world code stays in, unsupported, and the World
@@ -9,6 +9,26 @@ A-D paks ship as a "2.0 teaser" inside Pack 4. Client mode ships as **experiment
 **Packaging (LuciDin, 13 November, CRD-031):** the main download is **blank** (the template `config.lua` has no portals); LuciDin's presets
 are **optional downloads, one zip per pack** (`PortalHub-1.0.0-Pack1-Demo.zip` ... `Pack4-Custom-Worlds.zip`), built for every pack
 committed in `tools/release/presets/`; Pack 1 is required, and Pack 4 also carries the teaser worlds.
+**Split downloads (LuciDin, 14-15 November; built by CRD-035):** the main mod is **one** download (the Lua mod plus the three-file
+`PortalHubLooks_P` content pak set); the config editor is **its own zip** (no exe in the main mod: Nexus's rules on .exe files); World
+A-D is a download of its own and stays inside Pack 4 too; the preset packs stay. The **GitHub Release** at 1.0 carries the same files
+as Nexus. UE4SS is never bundled (its Nexus page, mods/35, is linked).
+
+**Layout (LuciDin, 26 November):** every zip's root is `AbioticFactor\`, so one unzip into the game's top folder installs it
+(manual install; Vortex support comes later). No README, LICENSE or FILES.txt inside (they live on GitHub; the files lists stay beside
+each zip in `Release\`). Never a `mods.txt`, `mods.json` or `enabled.txt` (they would overwrite the player's own): players still add
+`PortalHub : 1` by hand until a fresh-install test shows whether UE4SS switches a new mod on by itself (LuciDin).
+
+**Folders (LuciDin, 26 November):** the finished zips, and nothing else, go to `Releases\1.0.0\` (one folder per version); a
+`--worktree` test build's zips go to `Releases\testing\` (never uploaded). The builder's work files (staging folders, the
+`*-files.txt` lists) stay in `Release\`. Both folders are git-ignored.
+
+| Zip in `Releases\1.0.0\` | Allowlist, all under `AbioticFactor\` (the builder refuses anything else) |
+|---|---|
+| `PortalHub-1.0.0.zip` (main) | the hub's four scripts (no `designs.lua`) in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\`, `PortalHubLooks_P.pak/.ucas/.utoc` in `Content\Paks\~mods\` |
+| `PortalHub-1.0.0-Config-Editor.zip` | one folder `Binaries\Win64\ue4ss\PortalHubConfig\`: `PortalHubConfig.bat`, `PortalHubConfig\` (the exe folder, with the stills and the scientist picture), `tools\PortalHubConfig\` (source, no tests, no second copy of the stills: LuciDin, 26 Nov) |
+| `PortalHub-1.0.0-World-A-D.zip` | `World[A-D]_P.pak/.ucas/.utoc` (four sets) in `Content\Paks\~mods\` |
+| `PortalHub-1.0.0-Pack<N>-<name>.zip` | `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\<pack>.lua` (never over `config.lua`); Pack 4 also the World A-D sets |
 
 ## 1. Before Saturday
 
@@ -36,11 +56,15 @@ committed in `tools/release/presets/`; Pack 1 is required, and Pack 4 also carri
     python tools\release\build_release.py --final
 
 - `--final` refuses to build while the Nexus URL is empty. Without it you get a test build with a warning.
-- It builds the config editor exe from HEAD's sources (PyInstaller, about a minute), strips the dev keys from the packaged `main.lua`
-  (the repo file keeps them), runs the syntax check and `test_hub_client_mode.py` + `test_hub_reload.py` on the packaged copy, checks
-  the path allowlist, scans every file for third-party and private names, and prints the key binds that ship.
-- Output (git-ignored): `Release\PortalHub-1.0.0.zip`, `Release\PortalHub-1.0.0-files.txt` (path, size, SHA-1; also inside the zip
-  as `FILES.txt`) and the unpacked copy in `Release\stage\`. The last line gives the zip's SHA-1 and the commit.
+- It builds the config editor exe from HEAD's sources (PyInstaller, about a minute) and checks that every committed still
+  (`previews\`) and `assets\scientist.png` are inside it, strips the dev keys from the packaged `main.lua` (the repo file keeps them),
+  checks that the template `config.lua` turns no forced completion on, runs the syntax check and `test_hub_client_mode.py` +
+  `test_hub_reload.py` on the packaged copy, checks each download's own allowlist, scans every file for third-party and private names,
+  and prints the key binds that ship.
+- Output (git-ignored), per download: `Releases\1.0.0\<zip name>.zip` (a test build: `Releases\testing\`; the builder first removes
+  its own older 1.0.0 zips there), `Release\<zip name>-files.txt` (path, size, SHA-1; not inside the
+  zip) and the unpacked copy in `Release\stage*\`. The last lines list every zip with its file count, size and SHA-1,
+  and the commit. Record them in the CRD-035 bullet of `docs/handoff.md`.
 - Expected key binds: NUMPAD 1 and NUMPAD 2 only.
 - Before any build or commit: `python tools\dev\lua_syntax_check.py mod\PortalHub\Scripts\main.lua`, the hub tests in `tools\dev\tests`,
   `tools\PortalHubConfig\tests\*` and `python tools\release\tests\test_build_release.py`.
@@ -54,14 +78,16 @@ hub. A session installs only on his yes, and says what it changed.
    `<game>\AbioticFactor\Binaries\Win64\hub_backup_<date>_pre-1.0\` and `mods.txt` beside it.
 2. **Copy the installed `manual_exits.lua` back into the repo** if it differs from the repo's (it holds recordings); commit it
    and build again before installing. Never copy over it unseen.
-3. Install from the zip's `PortalHub 1.0.0\AbioticFactor\` exactly as the README says (merge into `<game>`). Keep LuciDin's
-   own `config.lua`, or use the zip's blank template or a pack's preset for a clean check (say which).
-4. Teaser worlds: copy Pack 4's `AbioticFactor\` in too (if Pack 4 was built). The installed `World?_P.*` should already be
-   byte-identical; compare the SHA-1s with Pack 4's `FILES.txt`.
-5. Check the installed hub files against `FILES.txt` (SHA-1) and that `mods.txt` has `PortalHub : 1`. Switch the probe off
-   (`CordonaProbe : 0`) for a release-like run.
-6. Unzip the editor somewhere else (the desktop, for example), double-click `PortalHubConfig.bat`, check that the install line says
-   INSTALLED, and look at the SmartScreen prompt (More info > Run anyway), so the README's words match what players see.
+3. Unzip the main zip into `<game>` exactly as the README says (its `AbioticFactor\` merges with the game's): the hub's scripts and
+   the three `PortalHubLooks_P` files. Unzipping replaces `config.lua` and `manual_exits.lua` (no `designs.lua` ships: players make their own, LuciDin 26 Nov): back up LuciDin's
+   first, then keep his own `config.lua`, or use the zip's blank template or a pack's preset for a clean check (say which).
+4. Teaser worlds: unzip the World A-D zip into `<game>` too. The installed `World?_P.*` should already be byte-identical; compare the
+   SHA-1s with `Release\PortalHub-1.0.0-World-A-D-files.txt` (and Pack 4's list: the same twelve files).
+5. Check the installed hub files against `Release\PortalHub-1.0.0-files.txt` (SHA-1) and that `mods.txt` has `PortalHub : 1`. Switch
+   the probe off (`CordonaProbe : 0`) for a release-like run.
+6. Unzip the Config Editor zip into `<game>` (it lands in `Binaries\Win64\ue4ss\PortalHubConfig\`), double-click
+   `PortalHubConfig.bat` there, check that the install line says INSTALLED, that the Portal Designer shows its stills and the scale preview's scientist, and look at the SmartScreen prompt
+   (More info > Run anyway), so the README's words match what players see.
 
 ## 5. Smoke test (LuciDin runs the game; a session reads `UE4SS.log`)
 
@@ -86,14 +112,20 @@ Afterwards: put the probe back on if the next two-player test needs it (`Cordona
 
 ## 6. Upload (LuciDin)
 
-1. Nexus page > Manage > Files: upload `Release\PortalHub-1.0.0.zip`. Name "Portal Hub 1.0.0", version `1.0.0`, category Main
-   Files. Description: one line, e.g. "Portal Hub 1.0 with the config editor (blank: no portals of its own)."
-   Then each built pack, `Release\PortalHub-1.0.0-Pack<N>-<name>.zip`, as an **Optional** file, named e.g. "Pack 1 - Demo".
+1. Nexus page > Manage > Files: upload `Releases\1.0.0\PortalHub-1.0.0.zip`. Name "Portal Hub 1.0.0", version `1.0.0`, category Main
+   Files. Description: one line, e.g. "Portal Hub 1.0: the hub mod and its content pak (blank: no portals of its own)."
+   Then, as **Optional** files: `Releases\1.0.0\PortalHub-1.0.0-Config-Editor.zip` ("Config Editor 1.0.0", the unsigned exe with its source),
+   `Releases\1.0.0\PortalHub-1.0.0-World-A-D.zip` ("World A-D teaser worlds") and each built pack, `Releases\1.0.0\PortalHub-1.0.0-Pack<N>-<name>.zip`,
+   named e.g. "Pack 1 - Demo". The descriptions are at the end of `tools/release/nexus-description.md`.
 2. Requirements tab: UE4SS for Abiotic Factor (mod 35), "Lua mod loader, 1.25.0 or later".
 3. Publish the page.
 4. Optional: download the uploaded file again and compare its SHA-1 with the builder's last line.
 5. GitHub: push the release commits (LuciDin pushes). A tag `v1.0.0` on the built commit is optional.
-6. Tell the dispatcher it is out; the CRD-015 row in `docs/handoff.md` goes to `done`.
+6. **GitHub Release (LuciDin's own yes at the time; no session publishes it).** On the repo's Releases page: Draft a new release, tag
+   `v1.0.0` on the built commit (the commit named in each `Release\*-files.txt`), title "Portal Hub 1.0.0", body: a short summary and a link to the Nexus
+   page. Attach the **same zips** that went to Nexus (main, Config Editor, World A-D, every built pack); do not rebuild for it. Check
+   each attached file's SHA-1 against the builder's list, then publish.
+7. Tell the dispatcher it is out; the CRD-015 and CRD-035 rows in `docs/handoff.md` go to `done`.
 
 ## 7. Not in 1.0 (for the record)
 

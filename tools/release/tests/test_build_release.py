@@ -1,4 +1,5 @@
-# Release builder checks (CRD-015): the dev-key removal, the key-bind check, the forbidden-name scan, the path allowlist, and the repo's
+# Release builder checks (CRD-015, CRD-035): the dev-key removal, the key-bind check, the forbidden-name scan, the four downloads'
+# allowlists, the editor bundle check, forced completion off, and the repo's
 # own main.lua going through the removal cleanly (exactly one key left out: END). No zip is built here.
 #   python tools\release\tests\test_build_release.py
 import os
@@ -82,41 +83,105 @@ with tempfile.TemporaryDirectory() as d:
     check(br.find_names(b"PortalHub UE4SS", names) == [], "clean data passes")
 check(br.forbidden_names(os.path.join(tempfile.gettempdir(), "no-such-folder-crd015")) == ["Cordona Local Patches"], "no External Mods: private name only")
 
-# --- allowlist
-ok_paths = ["README.md", "LICENSE.txt", "FILES.txt", "PortalHubConfig.bat",
-            br.HUB_DST + "main.lua", br.HUB_DST + "manual_exits.lua",
-            "PortalHubConfig/PortalHubConfig.exe", "PortalHubConfig/_internal/icons/rise.png",
-            "tools/PortalHubConfig/PortalHubConfig.py", "tools/PortalHubConfig/icons/rise.png"]
-bad_paths = ["AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalMaterialLab/Scripts/main.lua",
-             "AbioticFactor/Binaries/Win64/ue4ss/Mods/CordonaProbe/Scripts/main.lua",
-             "AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalHub/Scripts/config.lua.bak",
-             br.TEASER_DST + "Test_P.pak", "tools/PortalHubConfig/tests/test_gui.py", "tools/PortalHubConfig/PortalHubConfig.ps1",
-             "tools/PortalHubConfig/__pycache__/x.pyc", "mods.txt", "Mods/PortalLogger/Scripts/main.lua",
-             # the main download is blank (CRD-031): presets and teaser worlds are optional downloads of their own
-             "Presets/config-demo.lua", "Presets/pack1-demo.lua", br.TEASER_DST + "WorldC_P.utoc",
-             "Optional - 2.0 teaser worlds/AbioticFactor/Content/Paks/~mods/WorldA_P.pak"]
-for p in ok_paths:
-    check(br.allowed_path(p), "allowed: " + p)
-for p in bad_paths:
-    check(not br.allowed_path(p), "refused: " + p)
+# --- allowlists, one per download (CRD-035: the main mod, the config editor, World A-D, the preset packs)
+E = br.EDITOR_DST
+main_ok = [br.HUB_DST + "main.lua", br.HUB_DST + "manual_exits.lua", br.HUB_DST + "config.lua", br.HUB_DST + "slots.lua",
+           br.LOOKS_DST + "PortalHubLooks_P.pak", br.LOOKS_DST + "PortalHubLooks_P.ucas", br.LOOKS_DST + "PortalHubLooks_P.utoc"]
+main_bad = ["AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalMaterialLab/Scripts/main.lua",
+            "AbioticFactor/Binaries/Win64/ue4ss/Mods/CordonaProbe/Scripts/main.lua",
+            "AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalHub/Scripts/config.lua.bak", br.HUB_DST + "designs.lua.bak",
+            # no saved designs ship: players make their own (LuciDin, 26 Nov)
+            br.HUB_DST + "designs.lua",
+            br.TEASER_DST + "Test_P.pak", "mods.txt", "Mods/PortalLogger/Scripts/main.lua",
+            # the exe stays out of the main mod (Nexus's .exe rules, LuciDin 14-15 Nov): the editor is its own download
+            E + "PortalHubConfig/PortalHubConfig.exe", E + "PortalHubConfig/_internal/icons/rise.png", E + "PortalHubConfig.bat",
+            E + "tools/PortalHubConfig/PortalHubConfig.py", "PortalHubConfig/PortalHubConfig.exe", "PortalHubConfig.bat",
+            # no docs and no wrapper folder in the zips (LuciDin, 26 Nov): one unzip into the game's top folder
+            "README.md", "LICENSE.txt", "FILES.txt", "PortalHub 1.0.0/" + br.HUB_DST + "main.lua",
+            # never a switch file or mods list: they would overwrite the player's own
+            br.UE4SS_DST + "Mods/mods.txt", br.UE4SS_DST + "Mods/PortalHub/enabled.txt", br.UE4SS_DST + "Mods/mods.json",
+            # blank (CRD-031): presets and the teaser worlds are downloads of their own
+            br.PRESETS_DST + "pack1-demo.lua", "Presets/pack1-demo.lua", br.TEASER_DST + "WorldC_P.utoc",
+            "Optional - 2.0 teaser worlds/AbioticFactor/Content/Paks/~mods/WorldA_P.pak",
+            br.LOOKS_DST + "PortalHubLooks_P.sig", br.LOOKS_DST + "pakchunk120-Windows.pak", "World Projects/Builds/PortalHubLooks_P.pak",
+            "AbioticFactor/Binaries/Win64/ue4ss/UE4SS.dll", "AbioticFactor/Binaries/Win64/dwmapi.dll"]
+for p in main_ok:
+    check(br.allowed_main_path(p), "main allows: " + p)
+for p in main_bad:
+    check(not br.allowed_main_path(p), "main refuses: " + p)
 
-# --- CRD-044: designs.lua and the Portal Hub content pak (the Geo rings) ship in the main download
-for p in [br.HUB_DST + "designs.lua", br.LOOKS_DST + "PortalHubLooks_P.pak", br.LOOKS_DST + "PortalHubLooks_P.ucas",
-          br.LOOKS_DST + "PortalHubLooks_P.utoc", "tools/PortalHubConfig/previews/Geo_Arch_Col.png", "tools/PortalHubConfig/preview.py",
-          "PortalHubConfig/_internal/previews/Niagara_Portal.png"]:
-    check(br.allowed_path(p), "allowed (CRD-044): " + p)
-for p in [br.LOOKS_DST + "PortalHubLooks_P.sig", br.LOOKS_DST + "pakchunk120-Windows.pak", br.HUB_DST + "designs.lua.bak",
-          br.LOOKS_DST + "WorldA_P.pak", "World Projects/Builds/PortalHubLooks_P.pak", "tools/PortalHubConfig/tests/test_designer.py"]:
-    check(not br.allowed_path(p), "refused (CRD-044): " + p)
-# --- CRD-048: the scale preview's scientist picture (LuciDin's, game art, his OK) ships with the editor, in the source and in the exe
-for p in ["tools/PortalHubConfig/assets/scientist.png", "PortalHubConfig/_internal/assets/scientist.png"]:
-    check(br.allowed_path(p), "allowed (CRD-048): " + p)
+editor_ok = [E + p for p in ["PortalHubConfig.bat", "PortalHubConfig/PortalHubConfig.exe",
+             "PortalHubConfig/_internal/icons/rise.png", "PortalHubConfig/_internal/previews/Niagara_Portal.png",
+             "PortalHubConfig/_internal/assets/scientist.png", "tools/PortalHubConfig/PortalHubConfig.py", "tools/PortalHubConfig/preview.py",
+             "tools/PortalHubConfig/icons/rise.png", "tools/PortalHubConfig/assets/scientist.png"]]
+check(br.EDITOR_DST == "AbioticFactor/Binaries/Win64/ue4ss/PortalHubConfig/", "the editor's one folder sits in ue4ss (LuciDin, 26 Nov)")
+editor_bad = [E + p for p in ["tools/PortalHubConfig/tests/test_gui.py", "tools/PortalHubConfig/tests/test_designer.py",
+              "tools/PortalHubConfig/PortalHubConfig.ps1", "tools/PortalHubConfig/PortalHubConfig.spec", "tools/PortalHubConfig/__pycache__/x.pyc",
+              "tools/PortalHubConfig/dist/PortalHubConfig/PortalHubConfig.exe", "README.md", "LICENSE.txt", "FILES.txt", "mods.txt"]] + [
+              br.HUB_DST + "main.lua", br.HUB_DST + "config.lua", "PortalHubConfig.bat", "PortalHubConfig/PortalHubConfig.exe",
+              "tools/PortalHubConfig/PortalHubConfig.py", "README.md", br.UE4SS_DST + "PortalHubConfig.bat", br.UE4SS_DST + "Mods/mods.txt",
+              br.LOOKS_DST + "PortalHubLooks_P.pak", br.TEASER_DST + "WorldA_P.pak", br.PRESETS_DST + "pack1-demo.lua",
+              # the stills ship once, inside the exe (LuciDin, 26 Nov), not again with the source
+              E + "tools/PortalHubConfig/previews/Geo_Arch_Col.png", E + "tools/PortalHubConfig/previews/index.json"]
+for p in editor_ok:
+    check(br.allowed_editor_path(p), "editor allows: " + p)
+for p in editor_bad:
+    check(not br.allowed_editor_path(p), "editor refuses: " + p)
+
+check(len(br.WORLD_FILES) == 12 and len({f.split(".")[0] for f in br.WORLD_FILES}) == 4, "World A-D: four sets of three files")
+for fn in br.WORLD_FILES:
+    check(br.allowed_worlds_path(br.TEASER_DST + fn), "World A-D allows: " + fn)
+    check(br.allowed_pack_path(br.TEASER_DST + fn, br.TEASER_PACK), "Pack 4 allows: " + fn)
+    check(br.is_committed(br.LOOKS_SRC + fn) or os.path.isfile(os.path.join(br.ROOT, br.LOOKS_SRC + fn)), "the world pak file is in the repo: " + fn)
+for p in [br.TEASER_DST + "WorldE_P.pak", br.TEASER_DST + "WorldA_P.sig", br.LOOKS_DST + "PortalHubLooks_P.pak", br.HUB_DST + "main.lua",
+          br.PRESETS_DST + "pack4-custom-worlds.lua", E + "PortalHubConfig/PortalHubConfig.exe", "World Projects/Builds/WorldA_P.pak",
+          "README.md", "LICENSE.txt", "FILES.txt"]:
+    check(not br.allowed_worlds_path(p), "World A-D refuses: " + p)
+check(len({br.EDITOR[0], br.WORLDS_DL[0]} | {p[1] for p in br.PACKS}) == 6, "six distinct zip suffixes besides the main one")
+for p in [E + "PortalHubConfig/PortalHubConfig.exe", "x.exe"]:
+    check(not br.allowed_main_path(p) and not br.allowed_worlds_path(p) and not any(br.allowed_pack_path(p, n) for n in br.PRESET_NAMES),
+          "only the editor download may hold an exe: " + p)
+
+# --- forced completion is off in the shipped template (CRD-040: opt-in, 1.0)
+check(br.forced_completion_on('    { slot = "A4", destination = "wall_start", forceComplete = true },'), "forceComplete = true: found")
+check(not br.forced_completion_on("--   forceComplete = true on a portal turns it on"), "a comment is not a setting")
+check(not br.forced_completion_on("forceComplete = false"), "forceComplete = false: off")
+check(not br.forced_completion_on(open(os.path.join(br.ROOT, "mod", "PortalHub", "Scripts", "config.lua"), encoding="utf-8").read()),
+      "the repo's template config.lua turns no forced completion on")
+
+# --- the editor bundle check (previews and the scientist picture in the exe's folder)
+with tempfile.TemporaryDirectory() as d:
+    src = os.path.join(d, "previews")
+    os.makedirs(src)
+    for n in ("a.png", "b.png", "index.json", "README.md"):
+        open(os.path.join(src, n), "w").close()
+    dist = os.path.join(d, "dist")
+    os.makedirs(os.path.join(dist, "_internal", "previews"))
+    check(any("PortalHubConfig.exe" in p for p in br.editor_bundle_problems(dist, src)), "bundle: no exe is a problem")
+    open(os.path.join(dist, "PortalHubConfig.exe"), "w").close()
+    open(os.path.join(dist, "_internal", "previews", "a.png"), "w").close()
+    pr = br.editor_bundle_problems(dist, src)
+    check(any("2 of 3 stills" in p for p in pr) and any("scientist" in p for p in pr), "bundle: missing stills and scientist reported")
+    for n in ("b.png", "index.json"):
+        open(os.path.join(dist, "_internal", "previews", n), "w").close()
+    os.makedirs(os.path.join(dist, "_internal", "assets"))
+    open(os.path.join(dist, "_internal", "assets", "scientist.png"), "w").close()
+    check(br.editor_bundle_problems(dist, src) == [], "bundle: complete (the previews README need not be bundled)")
+    check(any("no committed stills" in p for p in br.editor_bundle_problems(dist, os.path.join(d, "none"))), "bundle: no stills at all refused")
+
+# --- CRD-044 / CRD-048: the content pak in the main mod (designs.lua no longer ships); the scientist picture in the editor's exe and source
 bsrc = open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read()
 check('os.path.join(gui_dir, "assets") + ";assets"' in bsrc, "the release exe build adds assets\\ (the scientist picture) like previews\\")
 bat = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", "build_exe.bat"), encoding="utf-8").read()
 check('set ASSETS=--add-data "assets;assets"' in bat and "%ASSETS%" in bat, "build_exe.bat adds assets\\ too")
 check(os.path.isfile(os.path.join(br.ROOT, "tools", "PortalHubConfig", "assets", "scientist.png")), "the scientist picture is in the editor's folder")
-check(br.HUB_FILES[0] == "main.lua" and "designs.lua" in br.HUB_FILES, "designs.lua is one of the hub's shipped files (main.lua first: it alone is stripped)")
+check(br.HUB_FILES[0] == "main.lua" and "designs.lua" not in br.HUB_FILES, "designs.lua is not shipped (LuciDin, 26 Nov); main.lua first: it alone is stripped")
+for n in br.PRESET_NAMES:   # with no designs.lua shipped, a preset may name only the game's own looks (a path starting with /)
+    t = open(os.path.join(br.ROOT, "tools", "release", "presets", n), encoding="utf-8").read()
+    code = "\n".join(l.split("--", 1)[0] for l in t.splitlines())
+    names = re.findall(r'\bdesign\s*=\s*"([^"]*)"', code)
+    check(len(names) > 0 or n != "pack1-demo.lua", n + ": the design check sees the preset's looks")
+    check(all(v.startswith("/") for v in names), n + ": names no saved design (only game looks)")
 for preset in br.PRESET_NAMES:
     check(not br.allowed_pack_path(br.LOOKS_DST + "PortalHubLooks_P.pak", preset), "a preset pack never carries the content pak: " + preset)
 for fn in br.LOOKS_FILES:
@@ -133,16 +198,23 @@ check(br.order_presets(["pack1-demo.lua", "notes.txt"]) == (["pack1-demo.lua"], 
 check(br.REQUIRED_PRESET == "pack1-demo.lua" and br.TEASER_PACK == "pack4-custom-worlds.lua", "pack 1 required, pack 4 has the teaser worlds")
 check(len({p[1] for p in br.PACKS}) == 4 and all(p[1].startswith("Pack%d-" % (i + 1)) for i, p in enumerate(br.PACKS)), "four distinct zip names")
 for preset in br.PRESET_NAMES:
-    check(br.allowed_pack_path("Presets/" + preset, preset) and br.allowed_pack_path("README.md", preset), "pack allows its preset: " + preset)
+    check(br.allowed_pack_path(br.PRESETS_DST + preset, preset), "pack allows its preset in Mods/PortalHub/Presets: " + preset)
+    check(not br.allowed_pack_path("README.md", preset) and not br.allowed_pack_path("Presets/" + preset, preset)
+          and not br.allowed_pack_path(br.HUB_DST + "config.lua", preset), "pack: no docs, no old Presets folder, never over config.lua: " + preset)
     others = [n for n in br.PRESET_NAMES if n != preset]
-    check(not any(br.allowed_pack_path("Presets/" + n, preset) for n in others), "pack refuses the other presets: " + preset)
+    check(not any(br.allowed_pack_path(br.PRESETS_DST + n, preset) for n in others), "pack refuses the other presets: " + preset)
     check(not br.allowed_pack_path(br.HUB_DST + "main.lua", preset), "pack refuses the hub: " + preset)
 check(br.allowed_pack_path(br.TEASER_DST + "WorldB_P.ucas", br.TEASER_PACK), "Pack 4 allows the teaser worlds")
 check(not br.allowed_pack_path(br.TEASER_DST + "WorldB_P.ucas", br.REQUIRED_PRESET), "Pack 1 refuses the teaser worlds")
 check(not br.allowed_pack_path(br.TEASER_DST + "Test_P.pak", br.TEASER_PACK), "Pack 4 refuses other paks")
 pdir = os.path.join(br.ROOT, "tools", "release", "presets")
 check(os.path.isfile(os.path.join(pdir, "pack1-demo.lua")), "pack1-demo.lua exists")
-check(os.path.isfile(os.path.join(br.ROOT, "tools", "release", "README-presets.md")), "the packs' README exists")
+check(br.PRESETS_DST == br.UE4SS_DST + "Mods/PortalHub/Presets/" and br.HUB_DST == br.UE4SS_DST + "Mods/PortalHub/Scripts/",
+      "presets beside Scripts in the mod's folder")
+check({"mods.txt", "mods.json", "enabled.txt"} <= set(br.NEVER_SHIPPED), "the switch files are never shipped")
+with tempfile.TemporaryDirectory() as d:
+    br.put(d, br.UE4SS_DST + "Mods/PortalHub/enabled.txt", b"")
+    check(any("never shipped" in p for p in br.run_checks(d, [], lambda rel: True)), "run_checks refuses an enabled.txt even if allowed")
 for n in sorted(os.listdir(pdir)):
     check(n in br.PRESET_NAMES, "presets folder holds only preset names: " + n)
     t = open(os.path.join(pdir, n), "rb").read()
@@ -150,6 +222,13 @@ for n in sorted(os.listdir(pdir)):
     check(b"made by the author" in t.lower(), n + ": the header says the author made it")
 tmpl = open(os.path.join(br.ROOT, "mod", "PortalHub", "Scripts", "config.lua"), encoding="utf-8").read()
 check(not re.search(r'^\s*\{\s*slot\s*=', tmpl, re.M), "the main download's template config has no portals (blank)")
+
+# --- output folders (LuciDin, 26 Nov): the zips only, per version; test builds apart in testing; the work files stay in Release
+check(br.releases_dir(False) == os.path.join(br.ROOT, "Releases", br.VERSION), "a build from HEAD goes to Releases/<VERSION>")
+check(br.releases_dir(True) == os.path.join(br.ROOT, "Releases", "testing"), "a --worktree test build goes to Releases/testing")
+check(br.OUT == os.path.join(br.ROOT, "Release") and br.OUT != br.RELEASES_ROOT, "the work area stays in Release, apart from the zips")
+gi_lines = [l.strip() for l in gi.splitlines()]
+check("/*" in gi_lines and not any(l.startswith("!/Release") for l in gi_lines), "Release and Releases are git-ignored (never committed)")
 
 print("%d checks, %d passed, %d failed" % (passed + failed, passed, failed))
 sys.exit(1 if failed else 0)

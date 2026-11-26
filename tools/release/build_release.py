@@ -1,34 +1,46 @@
-r"""Builds the public Portal Hub release zip for Nexus (CRD-015) into Release\ at the repo root (git-ignored: never commit the output).
+r"""Builds the public Portal Hub 1.0 downloads (CRD-015, split into separate assets by CRD-035). The zips, and only they, go to
+Releases\<VERSION>\ at the repo root (a --worktree test build: Releases\testing\); the work files (staging folders, the *-files.txt
+lists) stay in Release\. Both are git-ignored: never commit the output. The same zips go to Nexus and to the GitHub Release.
 
     python tools\release\build_release.py                  build from the files committed at HEAD
     python tools\release\build_release.py --final          the same, but refuse to build without the Nexus URL in the GUI
     python tools\release\build_release.py --reuse-gui      use tools\PortalHubConfig\dist\ instead of building the exe again
-    python tools\release\build_release.py --worktree       TEST ONLY: read the working tree instead of HEAD (FILES.txt says so; never upload)
+    python tools\release\build_release.py --worktree       TEST ONLY: read the working tree instead of HEAD (the files list says so; never upload)
 
 Everything shipped is read from git HEAD (git show / git archive), never from the working tree: another card may be editing
 main.lua, and an uncommitted file must never reach players. The working-tree copies are only compared, with a warning if they differ.
 
-What ships, main download PortalHub-<VERSION>.zip (inside "PortalHub <VERSION>\"), blank: no portals of its own (LuciDin, CRD-031):
-    AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\
-        main.lua            the repo's, with DEV_KEYS = false and the dev-key block removed (packaged copy only)
-        slots.lua, manual_exits.lua (the author's MHEs, one per world), config.lua (the template: no portals),
-        designs.lua (saved portal designs, CRD-044: the shipped examples / the author's default looks)
-    AbioticFactor\Content\Paks\~mods\PortalHubLooks_P.pak/.ucas/.utoc   the Portal Hub's own content pak (the Geo rings, CRD-043; ships
-                            in 1.0 inside the main download, LuciDin 15 Nov), from World Projects\Builds at HEAD
-    PortalHubConfig\        the config editor (one-folder exe, unsigned), built here by PyInstaller from HEAD's sources
-    PortalHubConfig.bat     starts it
-    tools\PortalHubConfig\  the editor's Python source and icons (no tests), the fallback the .bat uses
-    README.md (tools\release\README-player.md), LICENSE.txt, FILES.txt (path, size, SHA-1 of every other file)
-Optional downloads, one per preset pack committed in tools\release\presets\ (PortalHub-<VERSION>-Pack1-Demo.zip ...):
-    Presets\<pack>.lua      the author's preset;  README.md (tools\release\README-presets.md), LICENSE.txt, FILES.txt
-    Pack 4 (custom worlds) also carries the World A-D teaser worlds: AbioticFactor\Content\Paks\~mods\World[A-D]_P.pak/.ucas/.utoc
-Never shipped: the lab, CordonaProbe, PortalLogger, PortalPoC, the test mods, the cheat / item-spawner mods, anything private
+The downloads (LuciDin, 14-15 November: the main mod is one download, the editor's exe stays out of it because of Nexus's rules on .exe
+files, World A-D is a download of its own and stays inside Pack 4 too). Each has its own allowlist; UE4SS is never bundled (its Nexus
+page, mods/35, is linked in the player README). Layout (LuciDin, 26 November): every zip's root is AbioticFactor\, so one unzip into the
+game's top folder installs it; no README, LICENSE or FILES.txt inside (they live on GitHub; the files lists stay in the work area
+Release\); never a mods.txt, mods.json or enabled.txt (they would overwrite the player's own).
+  (a) PortalHub-<VERSION>.zip, the main mod, blank: no portals of its own (LuciDin, CRD-031):
+        AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\
+            main.lua            the repo's, with DEV_KEYS = false and the dev-key block removed (packaged copy only)
+            slots.lua, manual_exits.lua (the author's MHEs, one per world), config.lua (the template: no portals, no forced completion)
+            no designs.lua: players make their own designs (LuciDin, 26 Nov); the editor creates the file on its first save
+        AbioticFactor\Content\Paks\~mods\PortalHubLooks_P.pak/.ucas/.utoc   the Portal Hub's own content pak set (all three, always
+                                together), from World Projects\Builds at HEAD.  No .exe.
+  (b) PortalHub-<VERSION>-Config-Editor.zip, one folder AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\:
+        PortalHubConfig.bat     starts it
+        PortalHubConfig\        the config editor (one-folder exe, unsigned), built here by PyInstaller from HEAD's sources, with the
+                                stills (previews\) and the scientist picture (assets\) bundled: the build checks both are in
+        tools\PortalHubConfig\  the editor's Python source and icons (no tests, no second copy of previews\: LuciDin, 26 Nov), the .bat's
+                                fallback
+  (c) PortalHub-<VERSION>-World-A-D.zip: the four 2.0 teaser worlds, four separate pak sets,
+        AbioticFactor\Content\Paks\~mods\World[A-D]_P.pak/.ucas/.utoc
+  (d) one optional download per preset pack committed in tools\release\presets\ (PortalHub-<VERSION>-Pack1-Demo.zip ...):
+        AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Presets\<pack>.lua   the author's preset (never over the player's config.lua)
+        Pack 4 (custom worlds) also carries the World A-D pak sets, the same files as (c)
+Never shipped: the lab, CordonaProbe, PortalLogger, PortalPoC, the test mods, the cheat / item-spawner mods, UE4SS, anything private
 ("Cordona Local Patches") or third-party (External Mods). The checks below refuse a build that has any of them.
 
-Checks before the zip is written (a failure stops the build):
-    every staged path is on the allowlist; no file anywhere holds a name from External Mods (UE4SS excepted) or the private folder;
-    the only key binds in the shipped Lua are KNOWN_BINDS (no END, no DEV_KEYS = true); the staged Lua passes the syntax check;
-    test_hub_client_mode.py and test_hub_reload.py pass on the staged main.lua.
+Checks before each zip is written (a failure stops the build):
+    every staged path is on that download's allowlist; no file anywhere holds a name from External Mods (UE4SS excepted) or the private
+    folder; the only key binds in the shipped Lua are KNOWN_BINDS (no END, no DEV_KEYS = true); the shipped template config.lua turns no
+    forced completion on; the staged Lua passes the syntax check; test_hub_client_mode.py and test_hub_reload.py pass on the staged
+    main.lua; the editor's exe has every committed still and the scientist picture.
 """
 import argparse
 import hashlib
@@ -43,17 +55,41 @@ import tempfile
 import zipfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-OUT = os.path.join(ROOT, "Release")
+OUT = os.path.join(ROOT, "Release")                        # the work area: staging folders and the *-files.txt lists
 VERSION = "1.0.0"
-TOP = "PortalHub " + VERSION
-HUB_DST = "AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalHub/Scripts/"
-TEASER_DST = "AbioticFactor/Content/Paks/~mods/"     # inside Pack 4's download (CRD-031)
-HUB_FILES = ("main.lua", "slots.lua", "manual_exits.lua", "config.lua", "designs.lua")
+# The finished downloads and nothing else (LuciDin, 26 Nov), git-ignored like Release\: a build from HEAD goes to Releases\<VERSION>\,
+# a --worktree test build to Releases\testing\ (never uploaded).
+RELEASES_ROOT = os.path.join(ROOT, "Releases")
+TESTING = "testing"
+
+
+def releases_dir(worktree):
+    """Where this build's zips go: Releases\\<VERSION> for a build from HEAD, Releases\\testing for a --worktree test build."""
+    return os.path.join(RELEASES_ROOT, TESTING if worktree else VERSION)
+
+
+RELEASES = releases_dir(False)       # set again in main() for a test build
+UE4SS_DST = "AbioticFactor/Binaries/Win64/ue4ss/"
+HUB_DST = UE4SS_DST + "Mods/PortalHub/Scripts/"
+PRESETS_DST = UE4SS_DST + "Mods/PortalHub/Presets/"          # the packs' presets, beside Scripts (LuciDin, 26 Nov)
+EDITOR_DST = UE4SS_DST + "PortalHubConfig/"                 # the editor's one folder (LuciDin, 26 Nov)
+PAKS_DST = "AbioticFactor/Content/Paks/~mods/"
+TEASER_DST = PAKS_DST                                  # the World A-D download and Pack 4 (CRD-031)
+# designs.lua is NOT shipped (LuciDin, 26 Nov: "The user will need to make their own"): the hub runs without it and the editor makes it
+# on the first save, and leaving it out means an upgrade never overwrites a player's own designs.
+HUB_FILES = ("main.lua", "slots.lua", "manual_exits.lua", "config.lua")
 # The Portal Hub's own content pak set (CRD-043 / CRD-044): one set of three files, committed in World Projects/Builds (LuciDin, 15 Nov:
 # "Commit it"), shipped in the main download's ~mods folder.
 LOOKS_SRC = "World Projects/Builds/"
-LOOKS_DST = "AbioticFactor/Content/Paks/~mods/"
+LOOKS_DST = PAKS_DST
 LOOKS_FILES = ("PortalHubLooks_P.pak", "PortalHubLooks_P.ucas", "PortalHubLooks_P.utoc")
+# The 2.0 teaser worlds: four pak sets of three files each, kept as four sets.
+WORLDS = "ABCD"
+PAK_EXTS = ("pak", "ucas", "utoc")
+WORLD_FILES = tuple("World%s_P.%s" % (w, e) for w in WORLDS for e in PAK_EXTS)
+# The downloads besides the main one and the packs: zip suffix, folder title.
+EDITOR = ("Config-Editor", "Config Editor")
+WORLDS_DL = ("World-A-D", "World A-D")
 # The author's preset packs (CRD-031, LuciDin 13 November 2026): one optional download each, built for every pack committed in
 # PRESETS_SRC. Pack 1 (the flagship demo) is required; any other file in that folder is left out with a warning.
 PRESETS_SRC = "tools/release/presets"
@@ -67,7 +103,9 @@ PRESET_NAMES = tuple(p[0] for p in PACKS)
 REQUIRED_PRESET = PRESET_NAMES[0]
 TEASER_PACK = PRESET_NAMES[3]
 PRIVATE_NAMES = ["Cordona Local Patches"]
-ALLOWED_TOKENS = {"ue4ss"}          # External Mods holds UE4SS too: a dependency the README names on purpose
+ALLOWED_TOKENS = {"ue4ss"}          # External Mods holds UE4SS too: a dependency named on purpose
+# Never in any zip: they would overwrite the player's own (LuciDin, 26 Nov: first test whether UE4SS switches a fresh mod on by itself).
+NEVER_SHIPPED = ("mods.txt", "mods.json", "enabled.txt")
 
 # Every key the shipped Lua may bind, with what the game itself binds there by default. Checked 10 November 2026 (v1.5.0.31876) by a
 # text search of the ActionMappings / AxisMappings / DebugExecBindings / ConsoleKeys lines in Content\Paks\pakchunk0-Windows.pak
@@ -142,6 +180,11 @@ def dev_key_problems(text):
     return p
 
 
+def forced_completion_on(text):
+    """True if a Lua config turns forced completion on for a portal (forceComplete = true outside a comment)."""
+    return any(re.search(r"\bforceComplete\s*=\s*true\b", line.split("--", 1)[0]) for line in text.splitlines())
+
+
 def forbidden_names(external_dir=None):
     """Names that must not appear in anything shipped: the private folder, and the leading word of every entry in External Mods
     (third-party mods), read here at build time so no such name is ever written into the repo."""
@@ -160,28 +203,60 @@ def find_names(data, names):
     return [n for n in names if n.lower().encode() in low]
 
 
-def allowed_path(rel):
-    rel = rel.replace(os.sep, "/")
-    if rel in ("README.md", "LICENSE.txt", "FILES.txt", "PortalHubConfig.bat"):
+def _rel(rel):
+    return rel.replace(os.sep, "/")
+
+
+def allowed_main_path(rel):
+    """(a) the main mod: the hub's four scripts (no designs.lua) and the content pak set. Nothing else (no exe, no editor, no worlds, no presets)."""
+    rel = _rel(rel)
+    return rel in [HUB_DST + f for f in HUB_FILES] or rel in [LOOKS_DST + f for f in LOOKS_FILES]
+
+
+def allowed_editor_path(rel):
+    """(b) the config editor, all in EDITOR_DST: the .bat, the PyInstaller folder, the editor's source (no tests, scripts, specs, build
+    output or second copy of the stills)."""
+    rel = _rel(rel)
+    if not rel.startswith(EDITOR_DST):
+        return False
+    rel = rel[len(EDITOR_DST):]
+    if rel == "PortalHubConfig.bat" or rel.startswith("PortalHubConfig/"):
         return True
-    if rel in [HUB_DST + f for f in HUB_FILES]:
-        return True
-    if rel in [LOOKS_DST + f for f in LOOKS_FILES]:
-        return True
-    if rel.startswith("PortalHubConfig/"):
-        return True
-    if rel.startswith("tools/PortalHubConfig/") and "/tests/" not in rel and not rel.endswith((".ps1", ".spec")) \
-            and "/dist/" not in rel and "/build/" not in rel and "__pycache__" not in rel:
-        return True
-    return False
+    return rel.startswith("tools/PortalHubConfig/") and "/tests/" not in rel and not rel.endswith((".ps1", ".spec", ".exe")) \
+        and "/dist/" not in rel and "/build/" not in rel and "__pycache__" not in rel and not rel.startswith("tools/PortalHubConfig/previews/")
+
+
+def allowed_worlds_path(rel):
+    """(c) World A-D: the twelve pak files (four sets)."""
+    return _rel(rel) in [TEASER_DST + f for f in WORLD_FILES]
 
 
 def allowed_pack_path(rel, preset):
-    """The allowlist of one preset pack's download: its preset, the docs, and (Pack 4 only) the teaser worlds."""
-    rel = rel.replace(os.sep, "/")
-    if rel in ("README.md", "LICENSE.txt", "FILES.txt", "Presets/" + preset):
+    """(d) one preset pack's download: its preset in Mods/PortalHub/Presets/, and (Pack 4 only) the World A-D pak sets."""
+    rel = _rel(rel)
+    if rel == PRESETS_DST + preset:
         return True
-    return preset == TEASER_PACK and re.fullmatch(re.escape(TEASER_DST) + r"World[A-D]_P\.(pak|ucas|utoc)", rel) is not None
+    return preset == TEASER_PACK and rel in [TEASER_DST + f for f in WORLD_FILES]
+
+
+def editor_bundle_problems(dist, previews_src):
+    """What the PyInstaller folder is missing: the exe, every committed still (previews\\*.png and index.json) and the scientist picture.
+    PyInstaller 6 puts data files under _internal\\; older builds put them beside the exe."""
+    p = []
+    if not os.path.isfile(os.path.join(dist, "PortalHubConfig.exe")):
+        p.append("the editor folder has no PortalHubConfig.exe")
+    base = os.path.join(dist, "_internal") if os.path.isdir(os.path.join(dist, "_internal")) else dist
+    want = sorted(f for f in os.listdir(previews_src) if f.endswith((".png", ".json"))) if os.path.isdir(previews_src) else []
+    have_dir = os.path.join(base, "previews")
+    have = set(os.listdir(have_dir)) if os.path.isdir(have_dir) else set()
+    missing = [f for f in want if f not in have]
+    if not want:
+        p.append("no committed stills found to bundle (tools/PortalHubConfig/previews)")
+    elif missing:
+        p.append("the exe is missing %d of %d stills (first: %s)" % (len(missing), len(want), missing[0]))
+    if not os.path.isfile(os.path.join(base, "assets", "scientist.png")):
+        p.append("the exe is missing assets/scientist.png (the scale preview's scientist)")
+    return p
 
 
 def order_presets(names):
@@ -235,7 +310,7 @@ def build_gui(gui_dir, tmp):
         data += ["--add-data", os.path.join(gui_dir, "assets") + ";assets"]
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onedir", "--windowed", "--name", "PortalHubConfig"] + data
     cmd += ["--distpath", os.path.join(work, "dist"), "--workpath", os.path.join(work, "build"), "--specpath", work, os.path.join(gui_dir, "PortalHubConfig.py")]
-    print("building the config editor exe from HEAD (PyInstaller, about a minute)...")
+    print("building the config editor exe from %s (PyInstaller, about a minute)..." % ("the WORKING TREE" if WORKTREE else "HEAD"))
     r = subprocess.run(cmd, cwd=gui_dir, capture_output=True, text=True)
     if r.returncode:
         sys.exit("PyInstaller failed:\n" + r.stderr[-3000:])
@@ -245,10 +320,10 @@ def build_gui(gui_dir, tmp):
 def warn_if_working_tree_differs(paths):
     diff = git("status", "--porcelain", "--", *paths)
     if diff:
-        print("NOTE: these working-tree files differ from HEAD; the zip uses HEAD's versions:\n" + diff)
+        print("NOTE: these working-tree files differ from HEAD; the zips use HEAD's versions:\n" + diff)
 
 
-def run_checks(stage, names, allowed=allowed_path):
+def run_checks(stage, names, allowed):
     problems = []
     for d, _, files in os.walk(stage):
         for fn in files:
@@ -256,6 +331,8 @@ def run_checks(stage, names, allowed=allowed_path):
             rel = os.path.relpath(full, stage).replace(os.sep, "/")
             if not allowed(rel):
                 problems.append("not on the allowlist: " + rel)
+            if fn.lower() in NEVER_SHIPPED:
+                problems.append("never shipped (it would overwrite the player's own): " + rel)
             with open(full, "rb") as f:
                 data = f.read()
             hit = find_names(data, names)
@@ -265,6 +342,130 @@ def run_checks(stage, names, allowed=allowed_path):
                 for p in dev_key_problems(data.decode("utf-8", errors="replace")):
                     problems.append(rel + ": " + p)
     return problems
+
+
+def new_stage(suffix, title=None):
+    """A clean staging folder Release\\stage[-<suffix>]\\, which is the zip's root (it holds AbioticFactor\\); returns (root, stage), the same."""
+    root = os.path.join(OUT, "stage" + ("-" + suffix if suffix else ""))
+    if os.path.isdir(root):
+        shutil.rmtree(root)
+    os.makedirs(root)
+    return root, root
+
+
+def refuse(title, problems):
+    if problems:
+        sys.exit("BUILD REFUSED (%s):\n  %s" % (title, "\n  ".join(problems)))
+
+
+def syntax_ok(paths):
+    return subprocess.run([sys.executable, os.path.join(ROOT, "tools", "dev", "lua_syntax_check.py")] + list(paths)).returncode == 0
+
+
+def put_world_paks(stage):
+    """The four World A-D pak sets into stage's ~mods; every set must be complete or the build stops."""
+    missing = [fn for fn in WORLD_FILES if not is_committed(LOOKS_SRC + fn)]
+    if missing:
+        sys.exit("BUILD REFUSED: World A-D pak files missing at %s: %s" % ("the working tree" if WORKTREE else "HEAD", ", ".join(missing)))
+    for fn in WORLD_FILES:
+        put(stage, TEASER_DST + fn, committed(LOOKS_SRC + fn))
+
+
+def build_main(names, head):
+    """(a) the main mod."""
+    root, stage = new_stage("", "")
+    put(stage, HUB_DST + "main.lua", strip_dev_keys(committed("mod/PortalHub/Scripts/main.lua")))
+    for fn in HUB_FILES[1:]:
+        put(stage, HUB_DST + fn, committed("mod/PortalHub/Scripts/" + fn))
+    missing = [fn for fn in LOOKS_FILES if not is_committed(LOOKS_SRC + fn)]       # all three files or the build stops
+    if missing:
+        sys.exit("BUILD REFUSED: the Portal Hub content pak is not %s: %s" % ("in the working tree" if WORKTREE else "committed at HEAD",
+                                                                                 ", ".join(LOOKS_SRC + fn for fn in missing)))
+    for fn in LOOKS_FILES:
+        put(stage, LOOKS_DST + fn, committed(LOOKS_SRC + fn))
+
+    problems = run_checks(stage, names, allowed_main_path)
+    lua = [os.path.join(stage, HUB_DST, f) for f in HUB_FILES]
+    with open(os.path.join(stage, HUB_DST, "config.lua"), encoding="utf-8") as f:
+        if forced_completion_on(f.read()):
+            problems.append("the template config.lua turns forced completion on (it must be off by default)")
+    if not syntax_ok(lua):
+        problems.append("the staged Lua failed the syntax check")
+    for t in TESTS_ON_PACKAGED:
+        r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "dev", "tests", t), lua[0]], capture_output=True, text=True)
+        last = (r.stdout.strip().splitlines() or ["(no output)"])[-1]
+        print("%s on the packaged main.lua: %s" % (t, last))
+        if r.returncode:
+            problems.append(t + " failed on the packaged main.lua")
+    refuse("main mod", problems)
+
+    with open(lua[0], encoding="utf-8") as f:
+        binds = key_binds(f.read())
+    print("key binds shipped (checked against the game's default bindings):")
+    for k in binds:
+        label, what, game = KNOWN_BINDS[k]
+        print("  %-9s %s | game default: %s" % (label, what, game))
+    return write_package(root, stage, "PortalHub-" + VERSION, "Portal Hub " + VERSION, names, head)
+
+
+def build_editor(names, head, final, reuse_gui):
+    """(b) the config editor, its own zip (the exe stays out of the main mod)."""
+    root, stage = new_stage(*EDITOR)
+    tmp = tempfile.mkdtemp(prefix="cordona-release-")
+    try:
+        gui_dir = export_gui(tmp)
+        url = read_nexus_url(gui_dir)
+        if url is None:
+            sys.exit("install_check.py at HEAD has no PORTAL_HUB_NEXUS_URL line")
+        if not url:
+            if final:
+                sys.exit("--final: PORTAL_HUB_NEXUS_URL in tools/PortalHubConfig/install_check.py is empty; paste the Nexus page, commit, build again")
+            print("WARNING: the GUI's Portal Hub Nexus URL is empty (TODO in install_check.py); fine for a test build, not for the upload")
+        if reuse_gui:
+            dist = os.path.join(ROOT, "tools", "PortalHubConfig", "dist", "PortalHubConfig")
+            if not os.path.isfile(os.path.join(dist, "PortalHubConfig.exe")):
+                sys.exit("no exe in " + dist)
+            print("NOTE: --reuse-gui: the exe was built from the working tree, not checked against HEAD")
+        else:
+            dist = build_gui(gui_dir, tmp)
+        problems = editor_bundle_problems(dist, os.path.join(gui_dir, "previews"))
+        refuse("config editor", problems)
+        shutil.copytree(dist, os.path.join(stage, EDITOR_DST, "PortalHubConfig"))
+        for d, dirs, files in os.walk(gui_dir):
+            # previews\ is left out of the source copy: the exe has it already (LuciDin, 26 Nov: no second 32 MB copy; the source
+            # fallback then shows no stills, which it handles)
+            dirs[:] = [x for x in dirs if x not in ("tests", "dist", "build", "__pycache__") and not (d == gui_dir and x == "previews")]
+            for fn in files:
+                rel = os.path.relpath(os.path.join(d, fn), gui_dir).replace(os.sep, "/")
+                if not fn.endswith((".ps1", ".spec")) and fn != ".gitignore":
+                    with open(os.path.join(d, fn), "rb") as f:
+                        put(stage, EDITOR_DST + "tools/PortalHubConfig/" + rel, f.read())
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    put(stage, EDITOR_DST + "PortalHubConfig.bat", committed("PortalHubConfig.bat"))
+    refuse("config editor", run_checks(stage, names, allowed_editor_path))
+    return write_package(root, stage, "PortalHub-%s-%s" % (VERSION, EDITOR[0]), "Portal Hub %s, %s" % (VERSION, EDITOR[1]), names, head)
+
+
+def build_worlds(names, head):
+    """(c) World A-D, the four teaser pak sets on their own."""
+    root, stage = new_stage(*WORLDS_DL)
+    put_world_paks(stage)
+    refuse(WORLDS_DL[1], run_checks(stage, names, allowed_worlds_path))
+    return write_package(root, stage, "PortalHub-%s-%s" % (VERSION, WORLDS_DL[0]), "Portal Hub %s, %s" % (VERSION, WORLDS_DL[1]), names, head)
+
+
+def build_pack(preset, suffix, title, names, head):
+    """(d) one preset pack (Pack 4 also carries the World A-D pak sets)."""
+    root, stage = new_stage(suffix, title)
+    put(stage, PRESETS_DST + preset, committed(PRESETS_SRC + "/" + preset))
+    if preset == TEASER_PACK:
+        put_world_paks(stage)
+    problems = run_checks(stage, names, lambda rel, p=preset: allowed_pack_path(rel, p))
+    if not syntax_ok([os.path.join(stage, PRESETS_DST + preset)]):
+        problems.append("the preset failed the syntax check")
+    refuse(title, problems)
+    return write_package(root, stage, "PortalHub-%s-%s" % (VERSION, suffix), "Portal Hub %s, %s" % (VERSION, title), names, head)
 
 
 def main():
@@ -285,110 +486,32 @@ def main():
         print("WARNING: %s/%s is not one of the preset names (%s); not shipped" % (PRESETS_SRC, n, ", ".join(PRESET_NAMES)))
     if REQUIRED_PRESET not in presets:
         sys.exit("BUILD REFUSED: no %s/%s%s; the flagship preset is required" % (PRESETS_SRC, REQUIRED_PRESET, "" if WORKTREE else " at HEAD"))
-
-    stage_root = os.path.join(OUT, "stage")
-    stage = os.path.join(stage_root, TOP)
-    if os.path.isdir(stage_root):
-        shutil.rmtree(stage_root)
-    os.makedirs(stage)
-    tmp = tempfile.mkdtemp(prefix="cordona-release-")
-    try:
-        # the hub
-        put(stage, HUB_DST + "main.lua", strip_dev_keys(committed("mod/PortalHub/Scripts/main.lua")))
-        for fn in HUB_FILES[1:]:
-            put(stage, HUB_DST + fn, committed("mod/PortalHub/Scripts/" + fn))
-        # the content pak set (the Geo rings): all three files or the build stops
-        missing = [fn for fn in LOOKS_FILES if not is_committed(LOOKS_SRC + fn)]
-        if missing:
-            sys.exit("BUILD REFUSED: the Portal Hub content pak is not %s: %s" % ("in the working tree" if WORKTREE else "committed at HEAD",
-                                                                                     ", ".join(LOOKS_SRC + fn for fn in missing)))
-        for fn in LOOKS_FILES:
-            put(stage, LOOKS_DST + fn, committed(LOOKS_SRC + fn))
-        # the editor
-        gui_dir = export_gui(tmp)
-        url = read_nexus_url(gui_dir)
-        if url is None:
-            sys.exit("install_check.py at HEAD has no PORTAL_HUB_NEXUS_URL line")
-        if not url:
-            if a.final:
-                sys.exit("--final: PORTAL_HUB_NEXUS_URL in tools/PortalHubConfig/install_check.py is empty; paste the Nexus page, commit, build again")
-            print("WARNING: the GUI's Portal Hub Nexus URL is empty (TODO in install_check.py); fine for a test build, not for the upload")
-        if a.reuse_gui:
-            dist = os.path.join(ROOT, "tools", "PortalHubConfig", "dist", "PortalHubConfig")
-            if not os.path.isfile(os.path.join(dist, "PortalHubConfig.exe")):
-                sys.exit("no exe in " + dist)
-            print("NOTE: --reuse-gui: the exe was built from the working tree, not checked against HEAD")
-        else:
-            dist = build_gui(gui_dir, tmp)
-        shutil.copytree(dist, os.path.join(stage, "PortalHubConfig"))
-        for d, dirs, files in os.walk(gui_dir):
-            dirs[:] = [x for x in dirs if x not in ("tests", "dist", "build", "__pycache__")]
-            for fn in files:
-                rel = os.path.relpath(os.path.join(d, fn), gui_dir).replace(os.sep, "/")
-                if not fn.endswith((".ps1", ".spec")) and fn != ".gitignore":
-                    with open(os.path.join(d, fn), "rb") as f:
-                        put(stage, "tools/PortalHubConfig/" + rel, f.read())
-        put(stage, "PortalHubConfig.bat", committed("PortalHubConfig.bat"))
-        # docs (presets and the teaser worlds are optional downloads of their own, below)
-        put(stage, "README.md", committed("tools/release/README-player.md"))
-        put(stage, "LICENSE.txt", committed("LICENSE"))
-    finally:
-        shutil.rmtree(tmp, ignore_errors=True)
+    os.makedirs(OUT, exist_ok=True)
+    global RELEASES
+    RELEASES = releases_dir(WORKTREE)
+    os.makedirs(RELEASES, exist_ok=True)
+    for fn in os.listdir(RELEASES):      # the folder holds only this build's downloads: drop the builder's older ones of this version
+        if fn.startswith("PortalHub-" + VERSION) and fn.endswith(".zip"):
+            os.remove(os.path.join(RELEASES, fn))
 
     names = forbidden_names()
-    problems = run_checks(stage, names)
-    lua = [os.path.join(stage, HUB_DST, f) for f in HUB_FILES]
-    if subprocess.run([sys.executable, os.path.join(ROOT, "tools", "dev", "lua_syntax_check.py")] + lua).returncode:
-        problems.append("the staged Lua failed the syntax check")
-    for t in TESTS_ON_PACKAGED:
-        r = subprocess.run([sys.executable, os.path.join(ROOT, "tools", "dev", "tests", t), lua[0]], capture_output=True, text=True)
-        last = (r.stdout.strip().splitlines() or ["(no output)"])[-1]
-        print("%s on the packaged main.lua: %s" % (t, last))
-        if r.returncode:
-            problems.append(t + " failed on the packaged main.lua")
-    if problems:
-        sys.exit("BUILD REFUSED:\n  " + "\n  ".join(problems))
-
-    with open(lua[0], encoding="utf-8") as f:
-        binds = key_binds(f.read())
-    print("key binds shipped (checked against the game's default bindings):")
-    for k in binds:
-        label, what, game = KNOWN_BINDS[k]
-        print("  %-9s %s | game default: %s" % (label, what, game))
-    print("forbidden-name scan: %d name(s) checked, none found; External Mods %s" %
-          (len(names), "read" if os.path.isdir(os.path.join(ROOT, "External Mods")) else "NOT FOUND (only the private name was checked)"))
-
-    write_package(stage_root, stage, "PortalHub-" + VERSION, "Portal Hub " + VERSION, names, head)
-
-    # the optional preset packs, one download each (Pack 4 also carries the teaser worlds)
+    built = [build_main(names, head), build_editor(names, head, a.final, a.reuse_gui), build_worlds(names, head)]
     for preset, suffix, title in PACKS:
         if preset not in presets:
             print("%s: not committed yet, no download built" % title)
             continue
-        proot = os.path.join(OUT, "stage-" + suffix)
-        pstage = os.path.join(proot, "%s - %s" % (TOP, title))
-        if os.path.isdir(proot):
-            shutil.rmtree(proot)
-        os.makedirs(pstage)
-        put(pstage, "Presets/" + preset, committed(PRESETS_SRC + "/" + preset))
-        if preset == TEASER_PACK:
-            for w in "ABCD":
-                for ext in ("pak", "ucas", "utoc"):
-                    fn = "World%s_P.%s" % (w, ext)
-                    put(pstage, TEASER_DST + fn, committed("World Projects/Builds/" + fn))
-        put(pstage, "README.md", committed("tools/release/README-presets.md"))
-        put(pstage, "LICENSE.txt", committed("LICENSE"))
-        problems = run_checks(pstage, names, lambda rel, p=preset: allowed_pack_path(rel, p))
-        if subprocess.run([sys.executable, os.path.join(ROOT, "tools", "dev", "lua_syntax_check.py"),
-                           os.path.join(pstage, "Presets", preset)]).returncode:
-            problems.append("the preset failed the syntax check")
-        if problems:
-            sys.exit("BUILD REFUSED (%s):\n  %s" % (title, "\n  ".join(problems)))
-        write_package(proot, pstage, "PortalHub-%s-%s" % (VERSION, suffix), "Portal Hub %s, %s" % (VERSION, title), names, head)
+        built.append(build_pack(preset, suffix, title, names, head))
+    print("forbidden-name scan: %d name(s) checked, none found; External Mods %s" %
+          (len(names), "read" if os.path.isdir(os.path.join(ROOT, "External Mods")) else "NOT FOUND (only the private name was checked)"))
+    print("\nThe downloads (the same files for Nexus and the GitHub Release), commit %s:" % head)
+    for zname, nfiles, size, sha in built:
+        print("  %-42s %4d files  %9d bytes  SHA-1 %s" % (zname, nfiles, size, sha))
 
 
 def write_package(stage_root, stage, name, label, names, head):
-    """FILES.txt (inside the zip and beside it as <name>-files.txt), then <name>.zip in OUT, scanned once more for forbidden names."""
+    """<name>-files.txt in OUT, the work area (path, size, SHA-1; not inside it: LuciDin, 26 Nov), then <name>.zip in OUT with the stage as its
+    root (AbioticFactor at the top), scanned once more for forbidden names.
+    Returns (zip name, files in it, size in bytes, SHA-1)."""
     listing = []
     for d, _, files in os.walk(stage):
         for fn in files:
@@ -399,10 +522,9 @@ def write_package(stage_root, stage, name, label, names, head):
     listing.sort()
     head_text = "%s, built from commit %s. Path, size in bytes, SHA-1.\n" % (label, head)
     files_txt = head_text + "".join("%s\t%d\t%s\n" % row for row in listing)
-    put(stage, "FILES.txt", files_txt.encode("utf-8"))
     with open(os.path.join(OUT, name + "-files.txt"), "w", encoding="utf-8", newline="\n") as f:
         f.write(files_txt)
-    zpath = os.path.join(OUT, name + ".zip")
+    zpath = os.path.join(RELEASES, name + ".zip")
     if os.path.exists(zpath):
         os.remove(zpath)
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
@@ -414,7 +536,9 @@ def write_package(stage_root, stage, name, label, names, head):
         zdata = f.read()
     if find_names(zdata, names):
         sys.exit("BUILD REFUSED: the finished zip %s holds a forbidden name" % zpath)
-    print("%s: %d files, %.1f MB, SHA-1 %s (commit %s)" % (zpath, len(listing) + 1, len(zdata) / 1e6, hashlib.sha1(zdata).hexdigest(), head))
+    sha = hashlib.sha1(zdata).hexdigest()
+    print("%s: %d files, %.1f MB, SHA-1 %s (commit %s)" % (zpath, len(listing), len(zdata) / 1e6, sha, head))
+    return name + ".zip", len(listing), len(zdata), sha
 
 
 if __name__ == "__main__":
