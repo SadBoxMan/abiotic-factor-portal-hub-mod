@@ -85,13 +85,15 @@ check(br.forbidden_names(os.path.join(tempfile.gettempdir(), "no-such-folder-crd
 
 # --- allowlists, one per download (CRD-035: the main mod, the config editor, World A-D, the preset packs)
 E = br.EDITOR_DST
-main_ok = [br.HUB_DST + "main.lua", br.HUB_DST + "manual_exits.lua", br.HUB_DST + "config.lua", br.HUB_DST + "slots.lua",
+main_ok = [br.HUB_DST + "main.lua", br.HUB_DST + "manual_exits.lua", br.HUB_DST + "slots.lua",
            br.LOOKS_DST + "PortalHubLooks_P.pak", br.LOOKS_DST + "PortalHubLooks_P.ucas", br.LOOKS_DST + "PortalHubLooks_P.utoc"]
 main_bad = ["AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalMaterialLab/Scripts/main.lua",
             "AbioticFactor/Binaries/Win64/ue4ss/Mods/CordonaProbe/Scripts/main.lua",
             "AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalHub/Scripts/config.lua.bak", br.HUB_DST + "designs.lua.bak",
             # no saved designs ship: players make their own (LuciDin, 26 Nov)
             br.HUB_DST + "designs.lua",
+            # no config.lua either: the hub starts blank and the editor makes it (LuciDin, 26 Nov)
+            br.HUB_DST + "config.lua",
             br.TEASER_DST + "Test_P.pak", "mods.txt", "Mods/PortalLogger/Scripts/main.lua",
             # the exe stays out of the main mod (Nexus's .exe rules, LuciDin 14-15 Nov): the editor is its own download
             E + "PortalHubConfig/PortalHubConfig.exe", E + "PortalHubConfig/_internal/icons/rise.png", E + "PortalHubConfig.bat",
@@ -175,6 +177,7 @@ check('os.path.join(gui_dir, "assets") + ";assets"' in bsrc, "the release exe bu
 bat = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", "build_exe.bat"), encoding="utf-8").read()
 check('set ASSETS=--add-data "assets;assets"' in bat and "%ASSETS%" in bat, "build_exe.bat adds assets\\ too")
 check(os.path.isfile(os.path.join(br.ROOT, "tools", "PortalHubConfig", "assets", "scientist.png")), "the scientist picture is in the editor's folder")
+check(br.HUB_FILES == ("main.lua", "slots.lua", "manual_exits.lua"), "the main zip ships main, slots and manual_exits only (no config.lua, no designs.lua)")
 check(br.HUB_FILES[0] == "main.lua" and "designs.lua" not in br.HUB_FILES, "designs.lua is not shipped (LuciDin, 26 Nov); main.lua first: it alone is stripped")
 for n in br.PRESET_NAMES:   # with no designs.lua shipped, a preset may name only the game's own looks (a path starting with /)
     t = open(os.path.join(br.ROOT, "tools", "release", "presets", n), encoding="utf-8").read()

@@ -6,7 +6,7 @@ uploads the file and pushes to GitHub. Sessions only build, check and install on
 
 **Scope (LuciDin, 10 November):** 1.0 is the hub for the game's own worlds. The custom-world code stays in, unsupported, and the World
 A-D paks ship as a "2.0 teaser" inside Pack 4. Client mode ships as **experimental** multiplayer. The old `PortalHubConfig.ps1` is retired (deleted).
-**Packaging (LuciDin, 13 November, CRD-031):** the main download is **blank** (the template `config.lua` has no portals); LuciDin's presets
+**Packaging (LuciDin, 13 November, CRD-031):** the main download is **blank** (no `config.lua` at all since 26 Nov: the hub starts with no portals and the editor makes it); LuciDin's presets
 are **optional downloads, one zip per pack** (`PortalHub-1.0.0-Pack1-Demo.zip` ... `Pack4-Custom-Worlds.zip`), built for every pack
 committed in `tools/release/presets/`; Pack 1 is required, and Pack 4 also carries the teaser worlds.
 **Split downloads (LuciDin, 14-15 November; built by CRD-035):** the main mod is **one** download (the Lua mod plus the three-file
@@ -25,7 +25,7 @@ each zip in `Release\`). Never a `mods.txt`, `mods.json` or `enabled.txt` (they 
 
 | Zip in `Releases\1.0.0\` | Allowlist, all under `AbioticFactor\` (the builder refuses anything else) |
 |---|---|
-| `PortalHub-1.0.0.zip` (main) | the hub's four scripts (no `designs.lua`) in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\`, `PortalHubLooks_P.pak/.ucas/.utoc` in `Content\Paks\~mods\` |
+| `PortalHub-1.0.0.zip` (main) | the hub's three scripts `main.lua`, `slots.lua`, `manual_exits.lua` (no `config.lua`, no `designs.lua`: LuciDin, 26 Nov) in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\`, `PortalHubLooks_P.pak/.ucas/.utoc` in `Content\Paks\~mods\` |
 | `PortalHub-1.0.0-Config-Editor.zip` | one folder `Binaries\Win64\ue4ss\PortalHubConfig\`: `PortalHubConfig.bat`, `PortalHubConfig\` (the exe folder, with the stills and the scientist picture), `tools\PortalHubConfig\` (source, no tests, no second copy of the stills: LuciDin, 26 Nov) |
 | `PortalHub-1.0.0-World-A-D.zip` | `World[A-D]_P.pak/.ucas/.utoc` (four sets) in `Content\Paks\~mods\` |
 | `PortalHub-1.0.0-Pack<N>-<name>.zip` | `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\<pack>.lua` (never over `config.lua`); Pack 4 also the World A-D sets |
@@ -58,7 +58,7 @@ each zip in `Release\`). Never a `mods.txt`, `mods.json` or `enabled.txt` (they 
 - `--final` refuses to build while the Nexus URL is empty. Without it you get a test build with a warning.
 - It builds the config editor exe from HEAD's sources (PyInstaller, about a minute) and checks that every committed still
   (`previews\`) and `assets\scientist.png` are inside it, strips the dev keys from the packaged `main.lua` (the repo file keeps them),
-  checks that the template `config.lua` turns no forced completion on, runs the syntax check and `test_hub_client_mode.py` +
+  names any preset that turns forced completion on (a note), runs the syntax check and `test_hub_client_mode.py` +
   `test_hub_reload.py` on the packaged copy, checks each download's own allowlist, scans every file for third-party and private names,
   and prints the key binds that ship.
 - Output (git-ignored), per download: `Releases\1.0.0\<zip name>.zip` (a test build: `Releases\testing\`; the builder first removes
@@ -79,8 +79,9 @@ hub. A session installs only on his yes, and says what it changed.
 2. **Copy the installed `manual_exits.lua` back into the repo** if it differs from the repo's (it holds recordings); commit it
    and build again before installing. Never copy over it unseen.
 3. Unzip the main zip into `<game>` exactly as the README says (its `AbioticFactor\` merges with the game's): the hub's scripts and
-   the three `PortalHubLooks_P` files. Unzipping replaces `config.lua` and `manual_exits.lua` (no `designs.lua` ships: players make their own, LuciDin 26 Nov): back up LuciDin's
-   first, then keep his own `config.lua`, or use the zip's blank template or a pack's preset for a clean check (say which).
+   the three `PortalHubLooks_P` files. Unzipping replaces only `main.lua`, `slots.lua` and `manual_exits.lua` (no `config.lua` or `designs.lua` ships, LuciDin 26 Nov):
+   back up his `manual_exits.lua` first. Keep his own `config.lua`, or move it aside for a clean no-config start (the hub logs
+   `no config.lua yet`), or use a pack's preset (say which).
 4. Teaser worlds: unzip the World A-D zip into `<game>` too. The installed `World?_P.*` should already be byte-identical; compare the
    SHA-1s with `Release\PortalHub-1.0.0-World-A-D-files.txt` (and Pack 4's list: the same twelve files).
 5. Check the installed hub files against `Release\PortalHub-1.0.0-files.txt` (SHA-1) and that `mods.txt` has `PortalHub : 1`. Switch

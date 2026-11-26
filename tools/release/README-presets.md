@@ -19,8 +19,9 @@ holds no preset, only the worlds (below).
 
 ## Use a preset
 
-1. Back up your own `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.lua` (copy it somewhere safe).
-2. Copy the pack's preset from `Mods\PortalHub\Presets\` into that `Scripts` folder and rename it to `config.lua`, replacing the old one.
+1. Back up your own `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.lua` (copy it somewhere safe), if you have
+   one yet: a fresh install has none until the config editor first saves.
+2. Copy the pack's preset from `Mods\PortalHub\Presets\` into that `Scripts` folder and rename it to `config.lua`, replacing any old one.
 3. Start the game (or restart it) and load a save. The pack's portals appear when the portal room loads.
 
 You can open the preset in the config editor afterwards and change it like any other config. To go back, put your backup in place again.

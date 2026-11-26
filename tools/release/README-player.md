@@ -48,13 +48,13 @@ before you play on (see Known issues). The hub works without it; you then restar
 3. **The config editor:** unzip `PortalHub-1.0.0-Config-Editor.zip` into `<game>` the same way. It puts one folder,
    `<game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\`, with `PortalHubConfig.bat` in it. Double-click that (a desktop
    shortcut to it is handy).
-4. Start the game and load a save. A fresh config has no portals of its own: add yours in the config editor (section 3), or use a
-   preset pack (section 7). The hub portals appear when the portal room loads.
+4. Start the game and load a save. A fresh install has no portals of its own (and no `config.lua` yet: the editor makes it when you
+   first save): add yours in the config editor (section 3), or use a preset pack (section 7). The hub portals appear when the portal
+   room loads.
 
-**Upgrading from an earlier copy:** unzipping replaces the hub's files, `config.lua` included, which holds your portals. Back it up,
-install, then put it back. `manual_exits.lua` holds
-the Manual Hub Exit spots (section 5): keep yours if you recorded or edited any. `designs.lua` (your saved portal designs) is not in the zip, so
-unzipping never touches it.
+**Upgrading from an earlier copy:** your portals (`config.lua`) and your saved designs (`designs.lua`) are not in the zip, so unzipping
+never touches them. It does replace `manual_exits.lua`, which holds the Manual Hub Exit spots (section 5): back yours up first if you
+recorded or edited any, then put it back.
 
 ## 3. The config editor
 
@@ -160,7 +160,7 @@ replaces your own `config.lua`.
 | 3, Builder Worlds | `PortalHub-1.0.0-Pack3-Builder-Worlds.zip` | Five worlds for building: The World in the Mirror, Furniture Store, The Pool Room, Dunkeltaler Forest, Some Distant Shore |
 | 4, Custom Worlds | `PortalHub-1.0.0-Pack4-Custom-Worlds.zip` | The four 2.0 teaser worlds (World A-D) on slots C-1 to C-4, with the worlds themselves included (unsupported preview) |
 
-**To use a pack:** back up `Mods\PortalHub\Scripts\config.lua`, copy the pack's preset from `Mods\PortalHub\Presets\` over it, keeping
+**To use a pack:** back up `Mods\PortalHub\Scripts\config.lua` (if you have one yet), copy the pack's preset from `Mods\PortalHub\Presets\` over it, keeping
 the name `config.lua`, and restart the game. You can change it in the editor afterwards like any other config.
 
 **The 2.0 teaser worlds:** custom worlds (worlds that ship their own pak, not part of the game) are what Portal Hub 2.0 is about. The code

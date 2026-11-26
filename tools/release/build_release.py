@@ -18,7 +18,8 @@ Release\); never a mods.txt, mods.json or enabled.txt (they would overwrite the 
   (a) PortalHub-<VERSION>.zip, the main mod, blank: no portals of its own (LuciDin, CRD-031):
         AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\
             main.lua            the repo's, with DEV_KEYS = false and the dev-key block removed (packaged copy only)
-            slots.lua, manual_exits.lua (the author's MHEs, one per world), config.lua (the template: no portals, no forced completion)
+            slots.lua, manual_exits.lua (the author's MHEs, one per world)
+            no config.lua: the hub starts with no portals and the editor makes it on its first save (LuciDin, 26 Nov)
             no designs.lua: players make their own designs (LuciDin, 26 Nov); the editor creates the file on its first save
         AbioticFactor\Content\Paks\~mods\PortalHubLooks_P.pak/.ucas/.utoc   the Portal Hub's own content pak set (all three, always
                                 together), from World Projects\Builds at HEAD.  No .exe.
@@ -38,8 +39,8 @@ Never shipped: the lab, CordonaProbe, PortalLogger, PortalPoC, the test mods, th
 
 Checks before each zip is written (a failure stops the build):
     every staged path is on that download's allowlist; no file anywhere holds a name from External Mods (UE4SS excepted) or the private
-    folder; the only key binds in the shipped Lua are KNOWN_BINDS (no END, no DEV_KEYS = true); the shipped template config.lua turns no
-    forced completion on; the staged Lua passes the syntax check; test_hub_client_mode.py and test_hub_reload.py pass on the staged
+    folder; the only key binds in the shipped Lua are KNOWN_BINDS (no END, no DEV_KEYS = true); a preset that turns forced
+    completion on is named (a note, not a refusal: the author's choice); the staged Lua passes the syntax check; test_hub_client_mode.py and test_hub_reload.py pass on the staged
     main.lua; the editor's exe has every committed still and the scientist picture.
 """
 import argparse
@@ -77,7 +78,9 @@ PAKS_DST = "AbioticFactor/Content/Paks/~mods/"
 TEASER_DST = PAKS_DST                                  # the World A-D download and Pack 4 (CRD-031)
 # designs.lua is NOT shipped (LuciDin, 26 Nov: "The user will need to make their own"): the hub runs without it and the editor makes it
 # on the first save, and leaving it out means an upgrade never overwrites a player's own designs.
-HUB_FILES = ("main.lua", "slots.lua", "manual_exits.lua", "config.lua")
+# config.lua is NOT shipped either (LuciDin, 26 Nov: "Hub makes it when missing"): the hub starts with no portals without it, the
+# editor makes it on its first save, and an upgrade never overwrites the player's portals.
+HUB_FILES = ("main.lua", "slots.lua", "manual_exits.lua")
 # The Portal Hub's own content pak set (CRD-043 / CRD-044): one set of three files, committed in World Projects/Builds (LuciDin, 15 Nov:
 # "Commit it"), shipped in the main download's ~mods folder.
 LOOKS_SRC = "World Projects/Builds/"
@@ -386,9 +389,6 @@ def build_main(names, head):
 
     problems = run_checks(stage, names, allowed_main_path)
     lua = [os.path.join(stage, HUB_DST, f) for f in HUB_FILES]
-    with open(os.path.join(stage, HUB_DST, "config.lua"), encoding="utf-8") as f:
-        if forced_completion_on(f.read()):
-            problems.append("the template config.lua turns forced completion on (it must be off by default)")
     if not syntax_ok(lua):
         problems.append("the staged Lua failed the syntax check")
     for t in TESTS_ON_PACKAGED:
@@ -464,6 +464,9 @@ def build_pack(preset, suffix, title, names, head):
     problems = run_checks(stage, names, lambda rel, p=preset: allowed_pack_path(rel, p))
     if not syntax_ok([os.path.join(stage, PRESETS_DST + preset)]):
         problems.append("the preset failed the syntax check")
+    with open(os.path.join(stage, PRESETS_DST + preset), encoding="utf-8") as f:
+        if forced_completion_on(f.read()):        # forced completion is off unless a config turns it on (CRD-040): say so for a preset
+            print("NOTE: %s turns forced completion on for a portal (players who use it get it on)" % preset)
     refuse(title, problems)
     return write_package(root, stage, "PortalHub-%s-%s" % (VERSION, suffix), "Portal Hub %s, %s" % (VERSION, title), names, head)
 
