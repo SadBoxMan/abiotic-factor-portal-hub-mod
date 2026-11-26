@@ -3098,9 +3098,8 @@ LK.sl_gate = function(kind)
 end
 LK.shift_scroll = function()
     if LK.mode_name() == "mesh" then LK.sl_gate("shift") return end
-    if LK.mode_name() == "colours" then       -- CRD-050: after the test shot, only Rift's shots (its default and the 7 presets)
-        if LK.st_rift_ready() then LK.st_gate("shift") return end
-        if not LK.st.running then log("Shift + SCROLL LOCK in colours mode: after the test shot (SCROLL LOCK x3 first) it shoots only Rift's 8") end
+    if LK.ST_MODES[LK.mode_name()] then     -- CRD-050: in colours mode after the test shot, only Rift's shots; in a stills mode it never
+        if not LK.st.running then LK.st_gate("shift") end          -- starts anything else (the plain press that fires with it is held back)
         return
     end
     log("Shift + SCROLL LOCK: mesh mode only (next Geo ring on the mesh ring), or colours mode after the test shot (Rift only; [ switches mode)")
@@ -3250,7 +3249,7 @@ LK.st_mode_label = function(s) return s.sizes and "sizes" or (s.colours and "col
 -- The four portal types (CRD-048) in the colours run, after the rings, drawn as the hub draws them (its Designs.TYPES): each at the hub's
 -- starting size, with its colour rule (Black Hole black, Tiny and Rift white, the lightning sphere its own), the lightning sphere at
 -- Opacity 0.5 (LuciDin's in-game test, 16 Nov). Names as the editor looks for them: <type>.png, <type>--<Colour>.png. Rift (CRD-050):
--- our own crack M_PortalHubLooks_Rift from the pak (colour into Color, white without one: LuciDin, 24 Nov), as the hub draws it; without
+-- our own crack M_PortalHubLooks_Rift from the pak (colour into Color, white without one: LuciDin, 16 Nov), as the hub draws it; without
 -- the pak the game's M_Portal_Rift, uncoloured (one shot, noted). In colours mode Shift + SCROLL LOCK after the test shot shoots only
 -- Rift's 8 (default + 7 presets, under a minute) instead of the whole run.
 LK.ST_SPHERE_CM = 436.1     -- both spheres at scale 1 (StaticMesh GetBounds in the variants mode, 16 Nov)
@@ -3704,8 +3703,10 @@ LK.in_stills = function(name, fn)
         return base(...)
     end
 end
--- Colours mode after the test shot (CRD-050): SCROLL LOCK starts the whole run, Shift + SCROLL LOCK only Rift's shots. The plain bind
--- fires with Shift held too, so both are gathered LK.STEP_WINDOW_MS (Shift wins), as SCROLL LOCK in mesh mode.
+-- Stills modes, while no run is going (CRD-050): SCROLL LOCK steps the stills as before; Shift + SCROLL LOCK shoots only Rift's 8 in
+-- colours mode after the test shot, and does nothing else anywhere (LuciDin, 26 Nov: pressed in rings mode, the plain press that fires
+-- with it started the whole rings run). The plain bind fires with Shift held, so both are gathered LK.STEP_WINDOW_MS (Shift wins), as
+-- SCROLL LOCK in mesh mode. While a run goes, SCROLL LOCK stops it at once, as before.
 LK.st_rift_ready = function()
     local s = LK.st
     return LK.mode_name() == "colours" and s.step == 3 and not s.running and valid(s.pad) and valid(s.pl) and valid(s.cam)
@@ -3719,16 +3720,24 @@ LK.st_gate = function(kind)
     later(LK.STEP_WINDOW_MS, function()
         local k = LK.st_pending
         LK.st_pending = nil
-        if not LK.st_rift_ready() then return end
-        if k == "shift" then
+        if not LK.ST_MODES[LK.mode_name()] then return end
+        if k ~= "shift" then LK.stills_press() return end
+        if LK.st_rift_ready() then
             log("---- STILLS (Shift + SCROLL LOCK in colours mode): only Rift's shots")
             LK.stills_run("Rift")
+            return
+        end
+        local m = LK.mode_name()
+        if m ~= "colours" then
+            log("Shift + SCROLL LOCK: the Rift-only run is in colours mode; this is " .. m .. " mode, so nothing was started ([ until the screen says colours)")
+            say("Shift + SCROLL LOCK: colours mode only (now " .. m .. ")", 3)
         else
-            LK.stills_press()
+            log("Shift + SCROLL LOCK in colours mode: after the test shot (SCROLL LOCK x3 first) it shoots only Rift's 8; nothing was started")
+            say("Shift + SCROLL LOCK: after the test shot", 3)
         end
     end)
 end
-LK.in_stills("make_mid", function() if LK.st_rift_ready() then LK.st_gate("plain") else LK.stills_press() end end)
+LK.in_stills("make_mid", function() if LK.st.running then LK.stills_press() else LK.st_gate("plain") end end)
 LK.in_stills("hide_own", function() LK.stills_end("PAUSE") end)
 LK.in_stills("rescale", LK.stills_distance)
 LK.in_stills("nudge", LK.stills_height)
@@ -3760,7 +3769,7 @@ end
 --                   together)") Rift's look with only its rift part off (distortion, smoke, sparks stay) + Rift B's plane in its place:
 --                   M / N size the plane only (the effects are sprites and keep their size); . colours the plane and User.Color
 --   9 Rift D        (CRD-050) Rift C with our own crack instead (M_PortalHubLooks_Rift from PortalHubLooks_P; the game's crack takes
---                   its colour from its particles, so nothing coloured Rift C): starts white (LuciDin, 24 Nov: "Grey / white"),
+--                   its colour from its particles, so nothing coloured Rift C): starts white (LuciDin, 16 Nov: "Grey / white"),
 --                   . steps white and the 7 presets into its Color; , picks one of its settings (Glow, HaloGlow, CoreWhite, Flicker,
 --                   DistortionAmount, HaloSpread) and LEFT / RIGHT change it, to tune the look. Without the pak: the game's crack.
 -- (Run 2 and 3 dropped Tiny D, the window alone, and Tiny E, Tiny's look under our glow: "doesn't look good"; LuciDin's picks: Black Hole
@@ -3925,12 +3934,12 @@ LK.va_put = function(c)
         local okF, fv = pcall(function() return mid:K2_GetScalarParameterValue(FName(p)) end)
         log(string.format("  %s reads: vector %s, scalar %s", p, okV and vt or "none", okF and tostring(fv) or "none"))
     end
-    log(string.format("  %s on our mesh at the effect's place, %.2f x %.2f x %.2f, the pad's own look hidden: %s", c.mat, c.size[1], c.size[2], c.size[3], tostring(v.hidden)))
+    log(string.format("  %s on our mesh at the effect's place, %.2f x %.2f x %.2f, the pad's own look hidden: %s", LK.name(parent), c.size[1], c.size[2], c.size[3], tostring(v.hidden)))
     if c.black then      -- LuciDin: the Black Hole's default colour is completely black
         for _, p in ipairs(c.params) do pcall(function() mid:SetVectorParameterValue(FName(p), { R = 0.0, G = 0.0, B = 0.0, A = 1.0 }) end) end
         log("  " .. table.concat(c.params, " and ") .. " set to black (0, 0, 0): the Black Hole's default")
     end
-    if c.white then      -- Rift D: white without a colour, as the hub draws it (LuciDin, 24 Nov)
+    if c.white then      -- Rift D: white without a colour, as the hub draws it (LuciDin, 16 Nov)
         for _, p in ipairs(c.params) do pcall(function() mid:SetVectorParameterValue(FName(p), { R = 1.0, G = 1.0, B = 1.0, A = 1.0 }) end) end
         log("  " .. table.concat(c.params, " and ") .. " set to white (1, 1, 1): Rift's default")
     end

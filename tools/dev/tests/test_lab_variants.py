@@ -222,6 +222,29 @@ check("the run line says colours (make_previews.py crops it like the colours run
       [x for x in notes(L) if x.startswith("run")])
 check("logged as the Rift-only run, ended", has(L, "STILLS (Shift + SCROLL LOCK in colours mode): only Rift's shots") and has(L, "STILLS END (run finished: 8 designs"))
 
+print("=== rings mode, Shift + SCROLL LOCK after the test shot: nothing starts (LuciDin, 26 Nov: it started the rings run)")
+L = lab()
+L.execute("PADS = { (st_pad('hub_B1', 'Niagara_Portal', 100)) }")
+mode(L, 5)
+check("[ x5 = rings mode", has(L, "LOOK KEYS MODE ([): rings"))
+press(L, "SCROLL_LOCK"); press(L, "SCROLL_LOCK"); press(L, "SCROLL_LOCK")
+n = len(calls(L))
+L.execute("KEYS['SCROLL_LOCK+SHIFT'](); KEYS['SCROLL_LOCK'](); pump()")   # UE4SS fires the plain bind with the Shift one
+drain(L)
+check("no run, no shot, the plain press held back; the log and screen say colours mode only", calls(L)[n:].count("console shot") == 0
+      and not any(x.startswith("run\t") for x in notes(L)) and has(L, "the Rift-only run is in colours mode; this is rings mode, so nothing was started"), calls(L)[n:])
+n = len(calls(L))
+press(L, "SCROLL_LOCK")
+drain(L)
+check("SCROLL LOCK alone then starts the rings run as before (34 shots)", calls(L)[n:].count("console shot") == 34, calls(L)[n:].count("console shot"))
+L = lab()
+L.execute("PADS = { (st_pad('hub_B1', 'Niagara_Portal', 100)) }")
+mode(L, 6)
+L.execute("KEYS['SCROLL_LOCK+SHIFT'](); KEYS['SCROLL_LOCK'](); pump()")
+drain(L)
+check("colours mode before the camera: Shift + SCROLL LOCK places nothing", not any(x.startswith("spawn CameraActor") for x in calls(L))
+      and has(L, "after the test shot (SCROLL LOCK x3 first) it shoots only Rift's 8; nothing was started"))
+
 print("=== colours mode without the pak: Rift shows the game's crack, uncoloured (CRD-050)")
 L = lab()
 L.execute("""

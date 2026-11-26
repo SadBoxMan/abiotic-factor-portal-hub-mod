@@ -507,7 +507,7 @@ Designs.SQUARE_C = { Pitch = 0.0, Yaw = 90.0, Roll = 90.0 }     -- the engine pl
 --   Rift             Rift's own look with only its rift part off (distortion, smoke, sparks stay) + a crack on our plane; size changes the
 --                    crack only (the effects are sprites and keep the game's size). The crack is our own M_PortalHubLooks_Rift from the
 --                    pak (CRD-050: the game's crack takes its colour from its particles, so none took in the lab): colour into Color,
---                    white without one (LuciDin, 24 Nov: "Grey / white"); without the pak, the game's M_Portal_Rift, uncoloured. The
+--                    white without one (LuciDin, 16 Nov: "Grey / white"); without the pak, the game's M_Portal_Rift, uncoloured. The
 --                    sparks and smoke keep the game's colours.
 -- size = { w, h } metres as seen; a sphere is round (w). native = metres the mesh spans at scale 1 (both spheres measured in the lab with
 -- StaticMesh GetBounds, 16 Nov: 436.1 cm). params = the type's own settings, set before a design's params: the lightning sphere draws

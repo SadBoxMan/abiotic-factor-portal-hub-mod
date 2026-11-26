@@ -245,7 +245,7 @@ GAME_RING_SIZE = {"M_Portal_Friendly_White": (1.44, 1.60), "M_Portal_Friendly": 
 #   Black Hole: SnowFlurry's black-hole sphere, black until you pick a colour. Lightning Sphere: the game's lightning sphere, its own
 #   colours until you pick one. Tiny: a glow on a plane. Rift: the game Rift's distortion, smoke and sparks with a crack on our plane
 #   (size changes the crack, the effects keep the game's size and colours); the crack is our own from the content pak and takes a
-#   colour, white until you pick one (CRD-050; LuciDin, 24 Nov: "Grey / white"); without the pak, the game's crack, uncoloured. None
+#   colour, white until you pick one (CRD-050; LuciDin, 16 Nov: "Grey / white"); without the pak, the game's crack, uncoloured. None
 #   shows a scene.
 PORTAL_TYPES = [("BlackHole", "Black Hole", "round", 2.0, 2.0, True), ("LightningSphere", "Lightning Sphere", "round", 2.0, 2.0, True),
                 ("Tiny", "Tiny", "round", 0.6, 0.6, True), ("Rift", "Rift", "rect", 2.0, 2.0, True)]

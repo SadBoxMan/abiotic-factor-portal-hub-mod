@@ -462,7 +462,7 @@ check("... a colour goes straight into Color (no grey levels), not ignored any m
 check("... the first draw names both crack materials before it loads", h.has("first draw of the Rift type next (M_PortalHubLooks_Rift from PortalHubLooks_P, else M_Portal_Rift on the plane"))
 RIFTS = TYPES.replace('["Crack"] = { ring = "Rift", tint = { 1, 0, 0 } },', '["Crack"] = { ring = "Rift", tint = { 1, 0, 0 } }, ["White Crack"] = { ring = "Rift" },')
 h = Hub(portals(P("A-3", "train_start", "White Crack"), P("A-4", "train_start", "Crack")), RIFTS)
-check("Rift with no colour: white (LuciDin, 24 Nov: \"Grey / white\"), Color 1, 1, 1",
+check("Rift with no colour: white (LuciDin, 16 Nov: \"Grey / white\"), Color 1, 1, 1",
       all(h.ev("ring('hub_A3').mat.vec.Color.%s" % c_) == 1 for c_ in "RGB") and h.has("Rift (M_PortalHubLooks_Rift), 2.00 x 2.00 m, colour 1.00, 1.00, 1.00"))
 check("... our crack is loaded once for both pads (kept for the Lua state)",
       list(h.ev("GETASSET").values()).count(OWN_RIFT + " | M_PortalHubLooks_Rift") == 1)
