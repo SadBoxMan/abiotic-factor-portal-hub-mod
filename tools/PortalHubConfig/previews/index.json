@@ -3812,6 +3812,90 @@
     397,
     450
    ]
+  },
+  {
+   "key": "Rift--Red",
+   "file": "Rift--Red.png",
+   "kind": "type",
+   "licence": "game screenshot",
+   "ring": "Rift",
+   "colour": "Red",
+   "size": [
+    397,
+    450
+   ]
+  },
+  {
+   "key": "Rift--Orange",
+   "file": "Rift--Orange.png",
+   "kind": "type",
+   "licence": "game screenshot",
+   "ring": "Rift",
+   "colour": "Orange",
+   "size": [
+    397,
+    450
+   ]
+  },
+  {
+   "key": "Rift--Yellow",
+   "file": "Rift--Yellow.png",
+   "kind": "type",
+   "licence": "game screenshot",
+   "ring": "Rift",
+   "colour": "Yellow",
+   "size": [
+    397,
+    450
+   ]
+  },
+  {
+   "key": "Rift--Green",
+   "file": "Rift--Green.png",
+   "kind": "type",
+   "licence": "game screenshot",
+   "ring": "Rift",
+   "colour": "Green",
+   "size": [
+    397,
+    450
+   ]
+  },
+  {
+   "key": "Rift--Blue",
+   "file": "Rift--Blue.png",
+   "kind": "type",
+   "licence": "game screenshot",
+   "ring": "Rift",
+   "colour": "Blue",
+   "size": [
+    397,
+    450
+   ]
+  },
+  {
+   "key": "Rift--Indigo",
+   "file": "Rift--Indigo.png",
+   "kind": "type",
+   "licence": "game screenshot",
+   "ring": "Rift",
+   "colour": "Indigo",
+   "size": [
+    397,
+    450
+   ]
+  },
+  {
+   "key": "Rift--Violet",
+   "file": "Rift--Violet.png",
+   "kind": "type",
+   "licence": "game screenshot",
+   "ring": "Rift",
+   "colour": "Violet",
+   "size": [
+    397,
+    450
+   ]
   }
  ],
  "note": "Screenshots from the game (its looks, rings, scenery and cube maps; Geo = our own ring on that scenery), committed and shipped with LuciDin's OK (15 Nov 2026). Made by tools/dev/make_previews.py from the lab's stills run (CRD-046). alpha = a ring shot grey on a green screen with the green keyed out, for the editor to tint (CRD-047). colour = a ring shot in game in one of the editor's preset colours, cropped on its black background (CRD-048).",
