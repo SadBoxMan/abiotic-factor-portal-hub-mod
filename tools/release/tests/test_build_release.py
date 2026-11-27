@@ -302,6 +302,33 @@ with tempfile.TemporaryDirectory() as d:
         check(all(i.date_time == (2026, 11, 27, 15, 0, 0) for i in il) and z.testzip() is None, "one date, the zip reads back clean")
         check(all(i.is_dir() == i.filename.endswith("/") for i in il), "Python sees the folders as folders")
 
+# --- CRD-051: the editor's source export ignores the machine's autocrlf (the repo's LF bytes, so a build never depends on gitconfig)
+check('git("-c", "core.autocrlf=false", "archive"' in bsrc, "the editor's git archive runs with core.autocrlf=false")
+import subprocess  # noqa: E402
+_env = {k: os.environ.get(k) for k in ("GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0")}
+_root = br.ROOT
+with tempfile.TemporaryDirectory() as d:
+    # a throwaway repo with one LF file in tools/PortalHubConfig, committed with autocrlf off (the repo's own bytes)
+    repo = os.path.join(d, "repo")
+    br.put(repo, "tools/PortalHubConfig/x.py", b"a = 1\nb = 2\n")
+    for cmd in (["init", "-q"], ["-c", "core.autocrlf=false", "add", "."],
+                ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false", "commit", "-q", "-m", "t"]):
+        subprocess.run(["git", "-C", repo] + cmd, check=True, capture_output=True)
+    os.environ.update({"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "core.autocrlf", "GIT_CONFIG_VALUE_0": "true"})   # as this machine's system config
+    try:
+        br.ROOT = repo
+        out = os.path.join(d, "out")
+        os.makedirs(out)
+        with open(os.path.join(br.export_gui(out), "x.py"), "rb") as f:
+            check(f.read() == b"a = 1\nb = 2\n", "with autocrlf=true set, the exported editor source keeps the repo's own bytes (LF)")
+    finally:
+        br.ROOT = _root
+        for k, v in _env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
 # --- output folders (LuciDin, 26 Nov): the zips only, per version; test builds apart in testing; the work files stay in Release
 check(br.releases_dir(False) == os.path.join(br.ROOT, "Releases", br.VERSION), "a build from HEAD goes to Releases/<VERSION>")
 check(br.releases_dir(True) == os.path.join(br.ROOT, "Releases", "testing"), "a --worktree test build goes to Releases/testing")

@@ -328,7 +328,9 @@ def export_gui(tmp):
         shutil.copytree(os.path.join(ROOT, "tools", "PortalHubConfig"), dst,
                         ignore=shutil.ignore_patterns("dist", "build", "__pycache__", "tests", "*.spec"))
         return dst
-    tar = git("archive", "--format=tar", "HEAD", "tools/PortalHubConfig", binary=True)
+    # autocrlf off: the repo's own bytes (LF), whatever this machine's gitconfig says (its system config has autocrlf=true, which turned
+    # the 1.0 build's editor sources into CRLF), so a build never depends on the machine (CRD-051, DISP-07 27 Nov)
+    tar = git("-c", "core.autocrlf=false", "archive", "--format=tar", "HEAD", "tools/PortalHubConfig", binary=True)
     with tarfile.open(fileobj=io.BytesIO(tar)) as t:
         t.extractall(tmp, filter="data")
     return os.path.join(tmp, "tools", "PortalHubConfig")
