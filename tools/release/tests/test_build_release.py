@@ -1,4 +1,4 @@
-# Release builder checks (CRD-015, CRD-035): the dev-key removal, the key-bind check, the forbidden-name scan, the four downloads'
+# Release builder checks (CRD-015, CRD-035, CRD-051: the Binaries / Content root, the zip names and format, config.example.lua): the dev-key removal, the key-bind check, the forbidden-name scan, the four downloads'
 # allowlists, the editor bundle check, forced completion off, and the repo's
 # own main.lua going through the removal cleanly (exactly one key left out: END). No zip is built here.
 #   python tools\release\tests\test_build_release.py
@@ -85,7 +85,7 @@ check(br.forbidden_names(os.path.join(tempfile.gettempdir(), "no-such-folder-crd
 
 # --- allowlists, one per download (CRD-035: the main mod, the config editor, World A-D, the preset packs)
 E = br.EDITOR_DST
-main_ok = [br.HUB_DST + "main.lua", br.HUB_DST + "manual_exits.lua", br.HUB_DST + "slots.lua",
+main_ok = [br.HUB_DST + "main.lua", br.HUB_DST + "manual_exits.lua", br.HUB_DST + "slots.lua", br.HUB_DST + "config.example.lua",
            br.LOOKS_DST + "PortalHubLooks_P.pak", br.LOOKS_DST + "PortalHubLooks_P.ucas", br.LOOKS_DST + "PortalHubLooks_P.utoc"]
 main_bad = ["AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalMaterialLab/Scripts/main.lua",
             "AbioticFactor/Binaries/Win64/ue4ss/Mods/CordonaProbe/Scripts/main.lua",
@@ -106,7 +106,10 @@ main_bad = ["AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalMaterialLab/Scripts/m
             br.PRESETS_DST + "pack1-demo.lua", "Presets/pack1-demo.lua", br.TEASER_DST + "WorldC_P.utoc",
             "Optional - 2.0 teaser worlds/AbioticFactor/Content/Paks/~mods/WorldA_P.pak",
             br.LOOKS_DST + "PortalHubLooks_P.sig", br.LOOKS_DST + "pakchunk120-Windows.pak", "World Projects/Builds/PortalHubLooks_P.pak",
-            "AbioticFactor/Binaries/Win64/ue4ss/UE4SS.dll", "AbioticFactor/Binaries/Win64/dwmapi.dll"]
+            "AbioticFactor/Binaries/Win64/ue4ss/UE4SS.dll", "AbioticFactor/Binaries/Win64/dwmapi.dll",
+            # the old root (CRD-035): every zip now starts at Binaries / Content (LuciDin, 26 Nov, CRD-051)
+            "AbioticFactor/" + br.HUB_DST + "main.lua", "AbioticFactor/" + br.LOOKS_DST + "PortalHubLooks_P.pak",
+            br.HUB_DST + "config.example.lua.bak", br.HUB_DST + "config.lua.example"]
 for p in main_ok:
     check(br.allowed_main_path(p), "main allows: " + p)
 for p in main_bad:
@@ -116,7 +119,7 @@ editor_ok = [E + p for p in ["PortalHubConfig.bat", "PortalHubConfig/PortalHubCo
              "PortalHubConfig/_internal/icons/rise.png", "PortalHubConfig/_internal/previews/Niagara_Portal.png",
              "PortalHubConfig/_internal/assets/scientist.png", "tools/PortalHubConfig/PortalHubConfig.py", "tools/PortalHubConfig/preview.py",
              "tools/PortalHubConfig/icons/rise.png", "tools/PortalHubConfig/assets/scientist.png"]]
-check(br.EDITOR_DST == "AbioticFactor/Binaries/Win64/ue4ss/PortalHubConfig/", "the editor's one folder sits in ue4ss (LuciDin, 26 Nov)")
+check(br.EDITOR_DST == "Binaries/Win64/ue4ss/PortalHubConfig/", "the editor's one folder sits in ue4ss (LuciDin, 26 Nov), rooted at Binaries")
 editor_bad = [E + p for p in ["tools/PortalHubConfig/tests/test_gui.py", "tools/PortalHubConfig/tests/test_designer.py",
               "tools/PortalHubConfig/PortalHubConfig.ps1", "tools/PortalHubConfig/PortalHubConfig.spec", "tools/PortalHubConfig/__pycache__/x.pyc",
               "tools/PortalHubConfig/dist/PortalHubConfig/PortalHubConfig.exe", "README.md", "LICENSE.txt", "FILES.txt", "mods.txt"]] + [
@@ -177,7 +180,8 @@ check('os.path.join(gui_dir, "assets") + ";assets"' in bsrc, "the release exe bu
 bat = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", "build_exe.bat"), encoding="utf-8").read()
 check('set ASSETS=--add-data "assets;assets"' in bat and "%ASSETS%" in bat, "build_exe.bat adds assets\\ too")
 check(os.path.isfile(os.path.join(br.ROOT, "tools", "PortalHubConfig", "assets", "scientist.png")), "the scientist picture is in the editor's folder")
-check(br.HUB_FILES == ("main.lua", "slots.lua", "manual_exits.lua"), "the main zip ships main, slots and manual_exits only (no config.lua, no designs.lua)")
+check(br.HUB_FILES == ("main.lua", "slots.lua", "manual_exits.lua", "config.example.lua"),
+      "the main zip ships main, slots, manual_exits and config.example.lua (no config.lua, no designs.lua)")
 check(br.HUB_FILES[0] == "main.lua" and "designs.lua" not in br.HUB_FILES, "designs.lua is not shipped (LuciDin, 26 Nov); main.lua first: it alone is stripped")
 for n in br.PRESET_NAMES:   # with no designs.lua shipped, a preset may name only the game's own looks (a path starting with /)
     t = open(os.path.join(br.ROOT, "tools", "release", "presets", n), encoding="utf-8").read()
@@ -225,6 +229,78 @@ for n in sorted(os.listdir(pdir)):
     check(b"made by the author" in t.lower(), n + ": the header says the author made it")
 tmpl = open(os.path.join(br.ROOT, "mod", "PortalHub", "Scripts", "config.lua"), encoding="utf-8").read()
 check(not re.search(r'^\s*\{\s*slot\s*=', tmpl, re.M), "the main download's template config has no portals (blank)")
+
+# --- CRD-051: the shipped config.example.lua (all portals commented out, LuciDin 27 Nov)
+ex = open(os.path.join(br.ROOT, "mod", "PortalHub", "Scripts", "config.example.lua"), "rb").read()
+check(not ex.startswith(b"\xef\xbb\xbf") and b"\r" not in ex, "config.example.lua: no BOM, LF")
+ext = ex.decode("utf-8")
+check(not re.search(r'^\s*\{\s*slot\s*=', ext, re.M), "config.example.lua: every portal commented out (a fresh install stays blank)")
+check(not br.forced_completion_on(ext) and br.dev_key_problems(ext) == [], "config.example.lua: no forced completion, no key binds")
+check("completely optional (but highly recommended)" in ext, "config.example.lua: the config tool is completely optional (but highly recommended)")
+check(all(k in ext for k in ("slot", "destination", "design", "lightColor", "lightBrightness", "exits", "manualBuffs", "forceComplete",
+                             "humMode", "humFloor", "humManual", "mhe", "clientMode", "tracker", "hideEmitters", "worlds", "Preset")),
+      "config.example.lua: every key explained, the presets mentioned")
+with tempfile.TemporaryDirectory() as d:
+    for n in br.NEVER_PLAYERS:
+        br.put(d, br.HUB_DST + n, b"return {}\n")
+    pr = br.run_checks(d, [], lambda rel: True)
+    check(sum("never shipped" in p for p in pr) == 2, "run_checks refuses config.lua and designs.lua even if allowed")
+
+# --- CRD-051: the root, the names and the zip format (LuciDin, 26 Nov)
+for dst in (br.UE4SS_DST, br.HUB_DST, br.PRESETS_DST, br.EDITOR_DST, br.PAKS_DST, br.LOOKS_DST, br.TEASER_DST):
+    check(dst.startswith(("Binaries/", "Content/")) and "AbioticFactor" not in dst, "rooted at Binaries / Content: " + dst)
+check(br.HUB_DST == "Binaries/Win64/ue4ss/Mods/PortalHub/Scripts/" and br.PAKS_DST == "Content/Paks/~mods/", "the hub and pak folders")
+check(br.version_tag("1.0.0") == "V1" and br.version_tag("2.0.0") == "V2", "majors drop the trailing digits (LuciDin, 27 Nov)")
+check(br.version_tag("1.1.0") == "V1.1" and br.version_tag("1.12.0") == "V1.12", "subversions have one decimal place")
+check(raises(lambda: br.version_tag("1.0.1")) and raises(lambda: br.version_tag("1.0")), "a third digit (or a bad version) is refused")
+want = {"P.H.A.T. - Portal Hub Assignment Tool V1", "P.H.C.T. - Portal Hub Config Tool V1", "P.H.A.T. Custom World Demo V1",
+        "P.H.A.T. Preset 1 - Demo V1", "P.H.A.T. Preset 2 - Story V1", "P.H.A.T. Preset 3 - Builder Worlds V1",
+        "P.H.A.T. Preset 4 - Custom Worlds V1"}
+zn = br.zip_names("1.0.0")
+check(set(zn.values()) == want and len(zn) == 7, "exactly the author's seven zip names for 1.0.0")
+check(zn["main"] == "P.H.A.T. - Portal Hub Assignment Tool V1" and zn["editor"].startswith("P.H.C.T.") and zn["worlds"].endswith("Demo V1"),
+      "main, editor and worlds named as his")
+check(all(zn[p].startswith("P.H.A.T. Preset %d - " % (i + 1)) for i, p in enumerate(br.PRESET_NAMES)), "the presets in pack order")
+check(br.zip_names("1.1.0")["main"] == "P.H.A.T. - Portal Hub Assignment Tool V1.1", "a subversion's names")
+with tempfile.TemporaryDirectory() as d:
+    open(os.path.join(d, "P.H.A.T. Preset 2 - Story V1.zip"), "wb").close()
+    open(os.path.join(d, "PortalHubAssignmentToolV1.zip"), "wb").close()
+    check(br.existing_zips(d, zn.values()) == ["P.H.A.T. Preset 2 - Story V1.zip"], "existing_zips names only this build's own zips")
+bsrc = open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read()
+check("not WORKTREE and not a.replace" in bsrc and 'os.listdir(RELEASES)' not in bsrc,
+      "a build from HEAD never overwrites a zip in Releases/<VERSION> without --replace, and removes nothing else")
+# his hand-made main zip (26 Nov, c24f6b34): the same files staged give his entry order and format
+HIS_MAIN = ["Binaries/", "Binaries/Win64/", "Binaries/Win64/ue4ss/", "Binaries/Win64/ue4ss/Mods/", "Binaries/Win64/ue4ss/Mods/PortalHub/",
+            "Binaries/Win64/ue4ss/Mods/PortalHub/Scripts/", "Binaries/Win64/ue4ss/Mods/PortalHub/Scripts/main.lua",
+            "Binaries/Win64/ue4ss/Mods/PortalHub/Scripts/manual_exits.lua", "Binaries/Win64/ue4ss/Mods/PortalHub/Scripts/slots.lua",
+            "Content/", "Content/Paks/", "Content/Paks/~mods/", "Content/Paks/~mods/PortalHubLooks_P.pak",
+            "Content/Paks/~mods/PortalHubLooks_P.ucas", "Content/Paks/~mods/PortalHubLooks_P.utoc"]
+import zipfile  # noqa: E402
+with tempfile.TemporaryDirectory() as d:
+    st = os.path.join(d, "stage")
+    for n in HIS_MAIN:
+        if not n.endswith("/"):
+            br.put(st, n, b"x" * 50)
+    check([n for n, _ in br.zip_order(st)] == HIS_MAIN, "zip_order gives his main zip's entry order (folder by folder)")
+    # a folder holding files and subfolders (the editor's): its files first, then each subfolder in turn
+    st2 = os.path.join(d, "stage2")
+    for n in ("A/z.txt", "A/B/y.txt", "A/_c/x.txt", "A/V.txt"):
+        br.put(st2, n, b"1")
+    check([n for n, _ in br.zip_order(st2)] == ["A/", "A/V.txt", "A/z.txt", "A/B/", "A/B/y.txt", "A/_c/", "A/_c/x.txt"],
+          "zip_order: files (sorted) before subfolders (sorted), as the editor zip")
+    zp = os.path.join(d, "t.zip")
+    br.write_zip(zp, st, (2026, 11, 27, 15, 0, 0))
+    with zipfile.ZipFile(zp) as z:
+        il = z.infolist()
+        check([i.filename for i in il] == HIS_MAIN, "the zip holds his entries in his order")
+        check(all(i.create_version == 63 and i.extract_version == 20 and i.create_system == 0 for i in il), "zip format 6.3, extract 2.0")
+        dirs = [i for i in il if i.filename.endswith("/")]
+        files = [i for i in il if not i.filename.endswith("/")]
+        check(len(dirs) == 9 and all(i.external_attr == 0x10 and i.compress_type == 0 and i.file_size == 0 for i in dirs),
+              "folder entries present, flagged as folders (0x10), stored")
+        check(all(i.external_attr == 0x80 and i.compress_type == 8 for i in files), "files flagged 0x80, deflated")
+        check(all(i.date_time == (2026, 11, 27, 15, 0, 0) for i in il) and z.testzip() is None, "one date, the zip reads back clean")
+        check(all(i.is_dir() == i.filename.endswith("/") for i in il), "Python sees the folders as folders")
 
 # --- output folders (LuciDin, 26 Nov): the zips only, per version; test builds apart in testing; the work files stay in Release
 check(br.releases_dir(False) == os.path.join(br.ROOT, "Releases", br.VERSION), "a build from HEAD goes to Releases/<VERSION>")

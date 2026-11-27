@@ -3,6 +3,8 @@ Releases\<VERSION>\ at the repo root (a --worktree test build: Releases\testing\
 lists) stay in Release\. Both are git-ignored: never commit the output. The same zips go to Nexus and to the GitHub Release.
 
     python tools\release\build_release.py                  build from the files committed at HEAD
+    python tools\release\build_release.py --replace        the same, and replace zips of the same names already in Releases\<VERSION>\
+                                                           (without it a build from HEAD stops before building if any is there)
     python tools\release\build_release.py --final          the same, but refuse to build without the Nexus URL in the GUI
     python tools\release\build_release.py --reuse-gui      use tools\PortalHubConfig\dist\ instead of building the exe again
     python tools\release\build_release.py --worktree       TEST ONLY: read the working tree instead of HEAD (the files list says so; never upload)
@@ -12,27 +14,32 @@ main.lua, and an uncommitted file must never reach players. The working-tree cop
 
 The downloads (LuciDin, 14-15 November: the main mod is one download, the editor's exe stays out of it because of Nexus's rules on .exe
 files, World A-D is a download of its own and stays inside Pack 4 too). Each has its own allowlist; UE4SS is never bundled (its Nexus
-page, mods/35, is linked in the player README). Layout (LuciDin, 26 November): every zip's root is AbioticFactor\, so one unzip into the
-game's top folder installs it; no README, LICENSE or FILES.txt inside (they live on GitHub; the files lists stay in the work area
-Release\); never a mods.txt, mods.json or enabled.txt (they would overwrite the player's own).
-  (a) PortalHub-<VERSION>.zip, the main mod, blank: no portals of its own (LuciDin, CRD-031):
-        AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\
+page, mods/35, is linked in the player README). Layout (LuciDin, 26 November, CRD-051): every zip's root holds Binaries\ and / or
+Content\, the level inside <game>\AbioticFactor\, so Vortex deploys it (as its ue4sscombo type, adding the mods.txt line itself) and a
+manual install is one unzip into <game>\AbioticFactor\; no README, LICENSE or FILES.txt inside (they live on GitHub; the files lists stay
+in the work area Release\); never a mods.txt, mods.json or enabled.txt (they would overwrite the player's own).
+Names (LuciDin, 26 Nov): zip_names(); "V1" is the version (version_tag: majors drop the trailing digits, subversions have one decimal
+place, LuciDin 27 Nov). Format: his hand-made main zip's (write_zip): a folder entry for every folder, folder by folder, version 6.3.
+  (a) P.H.A.T. - Portal Hub Assignment Tool V1.zip, the main mod, blank: no portals of its own (LuciDin, CRD-031):
+        Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\
             main.lua            the repo's, with DEV_KEYS = false and the dev-key block removed (packaged copy only)
             slots.lua, manual_exits.lua (the author's MHEs, one per world)
+            config.example.lua  the commented guide for setting portals up by hand (LuciDin, 26 Nov, CRD-051); the hub reads it while
+                                there is no config.lua, and as shipped it adds no portals
             no config.lua: the hub starts with no portals and the editor makes it on its first save (LuciDin, 26 Nov)
             no designs.lua: players make their own designs (LuciDin, 26 Nov); the editor creates the file on its first save
-        AbioticFactor\Content\Paks\~mods\PortalHubLooks_P.pak/.ucas/.utoc   the Portal Hub's own content pak set (all three, always
-                                together), from World Projects\Builds at HEAD.  No .exe.
-  (b) PortalHub-<VERSION>-Config-Editor.zip, one folder AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\:
+        Content\Paks\~mods\PortalHubLooks_P.pak/.ucas/.utoc   the Portal Hub's own content pak set (all three, always together),
+                                from World Projects\Builds at HEAD.  No .exe.
+  (b) P.H.C.T. - Portal Hub Config Tool V1.zip, one folder Binaries\Win64\ue4ss\PortalHubConfig\:
         PortalHubConfig.bat     starts it
         PortalHubConfig\        the config editor (one-folder exe, unsigned), built here by PyInstaller from HEAD's sources, with the
                                 stills (previews\) and the scientist picture (assets\) bundled: the build checks both are in
         tools\PortalHubConfig\  the editor's Python source and icons (no tests, no second copy of previews\: LuciDin, 26 Nov), the .bat's
                                 fallback
-  (c) PortalHub-<VERSION>-World-A-D.zip: the four 2.0 teaser worlds, four separate pak sets,
-        AbioticFactor\Content\Paks\~mods\World[A-D]_P.pak/.ucas/.utoc
-  (d) one optional download per preset pack committed in tools\release\presets\ (PortalHub-<VERSION>-Pack1-Demo.zip ...):
-        AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Presets\<pack>.lua   the author's preset (never over the player's config.lua)
+  (c) P.H.A.T. Custom World Demo V1.zip: the four 2.0 teaser worlds, four separate pak sets,
+        Content\Paks\~mods\World[A-D]_P.pak/.ucas/.utoc
+  (d) one optional download per preset pack committed in tools\release\presets\ (P.H.A.T. Preset 1 - Demo V1.zip ...):
+        Binaries\Win64\ue4ss\Mods\PortalHub\Presets\<pack>.lua   the author's preset (never over the player's config.lua)
         Pack 4 (custom worlds) also carries the World A-D pak sets, the same files as (c)
 Never shipped: the lab, CordonaProbe, PortalLogger, PortalPoC, the test mods, the cheat / item-spawner mods, UE4SS, anything private
 ("Cordona Local Patches") or third-party (External Mods). The checks below refuse a build that has any of them.
@@ -53,6 +60,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import zipfile
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -70,17 +78,19 @@ def releases_dir(worktree):
 
 
 RELEASES = releases_dir(False)       # set again in main() for a test build
-UE4SS_DST = "AbioticFactor/Binaries/Win64/ue4ss/"
+UE4SS_DST = "Binaries/Win64/ue4ss/"     # every zip is rooted at Binaries\ / Content\, inside <game>\AbioticFactor\ (CRD-051)
 HUB_DST = UE4SS_DST + "Mods/PortalHub/Scripts/"
 PRESETS_DST = UE4SS_DST + "Mods/PortalHub/Presets/"          # the packs' presets, beside Scripts (LuciDin, 26 Nov)
 EDITOR_DST = UE4SS_DST + "PortalHubConfig/"                 # the editor's one folder (LuciDin, 26 Nov)
-PAKS_DST = "AbioticFactor/Content/Paks/~mods/"
+PAKS_DST = "Content/Paks/~mods/"
 TEASER_DST = PAKS_DST                                  # the World A-D download and Pack 4 (CRD-031)
 # designs.lua is NOT shipped (LuciDin, 26 Nov: "The user will need to make their own"): the hub runs without it and the editor makes it
 # on the first save, and leaving it out means an upgrade never overwrites a player's own designs.
 # config.lua is NOT shipped either (LuciDin, 26 Nov: "Hub makes it when missing"): the hub starts with no portals without it, the
-# editor makes it on its first save, and an upgrade never overwrites the player's portals.
-HUB_FILES = ("main.lua", "slots.lua", "manual_exits.lua")
+# editor makes it on its first save, and an upgrade never overwrites the player's portals. config.example.lua IS shipped (LuciDin,
+# 26 Nov, CRD-051): the commented guide for setting portals up by hand, every portal commented out.
+HUB_FILES = ("main.lua", "slots.lua", "manual_exits.lua", "config.example.lua")
+NEVER_PLAYERS = ("config.lua", "designs.lua")     # the player's own files: refused in every zip
 # The Portal Hub's own content pak set (CRD-043 / CRD-044): one set of three files, committed in World Projects/Builds (LuciDin, 15 Nov:
 # "Commit it"), shipped in the main download's ~mods folder.
 LOOKS_SRC = "World Projects/Builds/"
@@ -90,7 +100,7 @@ LOOKS_FILES = ("PortalHubLooks_P.pak", "PortalHubLooks_P.ucas", "PortalHubLooks_
 WORLDS = "ABCD"
 PAK_EXTS = ("pak", "ucas", "utoc")
 WORLD_FILES = tuple("World%s_P.%s" % (w, e) for w in WORLDS for e in PAK_EXTS)
-# The downloads besides the main one and the packs: zip suffix, folder title.
+# The downloads besides the main one and the packs: staging-folder suffix, title (the zip names: zip_names()).
 EDITOR = ("Config-Editor", "Config Editor")
 WORLDS_DL = ("World-A-D", "World A-D")
 # The author's preset packs (CRD-031, LuciDin 13 November 2026): one optional download each, built for every pack committed in
@@ -103,6 +113,32 @@ PACKS = [   # preset file, zip suffix, folder title
     ("pack4-custom-worlds.lua", "Pack4-Custom-Worlds", "Pack 4 - Custom Worlds"),
 ]
 PRESET_NAMES = tuple(p[0] for p in PACKS)
+# The zip names (LuciDin, 26 Nov ~20:45), "V1" standing for version_tag(VERSION). P.H.A.T. = Portal Hub Assignment Tool (the mod),
+# P.H.C.T. = Portal Hub Config Tool (the editor).
+PACK_ZIP_TITLES = {"pack1-demo.lua": "Preset 1 - Demo", "pack2-story.lua": "Preset 2 - Story",
+                   "pack3-builder-worlds.lua": "Preset 3 - Builder Worlds", "pack4-custom-worlds.lua": "Preset 4 - Custom Worlds"}
+
+
+def version_tag(version):
+    """The version as the zip names carry it (LuciDin, 27 Nov: "Major releases drop the trailing digits, subversions will exist in one
+    decimal place"): 1.0.0 -> V1, 1.1.0 -> V1.1, 2.0.0 -> V2. A third digit other than 0 has no place in that scheme: refused."""
+    m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
+    if not m:
+        raise ValueError("VERSION must be major.minor.patch, not %r" % version)
+    major, minor, patch = (int(x) for x in m.groups())
+    if patch:
+        raise ValueError("VERSION %s: the zip names have one decimal place at most (LuciDin, 27 Nov); ask him how to name it" % version)
+    return "V%d" % major if minor == 0 else "V%d.%d" % (major, minor)
+
+
+def zip_names(version):
+    """{download: zip file name without .zip} for this version: "main", "editor", "worlds" and each preset's file name."""
+    v = version_tag(version)
+    names = {"main": "P.H.A.T. - Portal Hub Assignment Tool " + v, "editor": "P.H.C.T. - Portal Hub Config Tool " + v,
+             "worlds": "P.H.A.T. Custom World Demo " + v}
+    for preset, title in PACK_ZIP_TITLES.items():
+        names[preset] = "P.H.A.T. %s %s" % (title, v)
+    return names
 REQUIRED_PRESET = PRESET_NAMES[0]
 TEASER_PACK = PRESET_NAMES[3]
 PRIVATE_NAMES = ["Cordona Local Patches"]
@@ -211,7 +247,8 @@ def _rel(rel):
 
 
 def allowed_main_path(rel):
-    """(a) the main mod: the hub's four scripts (no designs.lua) and the content pak set. Nothing else (no exe, no editor, no worlds, no presets)."""
+    """(a) the main mod: the hub's scripts with config.example.lua (no config.lua, no designs.lua) and the content pak set. Nothing else
+    (no exe, no editor, no worlds, no presets)."""
     rel = _rel(rel)
     return rel in [HUB_DST + f for f in HUB_FILES] or rel in [LOOKS_DST + f for f in LOOKS_FILES]
 
@@ -334,7 +371,7 @@ def run_checks(stage, names, allowed):
             rel = os.path.relpath(full, stage).replace(os.sep, "/")
             if not allowed(rel):
                 problems.append("not on the allowlist: " + rel)
-            if fn.lower() in NEVER_SHIPPED:
+            if fn.lower() in NEVER_SHIPPED or fn.lower() in NEVER_PLAYERS:
                 problems.append("never shipped (it would overwrite the player's own): " + rel)
             with open(full, "rb") as f:
                 data = f.read()
@@ -348,7 +385,8 @@ def run_checks(stage, names, allowed):
 
 
 def new_stage(suffix, title=None):
-    """A clean staging folder Release\\stage[-<suffix>]\\, which is the zip's root (it holds AbioticFactor\\); returns (root, stage), the same."""
+    """A clean staging folder Release\\stage[-<suffix>]\\, which is the zip's root (it holds Binaries\\ and / or Content\\); returns
+    (root, stage), the same."""
     root = os.path.join(OUT, "stage" + ("-" + suffix if suffix else ""))
     if os.path.isdir(root):
         shutil.rmtree(root)
@@ -405,7 +443,7 @@ def build_main(names, head):
     for k in binds:
         label, what, game = KNOWN_BINDS[k]
         print("  %-9s %s | game default: %s" % (label, what, game))
-    return write_package(root, stage, "PortalHub-" + VERSION, "Portal Hub " + VERSION, names, head)
+    return write_package(root, stage, zip_names(VERSION)["main"], "Portal Hub " + VERSION, names, head)
 
 
 def build_editor(names, head, final, reuse_gui):
@@ -444,7 +482,7 @@ def build_editor(names, head, final, reuse_gui):
         shutil.rmtree(tmp, ignore_errors=True)
     put(stage, EDITOR_DST + "PortalHubConfig.bat", committed("PortalHubConfig.bat"))
     refuse("config editor", run_checks(stage, names, allowed_editor_path))
-    return write_package(root, stage, "PortalHub-%s-%s" % (VERSION, EDITOR[0]), "Portal Hub %s, %s" % (VERSION, EDITOR[1]), names, head)
+    return write_package(root, stage, zip_names(VERSION)["editor"], "Portal Hub %s, %s" % (VERSION, EDITOR[1]), names, head)
 
 
 def build_worlds(names, head):
@@ -452,7 +490,7 @@ def build_worlds(names, head):
     root, stage = new_stage(*WORLDS_DL)
     put_world_paks(stage)
     refuse(WORLDS_DL[1], run_checks(stage, names, allowed_worlds_path))
-    return write_package(root, stage, "PortalHub-%s-%s" % (VERSION, WORLDS_DL[0]), "Portal Hub %s, %s" % (VERSION, WORLDS_DL[1]), names, head)
+    return write_package(root, stage, zip_names(VERSION)["worlds"], "Portal Hub %s, %s" % (VERSION, WORLDS_DL[1]), names, head)
 
 
 def build_pack(preset, suffix, title, names, head):
@@ -468,7 +506,7 @@ def build_pack(preset, suffix, title, names, head):
         if forced_completion_on(f.read()):        # forced completion is off unless a config turns it on (CRD-040): say so for a preset
             print("NOTE: %s turns forced completion on for a portal (players who use it get it on)" % preset)
     refuse(title, problems)
-    return write_package(root, stage, "PortalHub-%s-%s" % (VERSION, suffix), "Portal Hub %s, %s" % (VERSION, title), names, head)
+    return write_package(root, stage, zip_names(VERSION)[preset], "Portal Hub %s, %s" % (VERSION, title), names, head)
 
 
 def main():
@@ -476,6 +514,7 @@ def main():
     ap.add_argument("--final", action="store_true", help="refuse to build while the GUI's Portal Hub Nexus URL is empty")
     ap.add_argument("--reuse-gui", action="store_true", help="use tools/PortalHubConfig/dist instead of building the exe")
     ap.add_argument("--worktree", action="store_true", help="TEST ONLY: read the working tree instead of HEAD")
+    ap.add_argument("--replace", action="store_true", help="replace zips of the same names already in Releases/<VERSION>")
     a = ap.parse_args()
     global WORKTREE
     WORKTREE = a.worktree
@@ -493,9 +532,13 @@ def main():
     global RELEASES
     RELEASES = releases_dir(WORKTREE)
     os.makedirs(RELEASES, exist_ok=True)
-    for fn in os.listdir(RELEASES):      # the folder holds only this build's downloads: drop the builder's older ones of this version
-        if fn.startswith("PortalHub-" + VERSION) and fn.endswith(".zip"):
-            os.remove(os.path.join(RELEASES, fn))
+    clash = existing_zips(RELEASES, zip_names(VERSION).values())
+    if clash and not WORKTREE and not a.replace:
+        # Releases\<VERSION> may hold zips made or checked by hand (LuciDin, CRD-029): never overwritten without --replace
+        sys.exit("BUILD REFUSED: %s already holds %s; build into Releases\\testing (--worktree) or pass --replace once the author says"
+                 % (RELEASES, ", ".join(clash)))
+    for fn in clash:                     # a test build, or --replace: only the zips of this build's own names are replaced
+        os.remove(os.path.join(RELEASES, fn))
 
     names = forbidden_names()
     built = [build_main(names, head), build_editor(names, head, a.final, a.reuse_gui), build_worlds(names, head)]
@@ -508,12 +551,64 @@ def main():
           (len(names), "read" if os.path.isdir(os.path.join(ROOT, "External Mods")) else "NOT FOUND (only the private name was checked)"))
     print("\nThe downloads (the same files for Nexus and the GitHub Release), commit %s:" % head)
     for zname, nfiles, size, sha in built:
-        print("  %-42s %4d files  %9d bytes  SHA-1 %s" % (zname, nfiles, size, sha))
+        print("  %-48s %4d files  %9d bytes  SHA-1 %s" % (zname, nfiles, size, sha))
+
+
+def existing_zips(folder, names):
+    """The zips of these names (without .zip) already in folder."""
+    return sorted(n + ".zip" for n in names if os.path.isfile(os.path.join(folder, n + ".zip")))
+
+
+ZIP_CREATE_VERSION = 63          # "made by" zip format 6.3 with Windows attributes, as the author's hand-made main zip (26 Nov)
+ZIP_EXTRACT_VERSION = 20
+ATTR_FOLDER = 0x10               # FILE_ATTRIBUTE_DIRECTORY
+ATTR_FILE = 0x80                 # FILE_ATTRIBUTE_NORMAL, as in his zip
+
+
+def zip_order(stage):
+    """(zip name, file path or None for a folder) for everything under stage, in his zip's order: folder by folder from the top, each
+    folder's own files first (sorted), then its subfolders (sorted), each subfolder's entry followed by its contents the same way."""
+    out = []
+
+    def walk(d, prefix):
+        entries = os.listdir(d)
+        out.extend((prefix + f, os.path.join(d, f)) for f in sorted(e for e in entries if os.path.isfile(os.path.join(d, e))))
+        for sub in sorted(e for e in entries if os.path.isdir(os.path.join(d, e))):
+            out.append((prefix + sub + "/", None))
+            walk(os.path.join(d, sub), prefix + sub + "/")
+    walk(stage, "")
+    return out
+
+
+def write_zip(zpath, stage, when):
+    """The zip of stage in the author's format: a folder entry (stored, attribute 0x10) for every folder, files deflated (0x80), made-by
+    version 6.3, extract version 2.0, every entry dated `when` (the commit's time, so a rebuild of one commit gives the same entries)."""
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, full in zip_order(stage):
+            zi = zipfile.ZipInfo(name, when)
+            zi.create_system = 0
+            zi.create_version = ZIP_CREATE_VERSION
+            zi.extract_version = ZIP_EXTRACT_VERSION
+            if full is None:
+                zi.external_attr = ATTR_FOLDER
+                zi.compress_type = zipfile.ZIP_STORED
+                z.writestr(zi, b"")
+            else:
+                zi.external_attr = ATTR_FILE
+                zi.compress_type = zipfile.ZIP_DEFLATED
+                with open(full, "rb") as f:
+                    z.writestr(zi, f.read())
+
+
+def commit_time():
+    """HEAD's commit time (local) as a zip date; a --worktree build uses it too."""
+    t = time.localtime(int(git("log", "-1", "--format=%ct", "HEAD")))
+    return (max(t.tm_year, 1980), t.tm_mon, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec)
 
 
 def write_package(stage_root, stage, name, label, names, head):
-    """<name>-files.txt in OUT, the work area (path, size, SHA-1; not inside it: LuciDin, 26 Nov), then <name>.zip in OUT with the stage as its
-    root (AbioticFactor at the top), scanned once more for forbidden names.
+    """<name>-files.txt in OUT, the work area (path, size, SHA-1; not inside it: LuciDin, 26 Nov), then <name>.zip in RELEASES with the
+    stage as its root (Binaries / Content at the top, in the author's zip format), scanned once more for forbidden names.
     Returns (zip name, files in it, size in bytes, SHA-1)."""
     listing = []
     for d, _, files in os.walk(stage):
@@ -530,11 +625,7 @@ def write_package(stage_root, stage, name, label, names, head):
     zpath = os.path.join(RELEASES, name + ".zip")
     if os.path.exists(zpath):
         os.remove(zpath)
-    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
-        for d, _, files in os.walk(stage):
-            for fn in sorted(files):
-                full = os.path.join(d, fn)
-                z.write(full, os.path.relpath(full, stage_root).replace(os.sep, "/"))
+    write_zip(zpath, stage_root, commit_time())
     with open(zpath, "rb") as f:
         zdata = f.read()
     if find_names(zdata, names):
