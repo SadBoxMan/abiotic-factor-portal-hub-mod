@@ -11,22 +11,38 @@ local Slots = require("slots")
 -- the editor saved after the game started is used at the next Restart All Mods. The main download ships none (LuciDin, 26 Nov: an upgrade
 -- must never overwrite the player's portals): a missing file means no hub portals yet (logged once, at the end of this file), and the
 -- editor creates it on its first save. A config.lua that is there but broken still stops the mod with its error, so a typo is never hidden.
-local Config, CONFIG_MISSING = nil, false
+-- With no config.lua, the hub reads config.example.lua beside it (shipped in the main download for setting portals up by hand; LuciDin,
+-- 26 Nov, CRD-051), the same guarded way: a broken example errors like a broken config. As shipped, its portals are all commented out.
+local Config, CONFIG_MISSING, CONFIG_FROM = nil, false, "config.lua"
 do
-    local f = io.open(rawget(_G, "PORTALHUB_CONFIG_PATH") or "ue4ss/Mods/PortalHub/Scripts/config.lua", "rb")   -- relative to UE4SS's folder
-    if f then
+    local function read_lua(path, label)       -- nil if the file can't be opened; the table it returns, or an error naming the file
+        local f = path and io.open(path, "rb")
+        if not f then return nil end
         local text = f:read("*a")
         f:close()
         if text:sub(1, 3) == "\239\187\191" then text = text:sub(4) end      -- a BOM (an editor that adds one) would break load()
-        local chunk, err = load(text, "=config.lua")
-        if not chunk then error("config.lua: " .. tostring(err), 0) end
-        Config = chunk()
-    else
+        local chunk, err = load(text, "=" .. label)
+        if not chunk then error(label .. ": " .. tostring(err), 0) end
+        local t = chunk()
+        if type(t) ~= "table" then error(label .. " did not return a table", 0) end
+        return t
+    end
+    local path = rawget(_G, "PORTALHUB_CONFIG_PATH") or "ue4ss/Mods/PortalHub/Scripts/config.lua"     -- relative to UE4SS's folder
+    Config = read_lua(path, "config.lua")
+    if not Config then
         package.loaded["config"] = nil
         local ok, r = pcall(require, "config")
         if ok then Config = r
-        elseif tostring(r):find("module 'config' not found", 1, true) then Config, CONFIG_MISSING = {}, true
-        else error(r, 0) end
+        elseif not tostring(r):find("module 'config' not found", 1, true) then error(r, 0) end
+    end
+    if Config == nil then
+        local example = rawget(_G, "PORTALHUB_CONFIG_EXAMPLE_PATH") or (path:gsub("config%.lua$", "config.example.lua"))
+        Config = read_lua(example, "config.example.lua")
+        if not Config and package.searchpath then                          -- the path above is relative: try beside slots.lua as well
+            local slots = package.searchpath("slots", package.path)
+            if slots then Config = read_lua(slots:gsub("slots%.lua$", "config.example.lua"), "config.example.lua") end
+        end
+        if Config then CONFIG_FROM = "config.example.lua" else Config, CONFIG_MISSING = {}, true end
     end
     if type(Config) ~= "table" then error("config.lua did not return a table", 0) end
 end
@@ -3164,6 +3180,9 @@ end
 resolve_worlds()
 resolve_config()
 if CONFIG_MISSING then log("no config.lua yet, so no hub portals: the config editor creates it on its first save (then restart the game)") end
+if CONFIG_FROM == "config.example.lua" then
+    log("no config.lua yet: using config.example.lua (as shipped it adds no portals; copy it to config.lua and edit it, or save once in the config editor)")
+end
 log(#state.entries .. " portal(s) configured, " .. Designs.count .. " saved design(s) in designs.lua")
 log(CLIENT_MODE and "client mode: on (in someone else's game this hub stands down; clientMode = false in config.lua turns it off)"
     or "client mode: OFF (clientMode = false in config.lua): in someone else's game this hub also spawns its own portals")

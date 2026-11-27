@@ -20,6 +20,7 @@ LUA_RESERVED = {
 }
 NAME_RX = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 NUMBER_RX = re.compile(r"-?(?:0[xX][0-9a-fA-F]+|\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)")
+EXAMPLE_NAME = "config.example.lua"     # shipped beside main.lua for setting portals up by hand (CRD-051); never written here
 HEADER = "-- Portal Hub configuration. Edit this file, or use PortalHubConfig.bat. Restart the game to apply (Restart All Mods: a quick try only).\n\nreturn {\n}\n"
 
 
@@ -427,18 +428,41 @@ class World:
         return (self.id, self.asset, self.cls, self.level, list(self.origin), None if self.arrive is None else list(self.arrive))
 
 
+def _read_text(path):
+    with open(path, "rb") as f:
+        raw = f.read()
+    if raw.startswith(b"\xef\xbb\xbf"):
+        raw = raw[3:]                            # a BOM is dropped on the next save (the hub's Lua won't take one)
+    return raw.decode("utf-8")
+
+
+def is_example(path):
+    return bool(path) and os.path.basename(path).lower() == EXAMPLE_NAME
+
+
 class HubConfig:
+    """config.lua. With no config.lua yet, the editor starts from config.example.lua beside it when there is one (the main download's
+    commented guide, which the hub also reads while config.lua is missing: CRD-051), else from HEADER. Either way it saves to config.lua
+    and never writes config.example.lua; a path naming the example opens (and saves) the config.lua beside it."""
+
     def __init__(self, path=None, text=None):
+        if is_example(path):
+            path = os.path.join(os.path.dirname(path), "config.lua")
         self.path = path
+        self.from_example = None                 # the example this config started from (no config.lua yet)
         if text is None:
             if path and os.path.exists(path):
-                with open(path, "rb") as f:
-                    raw = f.read()
-                if raw.startswith(b"\xef\xbb\xbf"):
-                    raw = raw[3:]                    # a BOM is dropped on the next save (the hub's Lua won't take one)
-                text = raw.decode("utf-8")
+                text = _read_text(path)
             else:
                 text = HEADER
+                example = os.path.join(os.path.dirname(path), EXAMPLE_NAME) if path else None
+                if example and os.path.isfile(example):
+                    try:
+                        ex = _read_text(example)
+                        Parser(ex).find_return_table()
+                        text, self.from_example = ex, example
+                    except (OSError, UnicodeDecodeError, LuaError):
+                        pass                     # a broken example: start from the template (the hub reports the example's error)
         self.text = text
         self.root = Parser(text).find_return_table()
         self._read()
@@ -834,6 +858,8 @@ class HubConfig:
     def save(self, path=None):
         """Check the new text reads back, keep the old file as .bak, then write UTF-8 without a BOM."""
         path = path or self.path
+        if is_example(path):
+            raise OSError("the config editor never writes config.example.lua; it saves config.lua")
         text = self.render()
         Parser(text).find_return_table()         # never replace a good file with one that won't parse
         data = text.encode("utf-8")

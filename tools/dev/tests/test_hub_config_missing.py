@@ -2,6 +2,7 @@
 # portals). A missing file means an empty config, one log line and no hub portals; the editor creates it on its first save. The file is
 # read directly (like manual_exits.lua), so one saved after the game started is used at the next start (a fresh Lua state here); a broken
 # config.lua still stops the mod with its error; require is the fallback when the file can't be opened.
+# With no config.lua, config.example.lua beside it is read the same guarded way (CRD-051; shipped with every portal commented out).
 #   python test_hub_config_missing.py [path to a main.lua, default the repo's]
 import sys, os, tempfile, shutil
 sys.path.insert(0, os.path.join(os.environ.get("TEMP", ""), "pylib"))   # lupa fallback (pip install --target %TEMP%\pylib lupa)
@@ -105,6 +106,69 @@ try:
     if detail is None:
         check("no config.lua: NUMPAD 1 reached spawn_all and spawned no hub portal",
               L.eval("count_log('spawn_all: starting')") == 1 and L.eval("count_log('configured portal(s) spawned')") == 0)
+
+    # 8. config.example.lua (CRD-051, LuciDin 26 Nov): with no config.lua the hub reads the example beside it, the same guarded way
+    example = os.path.join(scripts, "config.example.lua")
+    with open(os.path.join(HUB, "config.example.lua"), "rb") as f:
+        shipped = f.read()
+    with open(example, "wb") as f:
+        f.write(shipped)
+    L, err = run(scripts, cfg)
+    check("the shipped example: the hub loads without an error", err is None, err)
+    if err is None:
+        check("the shipped example: one log line says it is used", L.eval("count_log('using config.example.lua')") == 1)
+        check("the shipped example: all commented out, so 0 portals", L.eval("count_log('0 portal(s) configured')") == 1)
+        check("the shipped example: no 'no hub portals' line and no config complaint",
+              L.eval("count_log('no config.lua yet, so no hub portals')") == 0 and L.eval("count_log('config entry')") == 0
+              and L.eval("count_log('config:')") == 0)
+
+    # 9. the example's own commented portals, uncommented: all four are configured, none skipped
+    text = shipped.decode("utf-8")
+    lines = text.split("\n")
+    start = next(i for i, l in enumerate(lines) if l.startswith("    -- Your portals"))
+    entries = []
+    for l in lines[start + 1:]:
+        if not l.startswith("    --  "):
+            break
+        entries.append("        " + l[len("    --"):].strip())
+    on = text.replace("    portals = {\n    },", "    portals = {\n" + "\n".join(entries) + "\n    },")
+    with open(example, "w", encoding="utf-8", newline="\n") as f:
+        f.write(on)
+    L, err = run(scripts, cfg)
+    check("the example uncommented: loads", err is None, err)
+    if err is None:
+        check("the example uncommented: its 4 portals are configured", L.eval("count_log('4 portal(s) configured')") == 1)
+        check("the example uncommented: no entry skipped", L.eval("count_log('skipped')") == 0)
+
+    # 10. config.lua wins over the example
+    with open(cfg, "w", encoding="utf-8", newline="\n") as f:
+        f.write(ONE_PORTAL)
+    L, err = run(scripts, cfg)
+    check("config.lua there: it wins over the example", err is None and L.eval("count_log('1 portal(s) configured')") == 1
+          and L.eval("count_log('config.example.lua')") == 0, err)
+    os.remove(cfg)
+
+    # 11. a broken example errors like a broken config, naming the example
+    with open(example, "w", encoding="utf-8") as f:
+        f.write("return { portals = { { slot = \"A-3\", destination = } }\n")
+    L, err = run(scripts, cfg)
+    check("a broken example errors, naming config.example.lua", err is not None and "config.example.lua" in err, err)
+    with open(example, "w", encoding="utf-8") as f:
+        f.write("return 42\n")
+    L, err = run(scripts, cfg)
+    check("an example that returns no table errors", err is not None and "config.example.lua did not return a table" in err, err)
+
+    # 12. the configured path can't be opened (another working folder): the example is found beside slots.lua
+    with open(example, "w", encoding="utf-8", newline="\n") as f:
+        f.write(ONE_PORTAL)
+    L, err = run(scripts, os.path.join(tmp, "elsewhere", "config.lua"))
+    check("fallback: the example beside slots.lua is used", err is None and L.eval("count_log('1 portal(s) configured')") == 1
+          and L.eval("count_log('using config.example.lua')") == 1, err)
+
+    # 13. the hub never writes either file
+    with open(example, "rb") as f:
+        check("the hub never writes the example", f.read() == ONE_PORTAL.encode())
+    check("the hub never creates config.lua", not os.path.exists(cfg))
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

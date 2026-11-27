@@ -183,6 +183,68 @@ def run(base):
     check(os.path.isfile(r.config_path) and ic.check_install(g).optional_missing == ["designs.lua"], "fresh install: the first save makes config.lua")
     check(luaconfig.HubConfig(r.config_path).portals == {}, "fresh install: the saved config.lua reads back")
 
+    # ---- a fresh install from the 1.0 zip with config.example.lua (CRD-051, LuciDin 26 Nov): the editor starts from the example,
+    # saves config.lua and never writes the example
+    _, g = make_install(base, "fresh-example", scripts=ic.HUB_SCRIPTS + ("config.example.lua",))
+    r = ic.check_install(g)
+    check(r.state == "ok" and r.optional_missing == ["config.lua", "designs.lua"], f"example shipped: install ok, config.lua still to make ({r.text()})")
+    example = os.path.join(os.path.dirname(r.config_path), "config.example.lua")
+    with open(example, "rb") as f:
+        example_bytes = f.read()
+    hc = luaconfig.HubConfig(r.config_path)
+    check(hc.from_example and os.path.samefile(hc.from_example, example), "example shipped: the editor opens it as its starting point")
+    check(hc.text == example_bytes.decode("utf-8") and hc.portals == {}, "example shipped: its text, all portals commented out")
+    check(os.path.normcase(hc.path) == os.path.normcase(r.config_path), "example shipped: the editor still saves to config.lua")
+    hc.save()
+    with open(example, "rb") as f:
+        check(f.read() == example_bytes, "first save: config.example.lua is untouched")
+    check(not os.path.exists(example + ".bak"), "first save: no backup of the example either")
+    with open(r.config_path, "rb") as f:
+        check(f.read() == example_bytes, "first save: config.lua holds the example's text (its comments guide by-hand edits)")
+    hc2 = luaconfig.HubConfig(r.config_path)
+    check(hc2.from_example is None, "after the first save the editor opens config.lua, not the example")
+    hx = luaconfig.HubConfig(example)
+    check(os.path.normcase(hx.path) == os.path.normcase(r.config_path), "a path naming the example opens the config.lua beside it")
+    try:
+        hx.save(example)
+        check(False, "save to config.example.lua is refused")
+    except OSError:
+        check(True, "save to config.example.lua is refused")
+    with open(example, "rb") as f:
+        check(f.read() == example_bytes, "after the refused save the example is still untouched")
+    # a player who filled in the example by hand: the editor shows those portals, and the first save keeps them in config.lua
+    os.remove(r.config_path)
+    filled = example_bytes.decode("utf-8").replace(
+        "    portals = {\n    },", '    portals = {\n        { slot = "A-3", name = "Flathill", destination = "fog_start", exits = "manual" },\n    },')
+    check(filled != example_bytes.decode("utf-8"), "test setup: the example's portals table found")
+    write(example, filled)
+    hc = luaconfig.HubConfig(r.config_path)
+    check(list(hc.portals) == ["A-3"] and hc.portals["A-3"].destination == "fog_start", "a by-hand example: the editor shows its portal")
+    hc.save()
+    check([p.destination for p in luaconfig.HubConfig(r.config_path).portals.values()] == ["fog_start"], "a by-hand example: kept in config.lua")
+    # a broken example: the editor falls back to its template (the hub reports the example's own error)
+    os.remove(r.config_path)
+    write(example, "return { portals = { { slot = \"A-3\", destination = } }\n")
+    hc = luaconfig.HubConfig(r.config_path)
+    check(hc.from_example is None and hc.portals == {}, "a broken example: the editor opens its template instead")
+    # the repo's example: every portal example in it reads in the editor once uncommented
+    with open(os.path.join(TEMPLATE_DIR, "config.example.lua"), encoding="utf-8") as f:
+        text = f.read()
+    check(not text.startswith("﻿") and "\r" not in text, "the repo's example: no BOM, LF")
+    hc = luaconfig.HubConfig(text=text)
+    check(hc.portals == {} and hc.worlds == [], "the repo's example: no portals or worlds as shipped")
+    lines = text.split("\n")
+    start = next(i for i, l in enumerate(lines) if l.startswith("    -- Your portals"))
+    entries = []
+    for l in lines[start + 1:]:
+        if not l.startswith("    --  "):
+            break
+        entries.append("        " + l[len("    --"):].strip())
+    body = "\n".join(entries)
+    on = text.replace("    portals = {\n    },", "    portals = {\n" + body + "\n    },")
+    hc = luaconfig.HubConfig(text=on)
+    check(sorted(hc.portals) == ["A-3", "A-4", "B-1", "C-1"], f"the repo's example uncommented: its 4 portals read ({sorted(hc.portals)})")
+
     # ---- a script missing
     _, g = make_install(base, "nomhe", scripts=("main.lua", "config.lua", "slots.lua"))
     r = ic.check_install(g)
