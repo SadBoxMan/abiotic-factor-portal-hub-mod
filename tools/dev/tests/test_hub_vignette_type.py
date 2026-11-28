@@ -101,9 +101,9 @@ logs = [g.LOGS[i] for i in range(1, len(g.LOGS) + 1)]
 check('CRD-052: completed logged when the flag is set', any('completed: portal sickness lifted for good' in l for l in logs),
       [l for l in logs if 'completed' in l])
 L.execute("SET_FLAGS['%s'] = nil" % flag); tick(5)
-shown = [lua('SHOWN[%d]' % i) for i in range(1, lua('#SHOWN') + 1)]
-check('cleared message when the flag is cleared', any('cleared' in m for m in shown), shown)
-print('    all shown:', shown)
+logs = [g.LOGS[i] for i in range(1, len(g.LOGS) + 1)]
+check('CRD-052: cleared logged when the flag is cleared', any("vignette: " in l and "'s completion flag cleared" in l for l in logs),
+      [l for l in logs if 'cleared' in l])
 # loading a save where the flag is already set: before the flags are loaded the game answers false; that must not read as "just completed"
 L.execute("SET_FLAGS['%s'] = true; FLAGS_LOADED = false" % flag); tick(5)
 before, beforeLogs = lua('#SHOWN'), len(g.LOGS)
@@ -127,14 +127,13 @@ L.execute("FS = setmetatable({ IsValid = function() return true end }, { __index
 L.execute("LOC.X, LOC.Y = -10000, 9000"); tick(1); L.execute("LOC.X, LOC.Y = 1100500, 1300000"); tick(2)
 check("CRD-032: kept subsystem gone: searched again", lua("FS_SEARCHES") == 2, lua("FS_SEARCHES"))
 L.execute("SET_FLAGS['%s'] = nil" % flag); tick(5)
-shown = [lua('SHOWN[%d]' % i) for i in range(1, lua('#SHOWN') + 1)]
-check("CRD-032: flags still read through the new subsystem (clear seen)", shown and "cleared" in shown[-1], shown[-3:])
+lastLogs = [g.LOGS[i] for i in range(1, len(g.LOGS) + 1)][-12:]
+check("CRD-032: flags still read through the new subsystem (clear seen)", any("completion flag cleared" in l for l in lastLogs), lastLogs)
 L.execute("SET_FLAGS['%s'] = true" % flag); tick(5)
 lastLogs = [g.LOGS[i] for i in range(1, len(g.LOGS) + 1)][-12:]
 check("CRD-032: flags still read through the new subsystem (set seen)", any("lifted for good" in l for l in lastLogs), lastLogs)
 shown = [lua('SHOWN[%d]' % i) for i in range(1, lua('#SHOWN') + 1)]
-check("CRD-052: neither portal-sickness popup was ever shown",
-      not any("proper exit to lift it" in m or "lifted for good" in m or "ortal sickness" in m for m in shown), shown)
+check("CRD-052: no portal-sickness or completion-flag popup was ever shown", shown == [], shown)
 allLogs = [g.LOGS[i] for i in range(1, len(g.LOGS) + 1)]
 check("no tracker errors", not any("tracker error" in l for l in allLogs), [l for l in allLogs if "tracker error" in l])
 print("\n%d checks, %d passed, %d failed" % (len(res), sum(res), len(res) - sum(res)))

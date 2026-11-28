@@ -2062,8 +2062,8 @@ local function flag_is_set(def, pc)
     return nil
 end
 
--- Watch the completion flags of vignette worlds (every 2 s) and say when one gets set or cleared. A set flag goes to the log only, no
--- popup (CRD-052, the author's call: no portal-sickness popups in the public release).
+-- Watch the completion flags of vignette worlds (every 2 s) and say when one gets set or cleared: in the log only, no popup (CRD-052,
+-- the author's call: no portal-sickness or completion-flag popups in the public release).
 local flagSeen, flagCheckAt = {}, 0
 local function watch_flags(pc)
     if os.clock() - flagCheckAt < 2 then return end
@@ -2076,7 +2076,7 @@ local function watch_flags(pc)
             local before = flagSeen[def.id]
             if now ~= nil and before ~= nil and now ~= before then
                 if now then log("vignette: " .. world_title(def) .. " completed: portal sickness lifted for good")
-                else show(world_title(def) .. "'s completion flag cleared", MSG_GRAY) end
+                else log("vignette: " .. world_title(def) .. "'s completion flag cleared") end
             end
             if now ~= nil then flagSeen[def.id] = now end
         end
@@ -2230,7 +2230,7 @@ function state.force.tick(pc, pawn)
                     log("forced completion: " .. row .. (okS and " set: portal sickness lifted in " .. w.title or (" could not be set: " .. tostring(err))))
                 elseif not F.on[dest] and okH and has == true then
                     pcall(function() fs:SetWorldFlag(flag_handle(row), false, pc) end)
-                    show(w.title .. ": forced completion switched off; portal sickness is back", MSG_GRAY)
+                    log("forced completion: " .. w.title .. ": switched off; portal sickness is back")   -- log only, no popup (CRD-052)
                 end
             else
                 all = false
