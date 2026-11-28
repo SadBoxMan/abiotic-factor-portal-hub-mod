@@ -501,6 +501,9 @@ end
 -- pad's own look hidden (SetVisibility). Our Geo rings load from PortalHubLooks_P with AssetRegistryHelpers:GetAsset (LoadAsset loads
 -- nothing from our pak, CRD-043); without the pak (or any ring that can't be drawn) the pad keeps its look and a line is logged.
 Designs.PATH = rawget(_G, "PORTALHUB_DESIGNS_PATH") or "ue4ss/Mods/PortalHub/Scripts/designs.lua"     -- relative to UE4SS's working folder
+-- The author's demo designs (CRD-053, LuciDin 28 Nov: the Custom Portal Demo preset's designs reach players "through the hub reading a demo
+-- file too"): shipped in the package, read only, never written. The player's own designs.lua wins on a same name.
+Designs.DEMO_PATH = rawget(_G, "PORTALHUB_DEMO_DESIGNS_PATH") or "ue4ss/Mods/PortalHub/Presets/demo-designs.lua"
 Designs.PAK = rawget(_G, "PORTALHUB_LOOKS_PAK") or "../../Content/Paks/~mods/PortalHubLooks_P.utoc"     -- Win64 -> AbioticFactor/Content
 -- LuciDin's height per look, in cm above the pad (docs/portal-heights.csv, set in game 14 Nov, CRD-041; the game's own is 158). A test keeps
 -- this table and the sheet the same. Rift ignores any height.
@@ -590,23 +593,25 @@ function Designs.text(v)
     for _, k in ipairs(keys) do out[#out + 1] = tostring(k) .. "=" .. Designs.text(v[k]) end
     return "{" .. table.concat(out, ",") .. "}"
 end
--- designs.lua, read from disk like manual_exits.lua (UE4SS keeps a required module after package.loaded is cleared); require is the fallback.
--- A missing or broken file means no designs (logged); portals that name one get the default look. Returns changed, count.
+-- One designs file, read from disk like manual_exits.lua: (table, nil), (nil, why) when it is there but broken, or (nil, nil) when missing.
+function Designs.read(path, label)
+    local f = io.open(path, "rb")
+    if not f then return nil, nil end
+    local text = f:read("*a")
+    f:close()
+    if text:sub(1, 3) == "\239\187\191" then text = text:sub(4) end      -- a BOM (an editor that adds one) would break load()
+    local chunk, err = load(text, "=" .. label)
+    if not chunk then return nil, tostring(err) end
+    local ok, r = pcall(chunk)
+    if ok and type(r) == "table" then return r, nil end
+    return nil, "it did not return a table" .. (ok and "" or (": " .. tostring(r)))
+end
+-- designs.lua (UE4SS keeps a required module after package.loaded is cleared, so it is read from disk; require is the fallback), then the
+-- demo designs (Presets\demo-designs.lua, CRD-053) for every name designs.lua does not have. A missing or broken designs.lua means no saved
+-- designs (logged); a missing or broken demo file is not used, with one line each time its state changes. Portals that name a design neither
+-- has get the default look. Returns changed, count (designs.lua's own; Designs.demoCount = the demo designs used).
 function Designs.load()
-    local t, why = nil, nil
-    local f = io.open(Designs.PATH, "rb")
-    if f then
-        local text = f:read("*a")
-        f:close()
-        if text:sub(1, 3) == "\239\187\191" then text = text:sub(4) end      -- a BOM (an editor that adds one) would break load()
-        local chunk, err = load(text, "=designs.lua")
-        if chunk then
-            local ok, r = pcall(chunk)
-            if ok and type(r) == "table" then t = r else why = "it did not return a table" .. (ok and "" or (": " .. tostring(r))) end
-        else
-            why = tostring(err)
-        end
-    end
+    local t, why = Designs.read(Designs.PATH, "designs.lua")
     if not t and not why then
         package.loaded["designs"] = nil
         local ok, r = pcall(require, "designs")
@@ -617,6 +622,19 @@ function Designs.load()
     for name, d in pairs(t or {}) do
         if type(name) == "string" and type(d) == "table" then list[name] = d; n = n + 1 end
     end
+    local demo, dwhy = Designs.read(Designs.DEMO_PATH, "demo-designs.lua")
+    local dn, shadowed = 0, 0
+    for name, d in pairs(demo or {}) do
+        if type(name) == "string" and type(d) == "table" then
+            if list[name] then shadowed = shadowed + 1 else list[name] = d; dn = dn + 1 end
+        end
+    end
+    local state = dwhy and ("demo designs: Presets\\demo-designs.lua can't be read (" .. dwhy:match("^[^\r\n]*") .. "); not used")
+        or (not demo and "demo designs: no Presets\\demo-designs.lua, none used")
+        or string.format("demo designs: %d from Presets\\demo-designs.lua%s", dn,
+            shadowed > 0 and string.format(" (%d more have the same name as one of yours; yours are used)", shadowed) or "")
+    if state ~= Designs.demoState then log(state) end
+    Designs.demoState, Designs.demoCount = state, dn
     Designs.list, Designs.count = list, n
     local key = Designs.text(list)
     local changed = Designs.key ~= nil and key ~= Designs.key
