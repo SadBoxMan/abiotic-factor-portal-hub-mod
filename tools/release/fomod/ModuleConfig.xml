@@ -4,13 +4,15 @@
      the line breaks and shows no HTML. Vortex cannot check for files of other mods in this game (its FOMOD file check only knows
      Bethesda plugin lists), so the installer asks the player instead, and the config tool does the real checks. Destinations start
      with AbioticFactor\ because vortex_override_instructions.json (beside fomod\ in the zip) gives the mod Vortex's UE4SS-combo type,
-     which deploys to the game's top folder. -->
+     which deploys to the game's top folder. A preset, when the player says "Yes, I want a Preset", is written as config.lua over any
+     existing one (LuciDin, 28 Nov: "If they got this far they should know the risks"); config.example.lua is always the blank guide. -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">
     <moduleName>P.H.A.T. - Portal Hub Assignment Tool @VERSION_TAG@</moduleName>
     <requiredInstallFiles>
         <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\main.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\main.lua"/>
         <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\slots.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\slots.lua"/>
         <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\manual_exits.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\manual_exits.lua"/>
+        <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua"/>
         <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack1-demo.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack1-demo.lua"/>
         <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack2-story.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack2-story.lua"/>
         <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack3-builder-worlds.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack3-builder-worlds.lua"/>
@@ -54,11 +56,11 @@ The whole history of the work is public on GitHub.</description>
 
 Installed:
 - the hub's scripts in Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\ (main.lua, slots.lua, and manual_exits.lua: the Manual Hub Exit in every portal world)
-- config.example.lua beside them: the commented guide for setting portals up by hand, or the preset you pick later in this installer
+- config.example.lua beside them: the commented guide for setting portals up by hand
 - the author's four presets in Mods\PortalHub\Presets\, for copying by hand
 - the content pak (the Geo and custom portal rings) in Content\Paks\~mods\: the three PortalHubLooks_P files
 
-Your own config.lua and designs.lua are never in this package, so installing or updating never overwrites your portals or designs. Vortex switches the mod on for you (it adds PortalHub : 1 to mods.txt).</description>
+Your saved designs (designs.lua) are never touched. Your portal assignments (config.lua) are only replaced if you choose a preset later in this installer. Vortex switches the mod on for you (it adds PortalHub : 1 to mods.txt).</description>
                             <conditionFlags><flag name="hub">seen</flag></conditionFlags>
                             <typeDescriptor><type name="Required"/></typeDescriptor>
                         </plugin>
@@ -188,7 +190,33 @@ Or start it from its own folder: Binaries\Win64\ue4ss\PortalHubConfig\PortalHubC
             </optionalFileGroups>
         </installStep>
 
+        <installStep name="Install a preset?">
+            <optionalFileGroups order="Explicit">
+                <group name="Do you want to install one of the author's presets?" type="SelectExactlyOne">
+                    <plugins order="Explicit">
+                        <plugin name="No, I don't want a preset (Or you already have a Portal Hub Assignment)">
+                            <description>Keeps your portal assignments (config.lua) as they are, or starts blank if you have none: only the game's own portals until you add yours.
+
+You can load any preset later in the config tool's PROFILES tab, which offers to back up your setup first.</description>
+                            <conditionFlags><flag name="wantpreset">no</flag></conditionFlags>
+                            <typeDescriptor><type name="Optional"/></typeDescriptor>
+                        </plugin>
+                        <plugin name="Yes, I want a Preset (this will overwrite any existing Portal Hub Assignment file)">
+                            <description>The next pages let you pick one of the author's four presets. It is written as config.lua (the Portal Hub Assignment file), REPLACING any config.lua you already have. Back yours up first if you want to keep it.
+
+A preset is simply a way to see how the mod works as fast as possible. With Vortex, the preset's config.lua then belongs to this mod: uninstalling or disabling the mod removes it, and after you change it in the config tool, Vortex asks on its next deploy whether to keep your change.</description>
+                            <conditionFlags><flag name="wantpreset">yes</flag></conditionFlags>
+                            <typeDescriptor><type name="Optional"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
         <installStep name="Custom World Demo">
+            <visible>
+                <flagDependency flag="wantpreset" value="yes"/>
+            </visible>
             <optionalFileGroups order="Explicit">
                 <group name="Have you installed the P.H.A.T. Custom World Demo (World A-D)?" type="SelectExactlyOne">
                     <plugins order="Explicit">
@@ -210,41 +238,37 @@ You can install it later and load that preset in the config tool's PROFILES tab,
         </installStep>
 
         <installStep name="Presets">
+            <visible>
+                <flagDependency flag="wantpreset" value="yes"/>
+            </visible>
             <optionalFileGroups order="Explicit">
-                <group name="Start with one of the author's presets?" type="SelectExactlyOne">
+                <group name="Which preset? (It replaces your config.lua)" type="SelectExactlyOne">
                     <plugins order="Explicit">
-                        <plugin name="No preset (blank)">
-                            <description>Only the game's own portals until you add yours.
-
-A preset is simply a way to see how the mod works as fast as possible. You can change presets in the config tool's PROFILES tab at any time.</description>
-                            <conditionFlags><flag name="preset">none</flag></conditionFlags>
-                            <typeDescriptor><type name="Optional"/></typeDescriptor>
-                        </plugin>
                         <plugin name="Preset 1 - Demo">
                             <description>The flagship sample: nine varied optional worlds (Dunkeltaler Forest, Flathill, Royal Range, Rise, The World in the Mirror, Furniture Store, The Pool Room, Some Distant Shore, The Train), no major story spoilers. Every portal leads back through its world's Manual Hub Exit.
 
-The preset is installed as config.example.lua, which the hub uses while you have no config.lua, so it shows on your first start. If you already have a config.lua, yours wins: load the preset in the config tool's PROFILES tab instead (it offers to back yours up first).</description>
+Written as config.lua, replacing any you have. You can change presets in the config tool's PROFILES tab at any time.</description>
                             <conditionFlags><flag name="preset">pack1</flag></conditionFlags>
                             <typeDescriptor><type name="Recommended"/></typeDescriptor>
                         </plugin>
                         <plugin name="Preset 2 - Story">
                             <description>Nine worlds from the story, in story order: Far Garden, Flathill, The Train, Furniture Store, The Mycofields, Canaan, Voussoir, Village Den da'ko Yeer, Shadowgate. Contains story spoilers.
 
-The preset is installed as config.example.lua, which the hub uses while you have no config.lua. If you already have a config.lua, yours wins: load the preset in the config tool's PROFILES tab instead.</description>
+Written as config.lua, replacing any you have.</description>
                             <conditionFlags><flag name="preset">pack2</flag></conditionFlags>
                             <typeDescriptor><type name="Optional"/></typeDescriptor>
                         </plugin>
                         <plugin name="Preset 3 - Builder Worlds">
                             <description>Five worlds for building: The World in the Mirror, Furniture Store, The Pool Room, Dunkeltaler Forest, Some Distant Shore (four slots left empty).
 
-The preset is installed as config.example.lua, which the hub uses while you have no config.lua. If you already have a config.lua, yours wins: load the preset in the config tool's PROFILES tab instead.</description>
+Written as config.lua, replacing any you have.</description>
                             <conditionFlags><flag name="preset">pack3</flag></conditionFlags>
                             <typeDescriptor><type name="Optional"/></typeDescriptor>
                         </plugin>
                         <plugin name="Preset 4 - Custom Worlds Demo">
                             <description>The four 2.0 teaser worlds (World A-D) on slots C-1 to C-4.
 
-This preset needs the P.H.A.T. Custom World Demo download, which is not in this package. It is greyed out unless you said on the previous page that it is installed. Install the Custom World Demo first, then run this installer again (Vortex: Reinstall) or load the preset in the config tool's PROFILES tab.</description>
+This preset needs the P.H.A.T. Custom World Demo download, which is not in this package. It is greyed out unless you said on the previous page that it is installed. Install the Custom World Demo first, then run this installer again (Vortex: Reinstall) or load the preset in the config tool's PROFILES tab. Written as config.lua, replacing any you have.</description>
                             <conditionFlags><flag name="preset">pack4</flag></conditionFlags>
                             <typeDescriptor>
                                 <dependencyType>
@@ -311,43 +335,39 @@ Credits: by SadBoxMan (LuciDin), made with Claude Code. Runs on UE4SS by the UE4
     <conditionalFileInstalls>
         <patterns>
             <pattern>
-                <dependencies>
-                    <flagDependency flag="preset" value="none"/>
-                </dependencies>
-                <files>
-                    <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua"/>
-                </files>
-            </pattern>
-            <pattern>
-                <dependencies>
+                <dependencies operator="And">
+                    <flagDependency flag="wantpreset" value="yes"/>
                     <flagDependency flag="preset" value="pack1"/>
                 </dependencies>
                 <files>
-                    <file source="fomod\presets\pack1-demo\config.example.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua"/>
+                    <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack1-demo.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.lua"/>
                 </files>
             </pattern>
             <pattern>
-                <dependencies>
+                <dependencies operator="And">
+                    <flagDependency flag="wantpreset" value="yes"/>
                     <flagDependency flag="preset" value="pack2"/>
                 </dependencies>
                 <files>
-                    <file source="fomod\presets\pack2-story\config.example.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua"/>
+                    <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack2-story.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.lua"/>
                 </files>
             </pattern>
             <pattern>
-                <dependencies>
+                <dependencies operator="And">
+                    <flagDependency flag="wantpreset" value="yes"/>
                     <flagDependency flag="preset" value="pack3"/>
                 </dependencies>
                 <files>
-                    <file source="fomod\presets\pack3-builder-worlds\config.example.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua"/>
+                    <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack3-builder-worlds.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.lua"/>
                 </files>
             </pattern>
             <pattern>
-                <dependencies>
+                <dependencies operator="And">
+                    <flagDependency flag="wantpreset" value="yes"/>
                     <flagDependency flag="preset" value="pack4"/>
                 </dependencies>
                 <files>
-                    <file source="fomod\presets\pack4-custom-worlds\config.example.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua"/>
+                    <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack4-custom-worlds.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.lua"/>
                 </files>
             </pattern>
             <pattern>

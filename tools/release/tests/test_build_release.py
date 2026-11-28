@@ -90,8 +90,7 @@ main_ok = [br.HUB_DST + "main.lua", br.HUB_DST + "manual_exits.lua", br.HUB_DST 
            br.LOOKS_DST + "PortalHubLooks_P.pak", br.LOOKS_DST + "PortalHubLooks_P.ucas", br.LOOKS_DST + "PortalHubLooks_P.utoc",
            # CRD-053: the presets ride in the package now, and the FOMOD's own files
            br.PRESETS_DST + "pack1-demo.lua", br.PRESETS_DST + "pack4-custom-worlds.lua", "fomod/info.xml", "fomod/ModuleConfig.xml",
-           "fomod/How to add the config tool to Vortex.txt", "fomod/presets/pack1-demo/config.example.lua",
-           "fomod/presets/pack4-custom-worlds/config.example.lua", "vortex_override_instructions.json"]
+           "fomod/How to add the config tool to Vortex.txt", "vortex_override_instructions.json"]
 main_bad = ["AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalMaterialLab/Scripts/main.lua",
             "AbioticFactor/Binaries/Win64/ue4ss/Mods/CordonaProbe/Scripts/main.lua",
             "AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalHub/Scripts/config.lua.bak", br.HUB_DST + "designs.lua.bak",
@@ -110,7 +109,7 @@ main_bad = ["AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalMaterialLab/Scripts/m
             # the teaser worlds stay a download of their own (LuciDin, 28 Nov); no old Presets folder at the root
             "Presets/pack1-demo.lua", br.TEASER_DST + "WorldC_P.utoc", br.PRESETS_DST + "pack5-other.lua",
             # nothing else in the FOMOD folder: no C# script, no other preset, no images yet; the override file only at the root
-            "fomod/script.cs", "fomod/presets/pack5-other/config.example.lua", "fomod/presets/pack1-demo/config.lua",
+            "fomod/script.cs", "fomod/presets/pack1-demo/config.example.lua", "fomod/presets/pack1-demo/config.lua",
             "fomod/vortex_override_instructions.json", br.HUB_DST + "vortex_override_instructions.json", "fomod/readme.txt",
             "Optional - 2.0 teaser worlds/AbioticFactor/Content/Paks/~mods/WorldA_P.pak",
             br.LOOKS_DST + "PortalHubLooks_P.sig", br.LOOKS_DST + "pakchunk120-Windows.pak", "World Projects/Builds/PortalHubLooks_P.pak",
@@ -344,12 +343,8 @@ check(raises(lambda: br.fill_fomod("x @NOPE@ y", "1.0.0", 1, 2)), "fill_fomod re
 check(br.fill_fomod("@VERSION@ @VERSION_TAG@ @AI_COMMITS@/@ALL_COMMITS@", "1.0.0", 7, 9) == "1.0.0 V1 7/9", "fill_fomod fills the four values")
 ai, total = br.commit_counts()
 check(0 <= ai <= total and total > 0, "commit_counts: commits made with Claude, never more than all (%d of %d)" % (ai, total))
-ex1 = br.preset_example(b"-- a\nreturn {\n}\n", "Preset 9 - Test")
-check(ex1.startswith(b"-- Installed by the Portal Hub installer as config.example.lua: Preset 9 - Test.\n") and ex1.endswith(b"-- a\nreturn {\n}\n")
-      and b"\r" not in ex1, "preset_example: a header, then the preset's own bytes (LF kept)")
-check(b"\r\n" in br.preset_example(b"-- a\r\nreturn {}\r\n", "T") and b"\n--\r\n" not in br.preset_example(b"x\r\n", "T").replace(b"\r\n", b""),
-      "preset_example keeps a CRLF preset's line endings")
-check(br.preset_example_path("pack2-story.lua") == "fomod/presets/pack2-story/config.example.lua", "a preset's FOMOD file sits in fomod/presets/<pack>/")
+check(br.PLAYER_CONFIG == "AbioticFactor/" + br.HUB_DST + "config.lua" and not br.allowed_install_destination(br.PLAYER_CONFIG),
+      "config.lua is not on the plain install allowlist: only a preset behind 'Yes, I want a Preset' may write it (fomod_problems)")
 dest_ok = ["AbioticFactor/" + br.HUB_DST + f for f in br.HUB_FILES] + ["AbioticFactor/" + br.LOOKS_DST + f for f in br.LOOKS_FILES] + \
           ["AbioticFactor/" + br.PRESETS_DST + f for f in br.PRESET_NAMES] + \
           ["AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalHub/How to add the config tool to Vortex.txt"]
@@ -386,8 +381,20 @@ try:
         check(visible_on("The config tool in Vortex") == [("phct", "get"), ("phct", "have")] and steps["The config tool in Vortex"].find("visible").get("operator") == "Or",
               "the Vortex Tools steps show when the player has or will get the tool")
         check(visible_on("Custom worlds are a preview") == [("preset", "pack4")], "the Custom Worlds Demo warning shows when that preset is picked")
-        for always in ("AI Use Disclaimer", "Main Hub Mod", "UE4SS", "Portal Hub Config Tool", "Custom World Demo", "Presets", "Thank you"):
+        check(visible_on("Custom World Demo") == [("wantpreset", "yes")] and visible_on("Presets") == [("wantpreset", "yes")],
+              "No on 'Install a preset?' skips the demo question and the presets page; Yes goes on to them (LuciDin, 28 Nov)")
+        check(br.FOMOD_STEPS.index("Install a preset?") == br.FOMOD_STEPS.index("Custom World Demo") - 1 == br.FOMOD_STEPS.index("Presets") - 2,
+              "'Install a preset?' comes right before the demo question and the presets page")
+        for always in ("AI Use Disclaimer", "Main Hub Mod", "UE4SS", "Portal Hub Config Tool", "Install a preset?", "Thank you"):
             check(visible_on(always) is None, "always shown: " + always)
+        ask = steps["Install a preset?"].find("optionalFileGroups/group")
+        check(ask.get("type") == "SelectExactlyOne" and [pl.get("name") for pl in ask.iter("plugin")] ==
+              ["No, I don't want a preset (Or you already have a Portal Hub Assignment)",
+               "Yes, I want a Preset (this will overwrite any existing Portal Hub Assignment file)"]
+              and [(f.get("name"), f.text) for f in ask.iter("flag")] == [("wantpreset", "no"), ("wantpreset", "yes")],
+              "the preset question in LuciDin's words, No first")
+        check("No preset (blank)" not in [pl.get("name") for pl in steps["Presets"].iter("plugin")]
+              and len(list(steps["Presets"].iter("plugin"))) == 4, "the presets page offers the four presets only (No is the page before)")
         plugins = {pl.get("name"): pl for pl in root.iter("plugin")}
         p4 = plugins["Preset 4 - Custom Worlds Demo"].find("typeDescriptor/dependencyType")
         check(p4 is not None and p4.find("defaultType").get("name") == "NotUsable"
@@ -397,7 +404,7 @@ try:
         for g in root.iter("group"):
             if g.get("type") == "SelectAll":
                 check(all(pl.find("typeDescriptor/type").get("name") == "Required" for pl in g.iter("plugin")), "info page is Required: " + g.get("name"))
-        # one config.example.lua for every preset choice, the blank guide for No preset; the Vortex text only with the tool
+        # config.lua from the picked preset, only behind Yes (both flags); the blank guide always; the Vortex text only with the tool
         pats = root.findall("conditionalFileInstalls/patterns/pattern")
         ex_by_flag = {}
         for pat in pats:
@@ -405,19 +412,19 @@ try:
             for f in pat.iter("file"):
                 ex_by_flag.setdefault(f.get("destination").replace("\\", "/"), []).append((flags, f.get("source").replace("\\", "/")))
         exd = "AbioticFactor/" + br.HUB_DST + "config.example.lua"
-        want_ex = [([("preset", "none")], br.HUB_DST + "config.example.lua")] + \
-                  [([("preset", v)], br.preset_example_path(n)) for n, v, _ in br.PACKS]
-        check(ex_by_flag.get(exd) == want_ex, "config.example.lua: the blank guide on No preset, else the picked preset (one each)")
+        want_cfg = [([("preset", v), ("wantpreset", "yes")], br.PRESETS_DST + n) for n, v, _ in br.PACKS]
+        check(ex_by_flag.get(br.PLAYER_CONFIG) == want_cfg, "config.lua: the picked preset, one pattern each, needing wantpreset = yes too")
+        check(all(pat.find("dependencies").get("operator") == "And" for pat in pats if any(
+            f.get("destination").replace("\\", "/") == br.PLAYER_CONFIG for f in pat.iter("file"))), "both flags needed (And)")
+        check(exd not in ex_by_flag, "config.example.lua is never swapped for a preset any more")
         txt = "AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalHub/How to add the config tool to Vortex.txt"
         check(ex_by_flag.get(txt) == [([("phct", "get"), ("phct", "have")], "fomod/How to add the config tool to Vortex.txt")],
               "the Vortex Tools how-to is installed only for players who use the config tool")
         req = [f.get("destination").replace("\\", "/") for f in root.findall("requiredInstallFiles/file")]
-        check(exd not in req and all(br.allowed_install_destination(x) for x in req) and len(req) == 3 + len(br.PRESET_NAMES) + 3,
-              "always installed: main, slots, manual_exits, the four presets, the pak set (config.example.lua comes from the preset choice)")
-        for preset, _, title in br.PACKS:
-            b = open(os.path.join(st, br.preset_example_path(preset)), "rb").read()
-            check(b.startswith(b"-- Installed by the Portal Hub installer as config.example.lua: " + title.encode())
-                  and b.endswith(open(os.path.join(pdir, preset), "rb").read()), "the FOMOD's copy of %s is the preset with its header" % preset)
+        check(exd in req and br.PLAYER_CONFIG not in req and all(br.allowed_install_destination(x) for x in req)
+              and len(req) == 4 + len(br.PRESET_NAMES) + 3,
+              "always installed: main, slots, manual_exits, config.example.lua (the blank guide), the four presets, the pak set; never config.lua")
+        check(not any("designs.lua" in (f.get("destination") or "") for f in root.iter("file")), "the installer never writes designs.lua")
         dis = plugins["AI use"].findtext("description")
         for s in ("Portal Hub was made with heavy use of AI.", "was written by Claude, Anthropic's AI, through Claude Code",
                   "%d of the project's %d commits so far were made with Claude." % (ai, total),
@@ -458,7 +465,10 @@ try:
             ("fomod/ModuleConfig.xml", edit('<installSteps order="Explicit">', "<installSteps>"), "Explicit"),
             ("fomod/ModuleConfig.xml", edit('<conditionFlags><flag name="hub">seen</flag></conditionFlags>', ""), "schema's order"),
             ("fomod/ModuleConfig.xml", edit('flag="cwd" value="yes"', 'flag="cwd" value="maybe"'), "no choice sets"),
-            ("fomod/ModuleConfig.xml", edit("Scripts\\slots.lua\"/>", "Scripts\\config.lua\"/>"), "install allowlist"),
+            ("fomod/ModuleConfig.xml", edit("Scripts\\slots.lua\"/>", "Scripts\\config.lua\"/>"), "only be written from a preset"),
+            ("fomod/ModuleConfig.xml", edit('<flagDependency flag="wantpreset" value="yes"/>\n                    <flagDependency flag="preset" value="pack2"/>',
+                                            '<flagDependency flag="preset" value="pack2"/>'), "only be written from a preset"),
+            ("fomod/ModuleConfig.xml", edit("Scripts\\manual_exits.lua\"/>", "Scripts\\designs.lua\"/>"), "install allowlist"),
             ("fomod/ModuleConfig.xml", edit('source="Binaries\\Win64\\ue4ss\\Mods\\PortalHub\\Scripts\\main.lua"', 'source="Binaries\\main.lua"'), "not in the package"),
             ("fomod/ModuleConfig.xml", edit('<installStep name="Thank you">', '<installStep name="Thanks">'), "not LuciDin's"),
             ("fomod/ModuleConfig.xml", edit("Thank you for installing the Cordona", "Thank you @VERSION@ the Cordona"), "placeholder"),

@@ -51,11 +51,15 @@ program as downloaded, see section 3). Two ways to install; pick one.
    - **Portal Hub Config Tool:** have it, will download it, or no. On "No", a page warns that you will then change the portals by
      editing `config.lua` by hand (section 3b). On either yes, a page shows the Vortex Tools steps (step 3 below), and they are installed
      as `Mods\PortalHub\How to add the config tool to Vortex.txt`.
-   - **Custom World Demo:** is it installed? Only Preset 4 needs it.
-   - **Presets:** none (blank), Preset 1 Demo, 2 Story, 3 Builder Worlds, or 4 Custom Worlds Demo (greyed out unless you said the
-     Custom World Demo is installed; a page warns that custom worlds are a preview). A preset is installed as `config.example.lua`,
-     which the hub uses while there is no `config.lua`, so it shows on your first start; a `config.lua` you already have always wins
-     (load the preset in the config tool's PROFILES tab instead).
+   - **Install a preset?** "No, I don't want a preset (Or you already have a Portal Hub Assignment)" keeps your `config.lua` as it
+     is (or starts blank) and skips the next two pages. "Yes, I want a Preset (this will overwrite any existing Portal Hub Assignment
+     file)" goes on to them, and the preset you pick **replaces your `config.lua`**: back yours up first if you want to keep it.
+   - **Custom World Demo** (on Yes): is it installed? Only Preset 4 needs it.
+   - **Presets** (on Yes): Preset 1 Demo, 2 Story, 3 Builder Worlds, or 4 Custom Worlds Demo (greyed out unless you said the Custom
+     World Demo is installed; a page warns that custom worlds are a preview). It is written as `config.lua`, so it shows on your next
+     start. With Vortex that `config.lua` then belongs to the mod: uninstalling or disabling the mod removes it, and after you change it
+     in the config tool, Vortex asks on its next deploy whether to keep the change (keep it). To change presets later without that,
+     use the config tool's PROFILES tab.
    - **Thank you**, with the link to the project's GitHub page.
 
    Enable it and deploy. Vortex puts the hub in `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\` and the content pak in
@@ -103,7 +107,8 @@ portals appear when the portal room loads.
 **Upgrading from an earlier copy:** your portals (`config.lua`) and your saved designs (`designs.lua`) are not in the zip, so unzipping
 never touches them, nor your profiles and backups (`Scripts\Profiles\`, `Scripts\Backups\`). It does replace `manual_exits.lua`,
 which holds the Manual Hub Exit spots (section 5), `config.example.lua` and the presets: back up `manual_exits.lua` first if you
-recorded or edited any, then put it back.
+recorded or edited any, then put it back. With Vortex, answer "No" on the installer's "Install a preset?" page to keep your
+`config.lua`; "Yes" replaces it with the preset you pick.
 
 ## 3. The config tool
 
@@ -187,8 +192,7 @@ always wins once it exists. A typo in the file stops the hub with an error in `U
 `config.example.lua` but never `config.lua`, so keep your setup in `config.lua` (with Vortex, editing `config.example.lua` would also
 change Vortex's own copy of it). The config tool opens a `config.lua` you wrote by hand like any other, and on its first save with no
 `config.lua` yet it starts from `config.example.lua` and writes `config.lua` (never the example). A preset (section 7) is a finished
-`config.lua` too. (If you picked a preset in Vortex's installer, `config.example.lua` holds that preset instead of the blank guide; the
-guide comes back with a reinstall on "No preset", and every setting is also explained in each preset's comments.)
+`config.lua` too: picking one in Vortex's installer writes it as `config.lua`.
 
 ## 4. Exit modes: where a world's own exits take you
 

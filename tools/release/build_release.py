@@ -22,11 +22,11 @@ Names (LuciDin, 26 Nov): zip_names(); "V1" is version_tag(VERSION). Format: his 
   (a) P.H.A.T. - Portal Hub Assignment Tool V1.zip, the package, with Vortex's installer questionnaire (FOMOD, CRD-053):
         fomod\info.xml, fomod\ModuleConfig.xml   from tools\release\fomod\, with @VERSION@, @VERSION_TAG@, @AI_COMMITS@ and
                                 @ALL_COMMITS@ filled in here. The pages, in LuciDin's order: AI use, the hub (required), UE4SS (asked; a
-                                warning page on no), the config tool (asked; a warning page on no, the Vortex Tools steps on yes), the
-                                Custom World Demo (asked), the presets (Preset 4 greyed out unless the demo was said to be installed;
-                                a warning page for it), thank you. Vortex cannot check other mods' files in this game, so it asks
-        fomod\presets\<pack>\config.example.lua   each preset with a header (preset_example), installed as config.example.lua when
-                                picked, in place of the blank guide
+                                warning page on no), the config tool (asked; a warning page on no, the Vortex Tools steps on yes),
+                                "Install a preset?" (No skips the rest; Yes: the Custom World Demo (asked), the presets (Preset 4
+                                greyed out unless the demo was said to be installed; a warning page for it)), thank you. Vortex cannot
+                                check other mods' files in this game, so it asks. A picked preset is written as config.lua over any
+                                existing one (LuciDin, 28 Nov: "If they got this far they should know the risks"), from Presets\
         fomod\How to add the config tool to Vortex.txt   installed in Mods\PortalHub\ when the player uses the config tool
         vortex_override_instructions.json   gives the install Vortex's UE4SS-combo mod type (a FOMOD install otherwise gets none and
                                 would deploy under ~mods); so the FOMOD's destinations start with AbioticFactor\ (that type's root is
@@ -36,7 +36,8 @@ Names (LuciDin, 26 Nov): zip_names(); "V1" is version_tag(VERSION). Format: his 
             slots.lua, manual_exits.lua (the author's MHEs, one per world)
             config.example.lua  the commented guide for setting portals up by hand (LuciDin, 26 Nov, CRD-051); the hub reads it while
                                 there is no config.lua, and as shipped it adds no portals
-            no config.lua, no designs.lua: the player's own (LuciDin, 26 Nov)
+            no config.lua, no designs.lua in the zip: the player's own (LuciDin, 26 Nov); the FOMOD writes config.lua only from a
+                                preset the player asked for (fomod_problems holds it to that)
         Binaries\Win64\ue4ss\Mods\PortalHub\Presets\<pack>.lua   the author's presets, for copying by hand (from
                                 tools\PortalHubConfig\presets, which the config tool also bundles as its Quick Presets)
         Content\Paks\~mods\PortalHubLooks_P.pak/.ucas/.utoc   the Portal Hub's own content pak set (all three, always together),
@@ -269,19 +270,17 @@ HUB_FOLDER = UE4SS_DST + "Mods/PortalHub/"
 VORTEX_TXT = FOMOD_FILES[2]
 
 
-def preset_example_path(preset):
-    """Where a preset's config.example.lua sits in the package (the FOMOD installs it in place of the blank guide when picked)."""
-    return FOMOD_DST + "presets/" + preset[:-len(".lua")] + "/config.example.lua"
-
-
 def allowed_main_path(rel):
     """(a) the package: the hub's scripts with config.example.lua (no config.lua, no designs.lua), the presets, the content pak set, the
-    FOMOD's own files (info.xml, ModuleConfig.xml, the Vortex Tools text, one config.example.lua per preset) and the Vortex override
-    file. Nothing else (no exe, no editor, no worlds)."""
+    FOMOD's own files (info.xml, ModuleConfig.xml, the Vortex Tools text) and the Vortex override file. Nothing else (no exe, no editor,
+    no worlds)."""
     rel = _rel(rel)
     return (rel in [HUB_DST + f for f in HUB_FILES] or rel in [LOOKS_DST + f for f in LOOKS_FILES]
             or rel in [PRESETS_DST + f for f in PRESET_NAMES] or rel in [FOMOD_DST + f for f in FOMOD_FILES]
-            or rel in [preset_example_path(f) for f in PRESET_NAMES] or rel == OVERRIDE)
+            or rel == OVERRIDE)
+
+
+PLAYER_CONFIG = MOD_ROOT + HUB_DST + "config.lua"      # where a preset goes on "Yes, I want a Preset" (LuciDin, 28 Nov)
 
 
 def allowed_install_destination(dest):
@@ -351,21 +350,6 @@ def preset_names():
     return [line.rsplit("/", 1)[-1] for line in out.splitlines() if line.strip()]
 
 
-def preset_example(data, title):
-    """A preset as the FOMOD installs it, as config.example.lua (LuciDin, 28 Nov): a header saying so, then the preset itself (its own
-    line endings and bytes kept). The hub reads config.example.lua while there is no config.lua, so the preset shows on the first start,
-    and the config tool starts from it and saves config.lua."""
-    nl = b"\r\n" if b"\r\n" in data else b"\n"
-    head = [
-        "-- Installed by the Portal Hub installer as config.example.lua: %s." % title,
-        "-- The hub uses this file while there is no config.lua, so the preset shows on your first start. To keep it as your own setup,",
-        "-- save once in the config tool (it writes config.lua; its PROFILES tab has every preset) or copy this file to config.lua.",
-        "-- Installing or updating Portal Hub again replaces this file, never config.lua. The presets are also in Mods\\PortalHub\\Presets\\.",
-        "--",
-    ]
-    return nl.join(h.encode("utf-8") for h in head) + nl + data
-
-
 def commit_counts():
     """(commits made with Claude, all commits) at HEAD, for the installer's AI use page: a commit counts as made with Claude when its
     message has the Co-Authored-By: Claude line."""
@@ -387,7 +371,7 @@ def fill_fomod(text, version, ai_commits, all_commits):
 
 # The installer's pages, in LuciDin's order (28 Nov): a page added, renamed or moved must be changed here too, on purpose.
 FOMOD_STEPS = ["AI Use Disclaimer", "Main Hub Mod", "UE4SS", "UE4SS is needed", "Portal Hub Config Tool", "Without the config tool",
-               "The config tool in Vortex", "Custom World Demo", "Presets", "Custom worlds are a preview", "Thank you"]
+               "The config tool in Vortex", "Install a preset?", "Custom World Demo", "Presets", "Custom worlds are a preview", "Thank you"]
 PLUGIN_TYPES = {"Required", "Optional", "Recommended", "NotUsable", "CouldBeUsable"}
 GROUP_TYPES = {"SelectAtLeastOne", "SelectAtMostOne", "SelectExactlyOne", "SelectAll", "SelectAny"}
 TOP_ORDER = ["moduleName", "moduleImage", "moduleDependencies", "requiredInstallFiles", "installSteps", "conditionalFileInstalls"]
@@ -465,6 +449,13 @@ def fomod_problems(stage):
         if not (pl.findtext("description") or "").strip():
             p.append("choice %r has no description" % pl.get("name"))
     used = set()
+    gated = set()      # the <file> elements allowed to write config.lua: in a conditional pattern needing wantpreset = yes and a preset
+    for pat in root.findall("conditionalFileInstalls/patterns/pattern"):
+        deps = pat.find("dependencies")
+        flags = sorted((f.get("flag"), f.get("value")) for f in deps.iter("flagDependency")) if deps is not None else []
+        if deps is not None and deps.get("operator", "And") == "And" and ("wantpreset", "yes") in flags \
+                and any(f == "preset" for f, _ in flags) and len(flags) == 2:
+            gated.update(id(f) for f in pat.iter("file"))
     for el in root.iter():
         if el.tag == "folder":
             p.append("a <folder> entry (%s): list files one by one" % el.get("source"))
@@ -475,7 +466,10 @@ def fomod_problems(stage):
         used.add(src)
         if not os.path.isfile(os.path.join(stage, src)):
             p.append("FOMOD source not in the package: " + src)
-        if not allowed_install_destination(dst):
+        if dst == PLAYER_CONFIG:
+            if id(el) not in gated or src not in [PRESETS_DST + f for f in PRESET_NAMES]:
+                p.append("config.lua may only be written from a preset, behind 'Yes, I want a Preset' (wantpreset = yes and the preset)")
+        elif not allowed_install_destination(dst):
             p.append("FOMOD destination off the install allowlist: " + dst)
     for d, _, files in os.walk(stage):
         for fn in files:
@@ -594,15 +588,14 @@ def put_world_paks(stage):
 
 
 def stage_package(stage):
-    """Puts the package's files into stage (the zip's root): the hub, the presets (as files and as the FOMOD's config.example.lua
-    choices), the FOMOD with its values filled in, the Vortex override file and the content pak set."""
+    """Puts the package's files into stage (the zip's root): the hub, the presets (the FOMOD writes the picked one as config.lua), the
+    FOMOD with its values filled in, the Vortex override file and the content pak set."""
     put(stage, HUB_DST + "main.lua", strip_dev_keys(committed("mod/PortalHub/Scripts/main.lua")))
     for fn in HUB_FILES[1:]:
         put(stage, HUB_DST + fn, committed("mod/PortalHub/Scripts/" + fn))
     for preset, _, title in PACKS:
         data = committed(PRESETS_SRC + "/" + preset)
         put(stage, PRESETS_DST + preset, data)
-        put(stage, preset_example_path(preset), preset_example(data, title))
         if forced_completion_on(data.decode("utf-8", errors="replace")):   # off unless a config turns it on (CRD-040): say so
             print("NOTE: %s turns forced completion on for a portal (players who pick it get it on)" % preset)
     ai, total = commit_counts()
@@ -627,7 +620,7 @@ def build_main(names, head):
     stage_package(stage)
     problems = run_checks(stage, names, allowed_main_path) + fomod_problems(stage)
     lua = [os.path.join(stage, HUB_DST, f) for f in HUB_FILES]
-    more = [os.path.join(stage, PRESETS_DST + f) for f in PRESET_NAMES] + [os.path.join(stage, preset_example_path(f)) for f in PRESET_NAMES]
+    more = [os.path.join(stage, PRESETS_DST + f) for f in PRESET_NAMES]
     if not syntax_ok(lua + more):
         problems.append("the staged Lua failed the syntax check")
     for t in TESTS_ON_PACKAGED:

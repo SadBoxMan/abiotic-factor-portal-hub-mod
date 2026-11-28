@@ -34,14 +34,16 @@ no `config.lua`, and the config tool (completely optional, but highly recommende
 
 | Zip in `Releases\1.0.0\` | Allowlist, from the zip's root (the builder refuses anything else) |
 |---|---|
-| `P.H.A.T. - Portal Hub Assignment Tool V1.zip` (the package) | `main.lua`, `slots.lua`, `manual_exits.lua` and `config.example.lua` (no `config.lua`, no `designs.lua`: LuciDin, 26 Nov) in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\`, the four presets in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, `PortalHubLooks_P.pak/.ucas/.utoc` in `Content\Paks\~mods\`; the installer: `fomod\info.xml`, `fomod\ModuleConfig.xml`, `fomod\How to add the config tool to Vortex.txt`, `fomod\presets\<pack>\config.example.lua` (each preset with a header, installed as `config.example.lua` when picked), and `vortex_override_instructions.json` at the root (Vortex's UE4SS-combo mod type for the install) |
+| `P.H.A.T. - Portal Hub Assignment Tool V1.zip` (the package) | `main.lua`, `slots.lua`, `manual_exits.lua` and `config.example.lua` (no `config.lua`, no `designs.lua`: LuciDin, 26 Nov) in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\`, the four presets in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, `PortalHubLooks_P.pak/.ucas/.utoc` in `Content\Paks\~mods\`; the installer: `fomod\info.xml`, `fomod\ModuleConfig.xml`, `fomod\How to add the config tool to Vortex.txt`, and `vortex_override_instructions.json` at the root (Vortex's UE4SS-combo mod type for the install) |
 | `P.H.C.T. - Portal Hub Config Tool V1.zip` | one folder `Binaries\Win64\ue4ss\PortalHubConfig\`: `PortalHubConfig.bat`, `PortalHubConfig\` (the exe folder, with the stills, the scientist picture and the presets), `tools\PortalHubConfig\` (source and presets, no tests, no second copy of the stills: LuciDin, 26 Nov) |
 | `P.H.A.T. Custom World Demo V1.zip` | `World[A-D]_P.pak/.ucas/.utoc` (four sets) in `Content\Paks\~mods\` |
 
 **The installer's pages (LuciDin's order, 28 Nov):** AI Use Disclaimer; Main Hub Mod (required); UE4SS (asked; a warning page on "No,
 or not sure"); Portal Hub Config Tool (have / will download / no; a warning page on no; the Vortex Tools steps on yes, also installed
-as a text file); Custom World Demo (asked); Presets (none, 1-4; Preset 4 greyed out unless the demo was said to be installed; a warning
-page when it is picked); Thank you (the GitHub link). The builder checks the pages, their order, the flags, the sources and the
+as a text file); Install a preset? (LuciDin, 28 Nov: No skips the next two pages; "Yes, I want a Preset (this will overwrite any
+existing Portal Hub Assignment file)" goes on, and the picked preset is written as `config.lua` over any existing one: "If they got this
+far they should know the risks"); Custom World Demo (asked); Presets (1-4; Preset 4 greyed out unless the demo was said to be
+installed; a warning page when it is picked); Thank you (the GitHub link). `config.example.lua` is always the blank guide. The builder checks the pages, their order, the flags, the sources and the
 destinations (`fomod_problems`); the AI use page's commit count is filled in at build time.
 
 ## 1. Before Saturday
