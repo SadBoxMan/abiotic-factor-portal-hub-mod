@@ -1,5 +1,6 @@
-# Release builder checks (CRD-015, CRD-035, CRD-051: the Binaries / Content root, the zip names and format, config.example.lua): the dev-key removal, the key-bind check, the forbidden-name scan, the four downloads'
-# allowlists, the editor bundle check, forced completion off, and the repo's
+# Release builder checks (CRD-015, CRD-035, CRD-051: the Binaries / Content root, the zip names and format, config.example.lua; CRD-053:
+# the one package with its FOMOD installer): the dev-key removal, the key-bind check, the forbidden-name scan, the three downloads'
+# allowlists, the FOMOD, the editor bundle check, forced completion off, and the repo's
 # own main.lua going through the removal cleanly (exactly one key left out: END). No zip is built here.
 #   python tools\release\tests\test_build_release.py
 import os
@@ -83,10 +84,14 @@ with tempfile.TemporaryDirectory() as d:
     check(br.find_names(b"PortalHub UE4SS", names) == [], "clean data passes")
 check(br.forbidden_names(os.path.join(tempfile.gettempdir(), "no-such-folder-crd015")) == ["Cordona Local Patches"], "no External Mods: private name only")
 
-# --- allowlists, one per download (CRD-035: the main mod, the config editor, World A-D, the preset packs)
+# --- allowlists, one per download (CRD-035; CRD-053: the package, the config editor, World A-D; no preset zips)
 E = br.EDITOR_DST
 main_ok = [br.HUB_DST + "main.lua", br.HUB_DST + "manual_exits.lua", br.HUB_DST + "slots.lua", br.HUB_DST + "config.example.lua",
-           br.LOOKS_DST + "PortalHubLooks_P.pak", br.LOOKS_DST + "PortalHubLooks_P.ucas", br.LOOKS_DST + "PortalHubLooks_P.utoc"]
+           br.LOOKS_DST + "PortalHubLooks_P.pak", br.LOOKS_DST + "PortalHubLooks_P.ucas", br.LOOKS_DST + "PortalHubLooks_P.utoc",
+           # CRD-053: the presets ride in the package now, and the FOMOD's own files
+           br.PRESETS_DST + "pack1-demo.lua", br.PRESETS_DST + "pack4-custom-worlds.lua", "fomod/info.xml", "fomod/ModuleConfig.xml",
+           "fomod/How to add the config tool to Vortex.txt", "fomod/presets/pack1-demo/config.example.lua",
+           "fomod/presets/pack4-custom-worlds/config.example.lua", "vortex_override_instructions.json"]
 main_bad = ["AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalMaterialLab/Scripts/main.lua",
             "AbioticFactor/Binaries/Win64/ue4ss/Mods/CordonaProbe/Scripts/main.lua",
             "AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalHub/Scripts/config.lua.bak", br.HUB_DST + "designs.lua.bak",
@@ -102,8 +107,11 @@ main_bad = ["AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalMaterialLab/Scripts/m
             "README.md", "LICENSE.txt", "FILES.txt", "PortalHub 1.0.0/" + br.HUB_DST + "main.lua",
             # never a switch file or mods list: they would overwrite the player's own
             br.UE4SS_DST + "Mods/mods.txt", br.UE4SS_DST + "Mods/PortalHub/enabled.txt", br.UE4SS_DST + "Mods/mods.json",
-            # blank (CRD-031): presets and the teaser worlds are downloads of their own
-            br.PRESETS_DST + "pack1-demo.lua", "Presets/pack1-demo.lua", br.TEASER_DST + "WorldC_P.utoc",
+            # the teaser worlds stay a download of their own (LuciDin, 28 Nov); no old Presets folder at the root
+            "Presets/pack1-demo.lua", br.TEASER_DST + "WorldC_P.utoc", br.PRESETS_DST + "pack5-other.lua",
+            # nothing else in the FOMOD folder: no C# script, no other preset, no images yet; the override file only at the root
+            "fomod/script.cs", "fomod/presets/pack5-other/config.example.lua", "fomod/presets/pack1-demo/config.lua",
+            "fomod/vortex_override_instructions.json", br.HUB_DST + "vortex_override_instructions.json", "fomod/readme.txt",
             "Optional - 2.0 teaser worlds/AbioticFactor/Content/Paks/~mods/WorldA_P.pak",
             br.LOOKS_DST + "PortalHubLooks_P.sig", br.LOOKS_DST + "pakchunk120-Windows.pak", "World Projects/Builds/PortalHubLooks_P.pak",
             "AbioticFactor/Binaries/Win64/ue4ss/UE4SS.dll", "AbioticFactor/Binaries/Win64/dwmapi.dll",
@@ -136,16 +144,15 @@ for p in editor_bad:
 check(len(br.WORLD_FILES) == 12 and len({f.split(".")[0] for f in br.WORLD_FILES}) == 4, "World A-D: four sets of three files")
 for fn in br.WORLD_FILES:
     check(br.allowed_worlds_path(br.TEASER_DST + fn), "World A-D allows: " + fn)
-    check(br.allowed_pack_path(br.TEASER_DST + fn, br.TEASER_PACK), "Pack 4 allows: " + fn)
+    check(not br.allowed_main_path(br.TEASER_DST + fn), "the package never carries the teaser worlds (LuciDin, 28 Nov): " + fn)
     check(br.is_committed(br.LOOKS_SRC + fn) or os.path.isfile(os.path.join(br.ROOT, br.LOOKS_SRC + fn)), "the world pak file is in the repo: " + fn)
 for p in [br.TEASER_DST + "WorldE_P.pak", br.TEASER_DST + "WorldA_P.sig", br.LOOKS_DST + "PortalHubLooks_P.pak", br.HUB_DST + "main.lua",
           br.PRESETS_DST + "pack4-custom-worlds.lua", E + "PortalHubConfig/PortalHubConfig.exe", "World Projects/Builds/WorldA_P.pak",
-          "README.md", "LICENSE.txt", "FILES.txt"]:
+          "README.md", "LICENSE.txt", "FILES.txt", "fomod/ModuleConfig.xml"]:
     check(not br.allowed_worlds_path(p), "World A-D refuses: " + p)
-check(len({br.EDITOR[0], br.WORLDS_DL[0]} | {p[1] for p in br.PACKS}) == 6, "six distinct zip suffixes besides the main one")
-for p in [E + "PortalHubConfig/PortalHubConfig.exe", "x.exe"]:
-    check(not br.allowed_main_path(p) and not br.allowed_worlds_path(p) and not any(br.allowed_pack_path(p, n) for n in br.PRESET_NAMES),
-          "only the editor download may hold an exe: " + p)
+check(len({br.EDITOR[0], br.WORLDS_DL[0]}) == 2, "two distinct zip suffixes besides the package")
+for p in [E + "PortalHubConfig/PortalHubConfig.exe", "x.exe", "fomod/x.exe"]:
+    check(not br.allowed_main_path(p) and not br.allowed_worlds_path(p), "only the editor download may hold an exe (LuciDin, 28 Nov): " + p)
 
 # --- forced completion is off in the shipped template (CRD-040: opt-in, 1.0)
 check(br.forced_completion_on('    { slot = "A4", destination = "wall_start", forceComplete = true },'), "forceComplete = true: found")
@@ -171,6 +178,10 @@ with tempfile.TemporaryDirectory() as d:
         open(os.path.join(dist, "_internal", "previews", n), "w").close()
     os.makedirs(os.path.join(dist, "_internal", "assets"))
     open(os.path.join(dist, "_internal", "assets", "scientist.png"), "w").close()
+    check(any("4 of 4 Quick Presets" in p for p in br.editor_bundle_problems(dist, src)), "bundle: missing presets reported (CRD-053)")
+    os.makedirs(os.path.join(dist, "_internal", "presets"))
+    for n in br.PRESET_NAMES:
+        open(os.path.join(dist, "_internal", "presets", n), "w").close()
     check(br.editor_bundle_problems(dist, src) == [], "bundle: complete (the previews README need not be bundled)")
     check(any("no committed stills" in p for p in br.editor_bundle_problems(dist, os.path.join(d, "none"))), "bundle: no stills at all refused")
 
@@ -184,49 +195,45 @@ check(br.HUB_FILES == ("main.lua", "slots.lua", "manual_exits.lua", "config.exam
       "the main zip ships main, slots, manual_exits and config.example.lua (no config.lua, no designs.lua)")
 check(br.HUB_FILES[0] == "main.lua" and "designs.lua" not in br.HUB_FILES, "designs.lua is not shipped (LuciDin, 26 Nov); main.lua first: it alone is stripped")
 for n in br.PRESET_NAMES:   # with no designs.lua shipped, a preset may name only the game's own looks (a path starting with /)
-    t = open(os.path.join(br.ROOT, "tools", "release", "presets", n), encoding="utf-8").read()
+    t = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", "presets", n), encoding="utf-8").read()
     code = "\n".join(l.split("--", 1)[0] for l in t.splitlines())
     names = re.findall(r'\bdesign\s*=\s*"([^"]*)"', code)
     check(len(names) > 0 or n != "pack1-demo.lua", n + ": the design check sees the preset's looks")
     check(all(v.startswith("/") for v in names), n + ": names no saved design (only game looks)")
-for preset in br.PRESET_NAMES:
-    check(not br.allowed_pack_path(br.LOOKS_DST + "PortalHubLooks_P.pak", preset), "a preset pack never carries the content pak: " + preset)
 for fn in br.LOOKS_FILES:
     check(br.is_committed(br.LOOKS_SRC + fn) or os.path.isfile(os.path.join(br.ROOT, br.LOOKS_SRC + fn)), "the content pak file is in the repo: " + fn)
 check(not br.is_committed("World Projects/Builds/NoSuchPak_P.pak"), "is_committed: a missing file is not committed")
 gi = open(os.path.join(br.ROOT, ".gitignore"), encoding="utf-8").read()
 check("!/World Projects/Builds/PortalHubLooks_P.utoc" in gi, ".gitignore lets the content pak set into git (LuciDin, 15 Nov)")
 
-# --- preset packs (CRD-031): one optional download per committed pack, pack 1 required, Pack 4 carries the teaser worlds
+# --- the presets (CRD-031; CRD-053: in the config tool's folder, inside the package, no preset zips)
 check(br.order_presets(["pack3-builder-worlds.lua", "pack1-demo.lua"]) == (["pack1-demo.lua", "pack3-builder-worlds.lua"], []),
-      "presets in pack order, missing packs skipped")
-check(br.order_presets(list(br.PRESET_NAMES)[::-1]) == (list(br.PRESET_NAMES), []), "all four packs")
+      "presets in pack order, missing ones left out (the build then refuses: all four are required)")
+check(br.order_presets(list(br.PRESET_NAMES)[::-1]) == (list(br.PRESET_NAMES), []), "all four presets")
 check(br.order_presets(["pack1-demo.lua", "notes.txt"]) == (["pack1-demo.lua"], ["notes.txt"]), "an unknown file is reported, not shipped")
-check(br.REQUIRED_PRESET == "pack1-demo.lua" and br.TEASER_PACK == "pack4-custom-worlds.lua", "pack 1 required, pack 4 has the teaser worlds")
-check(len({p[1] for p in br.PACKS}) == 4 and all(p[1].startswith("Pack%d-" % (i + 1)) for i, p in enumerate(br.PACKS)), "four distinct zip names")
-for preset in br.PRESET_NAMES:
-    check(br.allowed_pack_path(br.PRESETS_DST + preset, preset), "pack allows its preset in Mods/PortalHub/Presets: " + preset)
-    check(not br.allowed_pack_path("README.md", preset) and not br.allowed_pack_path("Presets/" + preset, preset)
-          and not br.allowed_pack_path(br.HUB_DST + "config.lua", preset), "pack: no docs, no old Presets folder, never over config.lua: " + preset)
-    others = [n for n in br.PRESET_NAMES if n != preset]
-    check(not any(br.allowed_pack_path(br.PRESETS_DST + n, preset) for n in others), "pack refuses the other presets: " + preset)
-    check(not br.allowed_pack_path(br.HUB_DST + "main.lua", preset), "pack refuses the hub: " + preset)
-check(br.allowed_pack_path(br.TEASER_DST + "WorldB_P.ucas", br.TEASER_PACK), "Pack 4 allows the teaser worlds")
-check(not br.allowed_pack_path(br.TEASER_DST + "WorldB_P.ucas", br.REQUIRED_PRESET), "Pack 1 refuses the teaser worlds")
-check(not br.allowed_pack_path(br.TEASER_DST + "Test_P.pak", br.TEASER_PACK), "Pack 4 refuses other paks")
-pdir = os.path.join(br.ROOT, "tools", "release", "presets")
-check(os.path.isfile(os.path.join(pdir, "pack1-demo.lua")), "pack1-demo.lua exists")
+check(br.PRESETS_SRC == "tools/PortalHubConfig/presets", "the presets live in the config tool's folder (its Quick Presets)")
+check([p[1] for p in br.PACKS] == ["pack1", "pack2", "pack3", "pack4"] and br.PACKS[3][2] == "Preset 4 - Custom Worlds Demo",
+      "each preset has its FOMOD flag value and title")
+check('"presets") + ";presets"' in open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read(),
+      "the release exe build bundles presets\\ for the PROFILES tab")
+check('presets != list(PRESET_NAMES)' in open(os.path.join(br.ROOT, "tools", "release", "build_release.py"),
+      encoding="utf-8").read(), "a build without all four presets is refused")
+pdir = os.path.join(br.ROOT, "tools", "PortalHubConfig", "presets")
+check(not os.path.isdir(os.path.join(br.ROOT, "tools", "release", "presets")), "the old tools/release/presets folder is gone (moved, not copied)")
 check(br.PRESETS_DST == br.UE4SS_DST + "Mods/PortalHub/Presets/" and br.HUB_DST == br.UE4SS_DST + "Mods/PortalHub/Scripts/",
       "presets beside Scripts in the mod's folder")
 check({"mods.txt", "mods.json", "enabled.txt"} <= set(br.NEVER_SHIPPED), "the switch files are never shipped")
 with tempfile.TemporaryDirectory() as d:
     br.put(d, br.UE4SS_DST + "Mods/PortalHub/enabled.txt", b"")
     check(any("never shipped" in p for p in br.run_checks(d, [], lambda rel: True)), "run_checks refuses an enabled.txt even if allowed")
-for n in sorted(os.listdir(pdir)):
-    check(n in br.PRESET_NAMES, "presets folder holds only preset names: " + n)
+check(sorted(os.listdir(pdir)) == sorted(br.PRESET_NAMES), "the presets folder holds exactly the four presets")
+for i, n in enumerate(br.PRESET_NAMES):
     t = open(os.path.join(pdir, n), "rb").read()
-    check(not t.startswith(b"\xef\xbb\xbf") and t.startswith(b"-- Portal Hub preset: Pack "), n + ": no BOM, starts with its header")
-    check(b"made by the author" in t.lower(), n + ": the header says the author made it")
+    check(not t.startswith(b"\xef\xbb\xbf") and b"\r" not in t and t.startswith(b"-- Portal Hub preset: Preset %d, " % (i + 1)), n + ": no BOM, LF, its header")
+    check(b"made by the author" in t.lower() and b"PROFILES tab" in t, n + ": the header says the author made it and where to load it")
+    check(b"this pack's AbioticFactor folder" not in t, n + ": no word of the old preset zips")
+check(b"P.H.A.T. Custom World\n-- Demo download installed first" in open(os.path.join(pdir, "pack4-custom-worlds.lua"), "rb").read(),
+      "Preset 4's header names the Custom World Demo download it needs")
 tmpl = open(os.path.join(br.ROOT, "mod", "PortalHub", "Scripts", "config.lua"), encoding="utf-8").read()
 check(not re.search(r'^\s*\{\s*slot\s*=', tmpl, re.M), "the main download's template config has no portals (blank)")
 
@@ -253,19 +260,19 @@ check(br.HUB_DST == "Binaries/Win64/ue4ss/Mods/PortalHub/Scripts/" and br.PAKS_D
 check(br.version_tag("1.0.0") == "V1" and br.version_tag("2.0.0") == "V2", "majors drop the trailing digits (LuciDin, 27 Nov)")
 check(br.version_tag("1.1.0") == "V1.1" and br.version_tag("1.12.0") == "V1.12", "subversions have one decimal place")
 check(raises(lambda: br.version_tag("1.0.1")) and raises(lambda: br.version_tag("1.0")), "a third digit (or a bad version) is refused")
-want = {"P.H.A.T. - Portal Hub Assignment Tool V1", "P.H.C.T. - Portal Hub Config Tool V1", "P.H.A.T. Custom World Demo V1",
-        "P.H.A.T. Preset 1 - Demo V1", "P.H.A.T. Preset 2 - Story V1", "P.H.A.T. Preset 3 - Builder Worlds V1",
-        "P.H.A.T. Preset 4 - Custom Worlds V1"}
+want = {"P.H.A.T. - Portal Hub Assignment Tool V1", "P.H.C.T. - Portal Hub Config Tool V1", "P.H.A.T. Custom World Demo V1"}
 zn = br.zip_names("1.0.0")
-check(set(zn.values()) == want and len(zn) == 7, "exactly the author's seven zip names for 1.0.0")
+check(set(zn.values()) == want and len(zn) == 3, "the three zip names for 1.0.0 (LuciDin, 28 Nov: the package keeps the main zip's name)")
 check(zn["main"] == "P.H.A.T. - Portal Hub Assignment Tool V1" and zn["editor"].startswith("P.H.C.T.") and zn["worlds"].endswith("Demo V1"),
       "main, editor and worlds named as his")
-check(all(zn[p].startswith("P.H.A.T. Preset %d - " % (i + 1)) for i, p in enumerate(br.PRESET_NAMES)), "the presets in pack order")
+check(len(br.RETIRED_ZIPS) == 4 and all(z.startswith("P.H.A.T. Preset ") for z in br.RETIRED_ZIPS), "the four preset zips are named as retired")
 check(br.zip_names("1.1.0")["main"] == "P.H.A.T. - Portal Hub Assignment Tool V1.1", "a subversion's names")
 with tempfile.TemporaryDirectory() as d:
     open(os.path.join(d, "P.H.A.T. Preset 2 - Story V1.zip"), "wb").close()
     open(os.path.join(d, "PortalHubAssignmentToolV1.zip"), "wb").close()
-    check(br.existing_zips(d, zn.values()) == ["P.H.A.T. Preset 2 - Story V1.zip"], "existing_zips names only this build's own zips")
+    check(br.existing_zips(d, zn.values()) == [], "existing_zips names only this build's own zips (a retired preset zip is not one)")
+    open(os.path.join(d, "P.H.C.T. - Portal Hub Config Tool V1.zip"), "wb").close()
+    check(br.existing_zips(d, zn.values()) == ["P.H.C.T. - Portal Hub Config Tool V1.zip"], "existing_zips finds one of this build's zips")
 bsrc = open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read()
 check("not WORKTREE and not a.replace" in bsrc and 'os.listdir(RELEASES)' not in bsrc,
       "a build from HEAD never overwrites a zip in Releases/<VERSION> without --replace, and removes nothing else")
@@ -328,6 +335,152 @@ with tempfile.TemporaryDirectory() as d:
                 os.environ.pop(k, None)
             else:
                 os.environ[k] = v
+
+# --- CRD-053: the package's FOMOD installer (LuciDin's pages, 28 Nov), staged from the working tree as a test build would be
+import json  # noqa: E402
+import shutil  # noqa: E402
+import xml.etree.ElementTree as ET  # noqa: E402
+check(raises(lambda: br.fill_fomod("x @NOPE@ y", "1.0.0", 1, 2)), "fill_fomod refuses an unknown placeholder")
+check(br.fill_fomod("@VERSION@ @VERSION_TAG@ @AI_COMMITS@/@ALL_COMMITS@", "1.0.0", 7, 9) == "1.0.0 V1 7/9", "fill_fomod fills the four values")
+ai, total = br.commit_counts()
+check(0 <= ai <= total and total > 0, "commit_counts: commits made with Claude, never more than all (%d of %d)" % (ai, total))
+ex1 = br.preset_example(b"-- a\nreturn {\n}\n", "Preset 9 - Test")
+check(ex1.startswith(b"-- Installed by the Portal Hub installer as config.example.lua: Preset 9 - Test.\n") and ex1.endswith(b"-- a\nreturn {\n}\n")
+      and b"\r" not in ex1, "preset_example: a header, then the preset's own bytes (LF kept)")
+check(b"\r\n" in br.preset_example(b"-- a\r\nreturn {}\r\n", "T") and b"\n--\r\n" not in br.preset_example(b"x\r\n", "T").replace(b"\r\n", b""),
+      "preset_example keeps a CRLF preset's line endings")
+check(br.preset_example_path("pack2-story.lua") == "fomod/presets/pack2-story/config.example.lua", "a preset's FOMOD file sits in fomod/presets/<pack>/")
+dest_ok = ["AbioticFactor/" + br.HUB_DST + f for f in br.HUB_FILES] + ["AbioticFactor/" + br.LOOKS_DST + f for f in br.LOOKS_FILES] + \
+          ["AbioticFactor/" + br.PRESETS_DST + f for f in br.PRESET_NAMES] + \
+          ["AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalHub/How to add the config tool to Vortex.txt"]
+dest_bad = ["AbioticFactor/" + br.HUB_DST + "config.lua", "AbioticFactor/" + br.HUB_DST + "designs.lua", br.HUB_DST + "main.lua",
+            "AbioticFactor/" + br.TEASER_DST + "WorldA_P.pak", "AbioticFactor/Binaries/Win64/ue4ss/Mods/mods.txt",
+            "AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalHub/enabled.txt", "AbioticFactor/fomod/ModuleConfig.xml",
+            "AbioticFactor/Binaries/Win64/ue4ss/UE4SS.dll", "AbioticFactor/Binaries/Win64/ue4ss/PortalHubConfig/PortalHubConfig.bat"]
+for dd in dest_ok:
+    check(br.allowed_install_destination(dd), "the installer may install: " + dd)
+for dd in dest_bad:
+    check(not br.allowed_install_destination(dd), "the installer never installs: " + dd)
+check(json.load(open(os.path.join(br.ROOT, "tools", "release", "vortex_override_instructions.json"), encoding="utf-8")) == br.OVERRIDE_WANT,
+      "the override file sets Vortex's UE4SS-combo mod type, nothing else (an attribute entry would drop the FOMOD's choices)")
+_wt = br.WORKTREE
+br.WORKTREE = True
+try:
+    with tempfile.TemporaryDirectory() as d:
+        st = os.path.join(d, "pkg")
+        br.stage_package(st)
+        check(br.fomod_problems(st) == [], "the staged FOMOD holds together: %s" % br.fomod_problems(st)[:3])
+        check(br.run_checks(st, [], br.allowed_main_path) == [], "every staged file is on the package's allowlist: %s" % br.run_checks(st, [], br.allowed_main_path)[:3])
+        mc_path = os.path.join(st, "fomod", "ModuleConfig.xml")
+        mc_text = open(mc_path, encoding="utf-8").read()
+        root = ET.fromstring(mc_text)
+        steps = {s.get("name"): s for s in root.iter("installStep")}
+        check(list(steps) == br.FOMOD_STEPS and br.FOMOD_STEPS[0] == "AI Use Disclaimer" and br.FOMOD_STEPS[-1] == "Thank you",
+              "his order: disclaimer first, then the hub, UE4SS, the config tool, the demo, the presets, thank you last")
+
+        def visible_on(name):
+            v = steps[name].find("visible")
+            return None if v is None else sorted((f.get("flag"), f.get("value")) for f in v.iter("flagDependency"))
+        check(visible_on("UE4SS is needed") == [("ue4ss", "no")], "the UE4SS warning shows only on 'No, or not sure'")
+        check(visible_on("Without the config tool") == [("phct", "no")], "the no-config-tool warning shows only on No (LuciDin's extra screen)")
+        check(visible_on("The config tool in Vortex") == [("phct", "get"), ("phct", "have")] and steps["The config tool in Vortex"].find("visible").get("operator") == "Or",
+              "the Vortex Tools steps show when the player has or will get the tool")
+        check(visible_on("Custom worlds are a preview") == [("preset", "pack4")], "the Custom Worlds Demo warning shows when that preset is picked")
+        for always in ("AI Use Disclaimer", "Main Hub Mod", "UE4SS", "Portal Hub Config Tool", "Custom World Demo", "Presets", "Thank you"):
+            check(visible_on(always) is None, "always shown: " + always)
+        plugins = {pl.get("name"): pl for pl in root.iter("plugin")}
+        p4 = plugins["Preset 4 - Custom Worlds Demo"].find("typeDescriptor/dependencyType")
+        check(p4 is not None and p4.find("defaultType").get("name") == "NotUsable"
+              and [(f.get("flag"), f.get("value")) for f in p4.iter("flagDependency")] == [("cwd", "yes")]
+              and p4.find("patterns/pattern/type").get("name") == "Optional",
+              "Preset 4 is greyed out (NotUsable) unless the player said the Custom World Demo is installed (LuciDin, 28 Nov)")
+        for g in root.iter("group"):
+            if g.get("type") == "SelectAll":
+                check(all(pl.find("typeDescriptor/type").get("name") == "Required" for pl in g.iter("plugin")), "info page is Required: " + g.get("name"))
+        # one config.example.lua for every preset choice, the blank guide for No preset; the Vortex text only with the tool
+        pats = root.findall("conditionalFileInstalls/patterns/pattern")
+        ex_by_flag = {}
+        for pat in pats:
+            flags = sorted((f.get("flag"), f.get("value")) for f in pat.iter("flagDependency"))
+            for f in pat.iter("file"):
+                ex_by_flag.setdefault(f.get("destination").replace("\\", "/"), []).append((flags, f.get("source").replace("\\", "/")))
+        exd = "AbioticFactor/" + br.HUB_DST + "config.example.lua"
+        want_ex = [([("preset", "none")], br.HUB_DST + "config.example.lua")] + \
+                  [([("preset", v)], br.preset_example_path(n)) for n, v, _ in br.PACKS]
+        check(ex_by_flag.get(exd) == want_ex, "config.example.lua: the blank guide on No preset, else the picked preset (one each)")
+        txt = "AbioticFactor/Binaries/Win64/ue4ss/Mods/PortalHub/How to add the config tool to Vortex.txt"
+        check(ex_by_flag.get(txt) == [([("phct", "get"), ("phct", "have")], "fomod/How to add the config tool to Vortex.txt")],
+              "the Vortex Tools how-to is installed only for players who use the config tool")
+        req = [f.get("destination").replace("\\", "/") for f in root.findall("requiredInstallFiles/file")]
+        check(exd not in req and all(br.allowed_install_destination(x) for x in req) and len(req) == 3 + len(br.PRESET_NAMES) + 3,
+              "always installed: main, slots, manual_exits, the four presets, the pak set (config.example.lua comes from the preset choice)")
+        for preset, _, title in br.PACKS:
+            b = open(os.path.join(st, br.preset_example_path(preset)), "rb").read()
+            check(b.startswith(b"-- Installed by the Portal Hub installer as config.example.lua: " + title.encode())
+                  and b.endswith(open(os.path.join(pdir, preset), "rb").read()), "the FOMOD's copy of %s is the preset with its header" % preset)
+        dis = plugins["AI use"].findtext("description")
+        for s in ("Portal Hub was made with heavy use of AI.", "was written by Claude, Anthropic's AI, through Claude Code",
+                  "%d of the project's %d commits so far were made with Claude." % (ai, total),
+                  'The name "Cordona Corporations" comes from his own unpublished works and is not an actual entity in our universe.',
+                  "M.H.E. (Manual Hub Exits) and failsafe exit scouted/placed by hand. Designs of custom portals refined from AI rough drafts by hand.",
+                  "built the four custom worlds (World A-D)", "Some multiplayer testing was done but not fully proven.",
+                  "Please report any in-game bugs to the Mod Author through the use of the Mod Page comments/forum."):
+            check(s in dis, "the AI use page has his approved wording: " + s[:50])
+        check("guides" not in dis, "the AI use page no longer counts the guides (LuciDin rewrites them, 28 Nov)")
+        thanks = plugins["Thank you for installing Portal Hub"].findtext("description")
+        check(br.GITHUB_URL in thanks and "Mega Model Pack" in thanks and "lilithzone.itch.io/mega-model-pack" in thanks,
+              "the thank-you page links the GitHub page and credits the Mega Model Pack")
+        check("WARNING: without the Portal Hub Config Tool, you will need to alter the config by hand" in
+              plugins["You will edit config.lua by hand"].findtext("description"), "the no-tool warning says it in his words")
+        check("https://www.nexusmods.com/abioticfactor/mods/35" in plugins["Install UE4SS before you play"].findtext("description"),
+              "the UE4SS warning links UE4SS's page")
+        check(root.findtext("moduleName") == "P.H.A.T. - Portal Hub Assignment Tool V1", "the installer's title is the package's name")
+        info = ET.parse(os.path.join(st, "fomod", "info.xml")).getroot()
+        check(info.findtext("Version") == br.VERSION and info.findtext("Website") == br.GITHUB_URL, "info.xml: version and the GitHub page")
+
+        # each break the check must catch (the copy is restored after each)
+        def broken(fn, change):
+            path = os.path.join(st, fn)
+            keep = open(path, "rb").read()
+            try:
+                change(path)
+                return br.fomod_problems(st)
+            finally:
+                open(path, "wb").write(keep)
+
+        def edit(old, new):
+            def change(path):
+                text = open(path, encoding="utf-8").read()
+                assert old in text, old
+                open(path, "w", encoding="utf-8", newline="\n").write(text.replace(old, new, 1))
+            return change
+        cases = [
+            ("fomod/ModuleConfig.xml", edit('<installSteps order="Explicit">', "<installSteps>"), "Explicit"),
+            ("fomod/ModuleConfig.xml", edit('<conditionFlags><flag name="hub">seen</flag></conditionFlags>', ""), "schema's order"),
+            ("fomod/ModuleConfig.xml", edit('flag="cwd" value="yes"', 'flag="cwd" value="maybe"'), "no choice sets"),
+            ("fomod/ModuleConfig.xml", edit("Scripts\\slots.lua\"/>", "Scripts\\config.lua\"/>"), "install allowlist"),
+            ("fomod/ModuleConfig.xml", edit('source="Binaries\\Win64\\ue4ss\\Mods\\PortalHub\\Scripts\\main.lua"', 'source="Binaries\\main.lua"'), "not in the package"),
+            ("fomod/ModuleConfig.xml", edit('<installStep name="Thank you">', '<installStep name="Thanks">'), "not LuciDin's"),
+            ("fomod/ModuleConfig.xml", edit("Thank you for installing the Cordona", "Thank you @VERSION@ the Cordona"), "placeholder"),
+            ("fomod/ModuleConfig.xml", edit("Thank you for installing the Cordona", "Thank you — the Cordona"), "ASCII"),
+            ("fomod/ModuleConfig.xml", edit("</config>", ""), "does not parse"),
+            ("fomod/ModuleConfig.xml", edit('<defaultType name="NotUsable"/>', '<defaultType name="Greyed"/>'), "typeDescriptor"),
+            ("vortex_override_instructions.json", lambda path: open(path, "w").write('[{"type": "attribute", "key": "x"}]'), "must hold exactly"),
+        ]
+        for fn, change, what in cases:
+            pr = broken(fn, change)
+            check(any(what in x for x in pr), "fomod_problems catches a break (%s): %s" % (what, pr[:2]))
+        check(br.fomod_problems(st) == [], "the staged copy is whole again after the break tests")
+        open(os.path.join(st, "fomod", "extra.txt"), "w").close()
+        check(any("never installed" in x for x in br.fomod_problems(st)), "a packaged file the FOMOD never installs is caught")
+        os.remove(os.path.join(st, "fomod", "extra.txt"))
+        os.remove(os.path.join(st, "vortex_override_instructions.json"))
+        check(any("missing or unreadable" in x for x in br.fomod_problems(st)), "a package without the Vortex override file is caught")
+finally:
+    br.WORKTREE = _wt
+src_mc = open(os.path.join(br.ROOT, "tools", "release", "fomod", "ModuleConfig.xml"), "rb").read()
+check(b"\r" not in src_mc and not src_mc.startswith(b"\xef\xbb\xbf") and all(b < 128 for b in src_mc), "ModuleConfig.xml source: LF, no BOM, ASCII")
+check(b"qconsulting.ca/fo3/ModConfig5.0.xsd" in src_mc, "ModuleConfig.xml names the FOMOD 5.0 schema (Vortex validates against it)")
 
 # --- output folders (LuciDin, 26 Nov): the zips only, per version; test builds apart in testing; the work files stay in Release
 check(br.releases_dir(False) == os.path.join(br.ROOT, "Releases", br.VERSION), "a build from HEAD goes to Releases/<VERSION>")

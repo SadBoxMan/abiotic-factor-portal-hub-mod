@@ -1,0 +1,364 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Portal Hub installer (FOMOD), CRD-053. tools\release\build_release.py fills in the @...@ values and checks this file: it must
+     parse, every source must be in the package and every destination on the package's allowlist. Texts are plain text: Vortex keeps
+     the line breaks and shows no HTML. Vortex cannot check for files of other mods in this game (its FOMOD file check only knows
+     Bethesda plugin lists), so the installer asks the player instead, and the config tool does the real checks. Destinations start
+     with AbioticFactor\ because vortex_override_instructions.json (beside fomod\ in the zip) gives the mod Vortex's UE4SS-combo type,
+     which deploys to the game's top folder. -->
+<config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">
+    <moduleName>P.H.A.T. - Portal Hub Assignment Tool @VERSION_TAG@</moduleName>
+    <requiredInstallFiles>
+        <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\main.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\main.lua"/>
+        <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\slots.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\slots.lua"/>
+        <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\manual_exits.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\manual_exits.lua"/>
+        <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack1-demo.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack1-demo.lua"/>
+        <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack2-story.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack2-story.lua"/>
+        <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack3-builder-worlds.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack3-builder-worlds.lua"/>
+        <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack4-custom-worlds.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Presets\pack4-custom-worlds.lua"/>
+        <file source="Content\Paks\~mods\PortalHubLooks_P.pak" destination="AbioticFactor\Content\Paks\~mods\PortalHubLooks_P.pak"/>
+        <file source="Content\Paks\~mods\PortalHubLooks_P.ucas" destination="AbioticFactor\Content\Paks\~mods\PortalHubLooks_P.ucas"/>
+        <file source="Content\Paks\~mods\PortalHubLooks_P.utoc" destination="AbioticFactor\Content\Paks\~mods\PortalHubLooks_P.utoc"/>
+    </requiredInstallFiles>
+    <installSteps order="Explicit">
+
+        <installStep name="AI Use Disclaimer">
+            <optionalFileGroups order="Explicit">
+                <group name="Please read" type="SelectAll">
+                    <plugins order="Explicit">
+                        <plugin name="AI use">
+                            <description>Portal Hub was made with heavy use of AI. Most of the code (the hub's Lua script, the Portal Hub Config Tool, the build scripts and the tests) was written by Claude, Anthropic's AI, through Claude Code, in work sessions directed by the author, LuciDin (SadBoxMan). @AI_COMMITS@ of the project's @ALL_COMMITS@ commits so far were made with Claude.
+
+What LuciDin did himself:
+- Designed, conceptualized, and directed the creation of this mod and the supplemental Configuration Tool. The name "Cordona Corporations" comes from his own unpublished works and is not an actual entity in our universe.
+- M.H.E. (Manual Hub Exits) and failsafe exit scouted/placed by hand. Designs of custom portals refined from AI rough drafts by hand.
+- Made the four presets in the config tool, built the four custom worlds (World A-D), and prepared the preview pictures.
+- Performed extensive in-game bug testing. Some multiplayer testing was done but not fully proven.
+
+Please report any in-game bugs to the Mod Author through the use of the Mod Page comments/forum.
+
+The whole history of the work is public on GitHub.</description>
+                            <conditionFlags><flag name="ai_disclaimer">seen</flag></conditionFlags>
+                            <typeDescriptor><type name="Required"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+        <installStep name="Main Hub Mod">
+            <optionalFileGroups order="Explicit">
+                <group name="Always installed" type="SelectAll">
+                    <plugins order="Explicit">
+                        <plugin name="Portal Hub (required)">
+                            <description>The hub itself. It primes the Office Sector portal room to receive new portals: its nine empty slots take the portals you set up in its config (with the Portal Hub Config Tool, or by hand in config.lua).
+
+Installed:
+- the hub's scripts in Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\ (main.lua, slots.lua, and manual_exits.lua: the Manual Hub Exit in every portal world)
+- config.example.lua beside them: the commented guide for setting portals up by hand, or the preset you pick later in this installer
+- the author's four presets in Mods\PortalHub\Presets\, for copying by hand
+- the content pak (the Geo and custom portal rings) in Content\Paks\~mods\: the three PortalHubLooks_P files
+
+Your own config.lua and designs.lua are never in this package, so installing or updating never overwrites your portals or designs. Vortex switches the mod on for you (it adds PortalHub : 1 to mods.txt).</description>
+                            <conditionFlags><flag name="hub">seen</flag></conditionFlags>
+                            <typeDescriptor><type name="Required"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+        <installStep name="UE4SS">
+            <optionalFileGroups order="Explicit">
+                <group name="Is UE4SS for Abiotic Factor (1.25.0 or later) installed?" type="SelectExactlyOne">
+                    <plugins order="Explicit">
+                        <plugin name="Yes, UE4SS is installed">
+                            <description>Portal Hub is a UE4SS Lua mod: it runs on "UE4SS for Abiotic Factor", version 1.25.0 or later, which is a separate mod (not included).
+
+When it is installed, the game folder has AbioticFactor\Binaries\Win64\ue4ss\ with a Mods folder in it. (The installer cannot look for it itself, so it asks. The Portal Hub Config Tool checks it for real when it starts.)</description>
+                            <conditionFlags><flag name="ue4ss">yes</flag></conditionFlags>
+                            <typeDescriptor><type name="Optional"/></typeDescriptor>
+                        </plugin>
+                        <plugin name="No, or not sure">
+                            <description>The next page says where to get UE4SS. You can finish this install first and add UE4SS afterwards.</description>
+                            <conditionFlags><flag name="ue4ss">no</flag></conditionFlags>
+                            <typeDescriptor><type name="Optional"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+        <installStep name="UE4SS is needed">
+            <visible>
+                <flagDependency flag="ue4ss" value="no"/>
+            </visible>
+            <optionalFileGroups order="Explicit">
+                <group name="Warning" type="SelectAll">
+                    <plugins order="Explicit">
+                        <plugin name="Install UE4SS before you play">
+                            <description>WARNING: Portal Hub does nothing without UE4SS.
+
+Get "UE4SS for Abiotic Factor", version 1.25.0 or later, from its Nexus Mods page:
+https://www.nexusmods.com/abioticfactor/mods/35
+
+Install it with Vortex like any mod (or by its page's own steps), then start the game once and quit, so UE4SS sets itself up. This install can finish now; the hub starts working once UE4SS is in.</description>
+                            <conditionFlags><flag name="ue4ss_warning">seen</flag></conditionFlags>
+                            <typeDescriptor><type name="Required"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+        <installStep name="Portal Hub Config Tool">
+            <optionalFileGroups order="Explicit">
+                <group name="Will you use the Portal Hub Config Tool (P.H.C.T.)?" type="SelectExactlyOne">
+                    <plugins order="Explicit">
+                        <plugin name="Yes, I have it installed">
+                            <description>The Portal Hub Config Tool sets the portals up for you: click a slot, pick a world, a look, a light and an exit mode, then save. Its Portal Designer builds your own portal looks, and its PROFILES tab loads the author's presets (backing up your setup first).
+
+It is a separate download on the mod page (a Windows program, so it is kept out of this package). The next page says how to add it to Vortex's Tools.</description>
+                            <conditionFlags><flag name="phct">have</flag></conditionFlags>
+                            <typeDescriptor><type name="Optional"/></typeDescriptor>
+                        </plugin>
+                        <plugin name="Yes, I'll download it">
+                            <description>Get "P.H.C.T. - Portal Hub Config Tool" from the Files tab of the mod page and install it with Vortex like any mod. It is completely optional (but highly recommended).
+
+The next page says how to add it to Vortex's Tools.</description>
+                            <conditionFlags><flag name="phct">get</flag></conditionFlags>
+                            <typeDescriptor><type name="Optional"/></typeDescriptor>
+                        </plugin>
+                        <plugin name="No, I'll set portals up by hand">
+                            <description>Without the config tool you set the portals up in a file. The next page explains.</description>
+                            <conditionFlags><flag name="phct">no</flag></conditionFlags>
+                            <typeDescriptor><type name="Optional"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+        <installStep name="Without the config tool">
+            <visible>
+                <flagDependency flag="phct" value="no"/>
+            </visible>
+            <optionalFileGroups order="Explicit">
+                <group name="Warning" type="SelectAll">
+                    <plugins order="Explicit">
+                        <plugin name="You will edit config.lua by hand">
+                            <description>WARNING: without the Portal Hub Config Tool, you will need to alter the config by hand if you wish to alter the portals in the hub.
+
+How: in AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\, copy config.example.lua and name the copy config.lua. Open it in Notepad: every setting is explained in it, with the IDs of all the worlds and commented examples. Save it and restart the game. (Edit config.lua, not config.example.lua: an update of Portal Hub replaces the example, and with Vortex the example is Vortex's own copy.)
+
+You can get the config tool from the mod page at any time; it opens a config.lua you wrote by hand like any other.</description>
+                            <conditionFlags><flag name="phct_warning">seen</flag></conditionFlags>
+                            <typeDescriptor><type name="Required"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+        <installStep name="The config tool in Vortex">
+            <visible operator="Or">
+                <flagDependency flag="phct" value="have"/>
+                <flagDependency flag="phct" value="get"/>
+            </visible>
+            <optionalFileGroups order="Explicit">
+                <group name="Optional: start it from Vortex's Tools" type="SelectAll">
+                    <plugins order="Explicit">
+                        <plugin name="Adding it to Vortex's Tools">
+                            <description>A mod cannot add itself to Vortex's Tools, so this is a one-time step by hand. These steps are also installed as a text file:
+AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\How to add the config tool to Vortex.txt
+
+On Vortex's Dashboard, in the Tools panel, click Add Tool (or the ... menu, then Add) and fill in:
+- Name: Portal Hub Config Tool
+- Target: &lt;game&gt;\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\PortalHubConfig.exe
+- Start In: &lt;game&gt;\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\
+- Command Line and Environment Variables: leave empty. Icon: leave it, or pick PortalHubConfig.exe.
+- Run in shell: off. Run detached: on.
+(&lt;game&gt; is the game's folder, usually ...\Steam\steamapps\common\AbioticFactor.)
+
+Or start it from its own folder: Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig.bat.</description>
+                            <conditionFlags><flag name="vortex_tools">seen</flag></conditionFlags>
+                            <typeDescriptor><type name="Required"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+        <installStep name="Custom World Demo">
+            <optionalFileGroups order="Explicit">
+                <group name="Have you installed the P.H.A.T. Custom World Demo (World A-D)?" type="SelectExactlyOne">
+                    <plugins order="Explicit">
+                        <plugin name="No">
+                            <description>The Custom World Demo is a separate download on the mod page: four small custom worlds (World A-D), a preview of Portal Hub 2.0. It is only needed for the Custom Worlds Demo preset on the next page, which stays greyed out without it.
+
+You can install it later and load that preset in the config tool's PROFILES tab, or run this installer again (Vortex: Reinstall).</description>
+                            <conditionFlags><flag name="cwd">no</flag></conditionFlags>
+                            <typeDescriptor><type name="Optional"/></typeDescriptor>
+                        </plugin>
+                        <plugin name="Yes, it is installed">
+                            <description>The Custom World Demo puts twelve files in AbioticFactor\Content\Paks\~mods\ (WorldA_P.pak, .ucas, .utoc ... WorldD_P). With it, the Custom Worlds Demo preset can be picked on the next page. (The installer cannot look for those files itself, so it asks. The config tool checks them for real.)</description>
+                            <conditionFlags><flag name="cwd">yes</flag></conditionFlags>
+                            <typeDescriptor><type name="Optional"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+        <installStep name="Presets">
+            <optionalFileGroups order="Explicit">
+                <group name="Start with one of the author's presets?" type="SelectExactlyOne">
+                    <plugins order="Explicit">
+                        <plugin name="No preset (blank)">
+                            <description>Only the game's own portals until you add yours.
+
+A preset is simply a way to see how the mod works as fast as possible. You can change presets in the config tool's PROFILES tab at any time.</description>
+                            <conditionFlags><flag name="preset">none</flag></conditionFlags>
+                            <typeDescriptor><type name="Optional"/></typeDescriptor>
+                        </plugin>
+                        <plugin name="Preset 1 - Demo">
+                            <description>The flagship sample: nine varied optional worlds (Dunkeltaler Forest, Flathill, Royal Range, Rise, The World in the Mirror, Furniture Store, The Pool Room, Some Distant Shore, The Train), no major story spoilers. Every portal leads back through its world's Manual Hub Exit.
+
+The preset is installed as config.example.lua, which the hub uses while you have no config.lua, so it shows on your first start. If you already have a config.lua, yours wins: load the preset in the config tool's PROFILES tab instead (it offers to back yours up first).</description>
+                            <conditionFlags><flag name="preset">pack1</flag></conditionFlags>
+                            <typeDescriptor><type name="Recommended"/></typeDescriptor>
+                        </plugin>
+                        <plugin name="Preset 2 - Story">
+                            <description>Nine worlds from the story, in story order: Far Garden, Flathill, The Train, Furniture Store, The Mycofields, Canaan, Voussoir, Village Den da'ko Yeer, Shadowgate. Contains story spoilers.
+
+The preset is installed as config.example.lua, which the hub uses while you have no config.lua. If you already have a config.lua, yours wins: load the preset in the config tool's PROFILES tab instead.</description>
+                            <conditionFlags><flag name="preset">pack2</flag></conditionFlags>
+                            <typeDescriptor><type name="Optional"/></typeDescriptor>
+                        </plugin>
+                        <plugin name="Preset 3 - Builder Worlds">
+                            <description>Five worlds for building: The World in the Mirror, Furniture Store, The Pool Room, Dunkeltaler Forest, Some Distant Shore (four slots left empty).
+
+The preset is installed as config.example.lua, which the hub uses while you have no config.lua. If you already have a config.lua, yours wins: load the preset in the config tool's PROFILES tab instead.</description>
+                            <conditionFlags><flag name="preset">pack3</flag></conditionFlags>
+                            <typeDescriptor><type name="Optional"/></typeDescriptor>
+                        </plugin>
+                        <plugin name="Preset 4 - Custom Worlds Demo">
+                            <description>The four 2.0 teaser worlds (World A-D) on slots C-1 to C-4.
+
+This preset needs the P.H.A.T. Custom World Demo download, which is not in this package. It is greyed out unless you said on the previous page that it is installed. Install the Custom World Demo first, then run this installer again (Vortex: Reinstall) or load the preset in the config tool's PROFILES tab.</description>
+                            <conditionFlags><flag name="preset">pack4</flag></conditionFlags>
+                            <typeDescriptor>
+                                <dependencyType>
+                                    <defaultType name="NotUsable"/>
+                                    <patterns>
+                                        <pattern>
+                                            <dependencies>
+                                                <flagDependency flag="cwd" value="yes"/>
+                                            </dependencies>
+                                            <type name="Optional"/>
+                                        </pattern>
+                                    </patterns>
+                                </dependencyType>
+                            </typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+        <installStep name="Custom worlds are a preview">
+            <visible>
+                <flagDependency flag="preset" value="pack4"/>
+            </visible>
+            <optionalFileGroups order="Explicit">
+                <group name="Warning" type="SelectAll">
+                    <plugins order="Explicit">
+                        <plugin name="About the Custom Worlds Demo">
+                            <description>WARNING: this preset only works with the P.H.A.T. Custom World Demo installed (twelve World?_P files in AbioticFactor\Content\Paks\~mods\). Without them its four portals lead nowhere.
+
+Custom worlds are what Portal Hub 2.0 is about. In 1.0 they are an unsupported preview: expect rough edges. In multiplayer, every player needs the hub, the Custom World Demo and the same preset.</description>
+                            <conditionFlags><flag name="cwd_warning">seen</flag></conditionFlags>
+                            <typeDescriptor><type name="Required"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+        <installStep name="Thank you">
+            <optionalFileGroups order="Explicit">
+                <group name="All set" type="SelectAll">
+                    <plugins order="Explicit">
+                        <plugin name="Thank you for installing Portal Hub">
+                            <description>Thank you for installing the Cordona Corporations Portal Hub!
+
+Next: start the game and load a save; the hub portals appear when the portal room loads. NUMPAD 1 respawns them, NUMPAD 2 removes them. Change the portals in the config tool (or in config.lua), then restart the game.
+
+The project, its full README, the source code and every update are on GitHub:
+https://github.com/SadBoxMan/abiotic-factor-portal-hub-mod
+
+Bugs and questions: the mod page's comments and forum.
+
+Credits: by SadBoxMan (LuciDin), made with Claude Code. Runs on UE4SS by the UE4SS team. Abiotic Factor is by Deep Field Games; this mod is not made or endorsed by them. Some of the custom worlds' textures are from CicadaMarrionette's Mega Model Pack (https://lilithzone.itch.io/mega-model-pack), the rest are Unreal Engine's default editor textures.</description>
+                            <conditionFlags><flag name="thanks">seen</flag></conditionFlags>
+                            <typeDescriptor><type name="Required"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+    </installSteps>
+    <conditionalFileInstalls>
+        <patterns>
+            <pattern>
+                <dependencies>
+                    <flagDependency flag="preset" value="none"/>
+                </dependencies>
+                <files>
+                    <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua"/>
+                </files>
+            </pattern>
+            <pattern>
+                <dependencies>
+                    <flagDependency flag="preset" value="pack1"/>
+                </dependencies>
+                <files>
+                    <file source="fomod\presets\pack1-demo\config.example.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua"/>
+                </files>
+            </pattern>
+            <pattern>
+                <dependencies>
+                    <flagDependency flag="preset" value="pack2"/>
+                </dependencies>
+                <files>
+                    <file source="fomod\presets\pack2-story\config.example.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua"/>
+                </files>
+            </pattern>
+            <pattern>
+                <dependencies>
+                    <flagDependency flag="preset" value="pack3"/>
+                </dependencies>
+                <files>
+                    <file source="fomod\presets\pack3-builder-worlds\config.example.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua"/>
+                </files>
+            </pattern>
+            <pattern>
+                <dependencies>
+                    <flagDependency flag="preset" value="pack4"/>
+                </dependencies>
+                <files>
+                    <file source="fomod\presets\pack4-custom-worlds\config.example.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.example.lua"/>
+                </files>
+            </pattern>
+            <pattern>
+                <dependencies operator="Or">
+                    <flagDependency flag="phct" value="have"/>
+                    <flagDependency flag="phct" value="get"/>
+                </dependencies>
+                <files>
+                    <file source="fomod\How to add the config tool to Vortex.txt" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\How to add the config tool to Vortex.txt"/>
+                </files>
+            </pattern>
+        </patterns>
+    </conditionalFileInstalls>
+</config>

@@ -25,21 +25,25 @@ slots, and each one can lead to any of the game's portal worlds, with its own lo
   pick a world, look, light and exit mode, then save. Its Portal Designer builds your own portal looks. It checks your install too.
 - **Or by hand:** the main file includes `config.example.lua`, a fully commented guide for setting the portals up in a file.
 - The Geo and custom portal rings come in the main file (its content pak).
-- Starts **blank**: you choose the portals. Or grab one of the author's **presets** (optional files): Preset 1 Demo, Preset 2 Story,
-  Preset 3 Builder Worlds, Preset 4 Custom Worlds.
-- **2.0 teaser** (the Custom World Demo, World A-D: its own optional file and also in Preset 4): four small custom worlds (unsupported in 1.0), a first look at
-  connecting worlds that are not in the game.
+- Starts **blank**: you choose the portals. Or start on one of the author's four **presets**, built in: Preset 1 Demo, Preset 2 Story,
+  Preset 3 Builder Worlds, Preset 4 Custom Worlds Demo. Vortex's installer asks which (if any), and the config tool's **Profiles** tab
+  loads any of them later, saves your own setups and backs yours up first.
+- **2.0 teaser** (the Custom World Demo, World A-D: its own optional file): four small custom worlds (unsupported in 1.0), a first look at
+  connecting worlds that are not in the game. Preset 4 uses them.
 
 **Requirements**
 - Abiotic Factor v1.5.0
 - [UE4SS for Abiotic Factor](https://www.nexusmods.com/abioticfactor/mods/35), 1.25.0 or later
 
 **Install:** install UE4SS first. Then either
-- **Vortex:** install the main file (and any optional ones) with Vortex. It deploys them to the right places and switches the mod on
-  (it adds `PortalHub : 1` to `mods.txt` itself). The README shows how to add the config tool to Vortex's Tools.
-- **By hand:** unzip the main file into `<game>\AbioticFactor\` (every zip starts with its `Binaries` / `Content` folders), then add
-  `PortalHub : 1` to `Binaries\Win64\ue4ss\Mods\mods.txt` above `Keybinds : 1` (UE4SS starts only the mods listed there). Unzip the
-  config tool the same way and start `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig.bat`.
+- **Vortex:** install the main file with Vortex: its installer asks a few questions (UE4SS, the config tool, the Custom World Demo, a
+  preset) and warns you where something is missing. Vortex deploys it to the right places and switches the mod on (it adds
+  `PortalHub : 1` to `mods.txt` itself). Install the optional files the same way. The installer shows how to add the config tool to
+  Vortex's Tools.
+- **By hand:** unzip the main file into `<game>\AbioticFactor\` (every zip starts with its `Binaries` / `Content` folders; its `fomod`
+  folder and `vortex_override_instructions.json` are for mod managers only), then add `PortalHub : 1` to
+  `Binaries\Win64\ue4ss\Mods\mods.txt` above `Keybinds : 1` (UE4SS starts only the mods listed there). Unzip the config tool the same
+  way and start `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig.bat`.
 
 The README on the project's GitHub page has every step, the by-hand config, the exit modes and the known issues.
 
@@ -48,25 +52,41 @@ The README on the project's GitHub page has every step, the by-hand config, the 
 **Multiplayer (experimental):** the host's hub runs the portals for everyone; joining players don't need the mod for the game's own
 worlds. Tested in two two-player sessions so far, so please report what you see.
 
-**The config tool is an unsigned exe**, so it is its own file, not part of the main file. Windows may warn about it (More info > Run
-anyway). Its full Python source is included in the same zip.
+**The config tool is an unsigned exe**, so it is its own file, not part of the main file (a virus scanner's false alarm on it never
+holds up the mod). Windows may warn about it (More info > Run anyway). Its full Python source is included in the same zip, and it never
+goes online by itself.
 
 **Known issues:** see the README. In short: the **hub** exit mode and the true-exit buffs option are not tried in game yet; on very rare
-occasions UE4SS stops all delayed actions (restart the game); custom worlds are a preview.
+occasions UE4SS stops all delayed actions (restart the game); custom worlds are a preview. Most of the game's own portal looks always
+face you; for a hub portal that stays put, give it a design from the Portal Designer.
+
+**AI use:** Portal Hub was made with heavy use of AI. Most of the code (the hub's Lua script, the Portal Hub Config Tool, the build
+scripts and the tests) was written by Claude, Anthropic's AI, through Claude Code, in work sessions directed by the author, LuciDin
+(SadBoxMan). What LuciDin did himself:
+- Designed, conceptualized, and directed the creation of this mod and the supplemental Configuration Tool. The name "Cordona
+  Corporations" comes from his own unpublished works and is not an actual entity in our universe.
+- M.H.E. (Manual Hub Exits) and failsafe exit scouted/placed by hand. Designs of custom portals refined from AI rough drafts by hand.
+- Made the four presets in the config tool, built the four custom worlds (World A-D), and prepared the preview pictures.
+- Performed extensive in-game bug testing. Some multiplayer testing was done but not fully proven.
+
+Please report any in-game bugs to the Mod Author through the use of the Mod Page comments/forum. The whole history of the work is public
+on GitHub. (Nexus's own AI tag: the upload form asks for one; this text and the GitHub history are the evidence it asks for.)
 
 **Credits**
 - By SadBoxMan (LuciDin), made with the help of Claude Code.
 - Runs on UE4SS by the UE4SS team. Abiotic Factor by Deep Field Games; this mod is not made or endorsed by them.
 - The world pictures in the editor are the game developers' art (from the Abiotic Factor wiki), shown for recognition only.
+- Some of the custom worlds' textures are from CicadaMarrionette's Mega Model Pack (https://lilithzone.itch.io/mega-model-pack), the
+  rest are Unreal Engine's default editor textures. The Mega Model Pack's textures belong to their maker and are not covered by CC0.
 
-**Licence:** CC0 1.0 (public domain). Take it apart, change it, reuse it; credit welcome, not required. The project is on GitHub.
+**Licence:** CC0 1.0 (public domain), apart from the Mega Model Pack textures above. Take it apart, change it, reuse it; credit
+welcome, not required. The project is on GitHub: https://github.com/SadBoxMan/abiotic-factor-portal-hub-mod
 
 ---
 
 **File descriptions (Files tab):** Main file, `P.H.A.T. - Portal Hub Assignment Tool V1.zip` "Portal Hub Assignment Tool 1.0.0": the
-hub mod, its content pak (the Geo and custom portal rings) and `config.example.lua` (blank, no portals of its own; no exe). Optional files:
-`P.H.C.T. - Portal Hub Config Tool V1.zip` "Portal Hub Config Tool 1.0.0" (the Windows editor, unsigned exe, with its Python source);
-`P.H.A.T. Custom World Demo V1.zip` "Custom World Demo" (World A-D, 2.0 preview, unsupported); one per preset:
-`P.H.A.T. Preset 1 - Demo V1.zip` (the flagship sample), `P.H.A.T. Preset 2 - Story V1.zip`, `P.H.A.T. Preset 3 - Builder Worlds V1.zip`,
-`P.H.A.T. Preset 4 - Custom Worlds V1.zip` (with the World A-D files). Upload only the presets that were built. The GitHub Release
-carries the same files.
+hub mod with Vortex's installer questionnaire, its content pak (the Geo and custom portal rings), the author's four presets and
+`config.example.lua` (no exe). Optional files: `P.H.C.T. - Portal Hub Config Tool V1.zip` "Portal Hub Config Tool 1.0.0" (the Windows
+editor, unsigned exe, with its Python source and the presets); `P.H.A.T. Custom World Demo V1.zip` "Custom World Demo" (World A-D, 2.0
+preview, unsupported; Preset 4 uses it). The four separate preset zips of the earlier builds are gone (the presets are inside the main
+file and the config tool). The GitHub Release carries the same three files.

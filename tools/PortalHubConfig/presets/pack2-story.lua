@@ -1,8 +1,10 @@
--- Portal Hub preset: Pack 3, Builder Worlds. Made by the author, LuciDin, in the Portal Hub config editor (13 November 2026).
--- Five worlds for building: The World in the Mirror, Furniture Store, The Pool Room, Dunkeltaler Forest and Some Distant Shore (slots
--- A-3, B-2, C-1 and C-3 are left empty). Every portal is in exit mode "manual": it leads to the world's Manual Hub Exit, which always
--- leads back. To use it: back up Mods\PortalHub\Scripts\config.lua, copy this file over it (keep the name config.lua), and restart
--- the game. Released under CC0 like the rest of Portal Hub.
+-- Portal Hub preset: Preset 2, Story. Made by the author, LuciDin, in the Portal Hub config editor (13 November 2026).
+-- Nine worlds from the story, in story order: Far Garden, Flathill, The Train, Furniture Store, The Mycofields, Canaan, Voussoir,
+-- Village Den da'ko Yeer and Shadowgate (contains story spoilers). Every portal is in exit mode "manual": it leads to the world's
+-- Manual Hub Exit, which always leads back.
+-- To use it: load it in the config tool's PROFILES tab (it offers to back up your config.lua first), or back up
+-- Mods\PortalHub\Scripts\config.lua, copy this file over it (keep the name config.lua) and restart the game.
+-- Released under CC0 like the rest of Portal Hub.
 -- Portal Hub configuration. Edit this file, then restart the game to apply. "Restart All Mods" in the UE4SS window works for a
 -- quick try, but restart the game before you play on (README, Known issues).
 --
@@ -48,7 +50,6 @@ return {
         ["/Game/Particles/Niagara_Portal_Friendly_Black.Niagara_Portal_Friendly_Black"] = { "sparks" },
         ["/Game/Particles/Niagara_Portal_Friendly_Orange.Niagara_Portal_Friendly_Orange"] = { "sparks" },
         ["/Game/Particles/Niagara_Portal_Shadowgate2.Niagara_Portal_Shadowgate2"] = { "sparks" },
-        ["/Game/Particles/Niagara_Portal_Greenverse.Niagara_Portal_Greenverse"] = { "lightning1", "lightning2" },
     },
 
     -- Custom worlds: worlds that ship their own pak. A world is loaded by spawning its "loader" actor Blueprint, and a
@@ -62,10 +63,14 @@ return {
     },
 
     portals = {
-        { slot = "A-4", name = "The World in the Mirror", destination = "mirrorworld_start", design = "/Game/Particles/Niagara_Portal_Greenverse.Niagara_Portal_Greenverse", lightColor = { 0.18, 0.902, 0.361 }, exits = "manual" },
-        { slot = "B-1", name = "Furniture Store", destination = "warehouse_start", design = "/Game/Particles/Niagara_Portal_Door.Niagara_Portal_Door", lightColor = { 1, 0.125, 0.125 }, exits = "manual" },
-        { slot = "B-4", name = "The Pool Room", destination = "tile_entrance", design = "/Game/Particles/Niagara_Portal_Rift.Niagara_Portal_Rift", lightColor = { 0.502, 1, 1 }, exits = "manual" },
-        { slot = "C-2", name = "Dunkeltaler Forest", destination = "signal_start", design = "/Game/Particles/Niagara_Portal_Friendly_Red.Niagara_Portal_Friendly_Red", lightColor = { 1, 0.541, 0.102 }, exits = "manual" },
-        { slot = "C-4", name = "Some Distant Shore", destination = "DistantShore", design = "/Game/Particles/Niagara_Portal_Tiny.Niagara_Portal_Tiny", lightColor = { 0.502, 0.251, 0 }, exits = "manual" },
+        { slot = "A-3", name = "Far Garden", destination = "anteverse_a_start", design = "/Game/Particles/Niagara_Portal_Blueverse.Niagara_Portal_Blueverse", lightColor = { 0.627, 0.188, 1 }, exits = "manual" },
+        { slot = "A-4", name = "Flathill", destination = "fog_start", design = "/Game/Particles/Niagara_Portal_Fog.Niagara_Portal_Fog", lightColor = { 0.918, 0.918, 0.918 }, exits = "manual" },
+        { slot = "B-1", name = "The Train", destination = "train_start", design = "/Game/Particles/Niagara_Portal_Friendly_Black.Niagara_Portal_Friendly_Black", lightColor = { 0.627, 0.627, 0.627 }, exits = "manual" },
+        { slot = "B-2", name = "Furniture Store", destination = "warehouse_start", design = "/Game/Particles/Niagara_Portal_Door.Niagara_Portal_Door", lightColor = { 1, 0.125, 0.125 }, exits = "manual" },
+        { slot = "B-4", name = "The Mycofields", destination = "anteverse_b_start", design = "/Game/Particles/Niagara_Portal_Friendly_Orange.Niagara_Portal_Friendly_Orange", lightColor = { 1, 0.541, 0.102 }, exits = "manual" },
+        { slot = "C-1", name = "Canaan", destination = "salem_begin", design = "/Game/Particles/Niagara_Portal_Salem.Niagara_Portal_Salem", lightColor = { 0.91, 0.639, 0.075 }, exits = "manual" },
+        { slot = "C-2", name = "Voussoir", destination = "alps_start", design = "/Game/Particles/Niagara_Portal_SnowFlurry.Niagara_Portal_SnowFlurry", lightColor = { 0, 1, 1 }, exits = "manual" },
+        { slot = "C-3", name = "Village Den da'ko Yeer", destination = "anteverse_c_start", design = "/Game/Particles/Niagara_Portal_Blueverse.Niagara_Portal_Blueverse", exits = "manual" },
+        { slot = "C-4", name = "Shadowgate", destination = "shadowgate_start", design = "/Game/Particles/Niagara_Portal_Shadowgate2.Niagara_Portal_Shadowgate2", lightColor = { 0.294, 0.165, 0.71 }, exits = "manual" },
     },
 }

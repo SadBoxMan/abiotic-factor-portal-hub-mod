@@ -14,9 +14,9 @@
 --
 -- Everything below is switched off (commented out), so as shipped this file adds no portals: the portal room shows only the game's own.
 --
--- Presets: the author's ready-made setups ship as separate downloads (P.H.A.T. Preset 1 - Demo, 2 - Story, 3 - Builder Worlds,
--- 4 - Custom Worlds). Each lands in Mods\PortalHub\Presets\. To use one, back up your config.lua, copy the preset over it (keep the
--- name config.lua) and restart the game. They are also good examples of finished files.
+-- Presets: the author's four ready-made setups (Preset 1 - Demo, 2 - Story, 3 - Builder Worlds, 4 - Custom Worlds Demo) come with
+-- this download, in Mods\PortalHub\Presets\, and in the config tool's PROFILES tab. To use one by hand, back up your config.lua, copy
+-- the preset over it (keep the name config.lua) and restart the game. They are also good examples of finished files.
 --
 -- ------------------------------------------------------------------------------------------------------------------------------
 -- PORTALS: each entry in `portals` (at the bottom) puts one portal into one open slot of the Homeworld portal room.

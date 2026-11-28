@@ -1,0 +1,28 @@
+Portal Hub: how to add the Portal Hub Config Tool (P.H.C.T.) to Vortex's Tools
+===========================================================================
+
+A mod cannot add itself to Vortex's Tools, so this is a one-time step by hand. You need the config tool installed
+first ("P.H.C.T. - Portal Hub Config Tool", a separate download on the mod page; install it with Vortex like any mod).
+
+On Vortex's Dashboard, in the Tools panel, click Add Tool (or the ... menu, then Add) and fill in:
+
+  Name:          Portal Hub Config Tool
+  Target:        <game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\PortalHubConfig.exe
+                 (the program itself, not the .bat: Vortex starts the target as a program)
+  Command Line:  leave empty
+  Start In:      <game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\
+  Environment Variables: none
+  Icon:          leave it, or pick PortalHubConfig.exe to use its icon
+  On Start:      Nothing (or Hide Vortex, restore when closed)
+  Run in shell:  off (that is for console programs; the tool has a window)
+  Run detached:  on (the default), so closing Vortex does not close the tool
+
+<game> is the game's folder, usually ...\Steam\steamapps\common\AbioticFactor (in Steam: right-click the game >
+Manage > Browse local files).
+
+Then start it from the Tools panel. It finds the game through Steam and saves config.lua in the hub's Scripts folder.
+Vortex does not manage that file, so a later deploy never touches your portals.
+
+Without Vortex: double-click <game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig.bat.
+
+The full README: https://github.com/SadBoxMan/abiotic-factor-portal-hub-mod

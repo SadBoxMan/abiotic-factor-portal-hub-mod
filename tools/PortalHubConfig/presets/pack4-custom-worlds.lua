@@ -1,8 +1,10 @@
--- Portal Hub preset: Pack 1, Demo (the flagship sample). Made by the author, LuciDin, in the Portal Hub config editor (13 November 2026).
--- Nine optional and varied base-game worlds, no major story spoilers: Dunkeltaler Forest, Flathill, Royal Range, Rise, The World in the Mirror,
--- Furniture Store, The Pool Room, Some Distant Shore and The Train. Every portal is in exit mode "manual": it leads to the world's Manual Hub
--- Exit, which always leads back. To use it: back up Mods\PortalHub\Scripts\config.lua, copy this file over it (keep the name config.lua),
--- and restart the game. Released under CC0 like the rest of Portal Hub.
+-- Portal Hub preset: Preset 4, Custom Worlds Demo. Made by the author, LuciDin, in the Portal Hub config editor (14 November 2026).
+-- Demos the 2.0 teaser worlds: World A, B, C and D on slots C-1 to C-4 (red, blue, green and yellow). It needs the P.H.A.T. Custom World
+-- Demo download installed first (twelve files in Content\Paks\~mods), or these portals lead nowhere. Custom worlds are an
+-- unsupported preview in 1.0.
+-- To use it: load it in the config tool's PROFILES tab (it offers to back up your config.lua first), or back up
+-- Mods\PortalHub\Scripts\config.lua, copy this file over it (keep the name config.lua) and restart the game.
+-- Released under CC0 like the rest of Portal Hub.
 -- Portal Hub configuration. Edit this file, then restart the game to apply. "Restart All Mods" in the UE4SS window works for a
 -- quick try, but restart the game before you play on (README, Known issues).
 --
@@ -44,6 +46,11 @@ return {
         ["/Game/Particles/Niagara_Portal_Friendly_Green.Niagara_Portal_Friendly_Green"] = { "sparks" },
         ["/Game/Particles/Niagara_Portal_Rift.Niagara_Portal_Rift"] = { "smoke", "sparks" },
         ["/Game/Particles/Niagara_Portal_Botanical_Green.Niagara_Portal_Botanical_Green"] = { "Ivy" },
+        ["/Game/Particles/Niagara_Portal_Door.Niagara_Portal_Door"] = { "sparks" },
+        ["/Game/Particles/Niagara_Portal_Friendly_Black.Niagara_Portal_Friendly_Black"] = { "sparks" },
+        ["/Game/Particles/Niagara_Portal_Friendly_Orange.Niagara_Portal_Friendly_Orange"] = { "sparks" },
+        ["/Game/Particles/Niagara_Portal_Shadowgate2.Niagara_Portal_Shadowgate2"] = { "sparks" },
+        ["/Game/Particles/Niagara_Portal_Greenverse.Niagara_Portal_Greenverse"] = { "lightning1", "lightning2" },
     },
 
     -- Custom worlds: worlds that ship their own pak. A world is loaded by spawning its "loader" actor Blueprint, and a
@@ -54,17 +61,21 @@ return {
     -- loaderAsset / loaderClass: the loader actor in the pak.  level: the map it streams (used to see when it is ready).
     -- origin: where the loader is spawned (far from the Facility).  arrive: the arrival pad, relative to origin: x, y, z (floor) and yaw.
     worlds = {
+        -- test worlds A-D (World Projects): basic-block copies, each its own pak (WorldA_P ... WorldD_P in ~mods)
+        world_a_start = { loaderAsset = "/Game/Mods/World_A/BP_World_A_Loader", loaderClass = "BP_World_A_Loader_C",
+            level = "/Game/Mods/World_A/Maps/World_A_L0", origin = { 1400000, 1300000, 0 }, arrive = { 0, 0, 0, 0 }, killZ = -3000 },
+        world_b_start = { loaderAsset = "/Game/Mods/World_B/BP_World_B_Loader", loaderClass = "BP_World_B_Loader_C",
+            level = "/Game/Mods/World_B/Maps/World_B_L0", origin = { 1100000, 1600000, 0 }, arrive = { 0, 0, 0, 0 }, killZ = -3000 },
+        world_c_start = { loaderAsset = "/Game/Mods/World_C/BP_World_C_Loader", loaderClass = "BP_World_C_Loader_C",
+            level = "/Game/Mods/World_C/Maps/World_C_L0", origin = { 1400000, 1600000, 0 }, arrive = { 0, 0, 0, 0 }, killZ = -3000 },
+        world_d_start = { loaderAsset = "/Game/Mods/World_D/BP_World_D_Loader", loaderClass = "BP_World_D_Loader_C",
+            level = "/Game/Mods/World_D/Maps/World_D_L0", origin = { 1100000, 1000000, 0 }, arrive = { 0, 0, 0, 0 }, killZ = -3000 },
     },
 
     portals = {
-        { slot = "A-3", name = "Dunkeltaler Forest", destination = "signal_start", design = "/Game/Particles/Niagara_Portal_Friendly_Red.Niagara_Portal_Friendly_Red", lightColor = { 0.914, 0.933, 0.051 }, exits = "manual" },
-        { slot = "A-4", name = "Flathill", destination = "fog_start", design = "/Game/Particles/Niagara_Portal_Fog.Niagara_Portal_Fog", lightColor = { 0.627, 0.627, 0.627 }, exits = "manual" },
-        { slot = "B-1", name = "Royal Range (IS-0083)", destination = "VWinter_Start", lightColor = { 0.165, 0.42, 1 }, exits = "manual" },
-        { slot = "B-2", name = "Rise", destination = "rise_start", design = "/Game/Particles/Niagara_Portal_Blueverse.Niagara_Portal_Blueverse", lightColor = { 0.161, 0.788, 0.82 }, exits = "manual" },
-        { slot = "B-4", name = "The World in the Mirror", destination = "mirrorworld_start", design = "/Game/Particles/Niagara_Portal_Botanical_Green.Niagara_Portal_Botanical_Green", lightColor = { 0.18, 0.902, 0.361 }, exits = "manual" },
-        { slot = "C-1", name = "Furniture Store", destination = "warehouse_start", design = "/Game/Particles/Niagara_Portal_Door.Niagara_Portal_Door", lightColor = { 0.69, 0.067, 0.067 }, exits = "manual" },
-        { slot = "C-2", name = "The Pool Room", destination = "tile_entrance", design = "/Game/Particles/Niagara_Portal_Rift.Niagara_Portal_Rift", lightColor = { 0.725, 0.992, 0.737 }, exits = "manual" },
-        { slot = "C-3", name = "Some Distant Shore", destination = "DistantShore", design = "/Game/Particles/Niagara_Portal_Tiny.Niagara_Portal_Tiny", lightColor = { 0.573, 0.388, 0.188 }, exits = "manual" },
-        { slot = "C-4", name = "The Train", destination = "train_start", design = "/Game/Particles/Niagara_Portal_Friendly_Black.Niagara_Portal_Friendly_Black", lightColor = { 0.624, 0.624, 0.624 }, exits = "manual" },
+        { slot = "C-1", name = "world_a_start", destination = "world_a_start", design = "/Game/Particles/Niagara_Portal_Friendly_Red.Niagara_Portal_Friendly_Red", lightColor = { 1, 0.125, 0.125 } },
+        { slot = "C-2", name = "world_b_start", destination = "world_b_start", design = "/Game/Particles/Niagara_Portal_Friendly_Blue.Niagara_Portal_Friendly_Blue", lightColor = { 0.165, 0.42, 1 } },
+        { slot = "C-3", name = "world_c_start", destination = "world_c_start", design = "/Game/Particles/Niagara_Portal_Friendly_Green.Niagara_Portal_Friendly_Green", lightColor = { 0.18, 0.902, 0.361 } },
+        { slot = "C-4", name = "world_d_start", destination = "world_d_start", design = "/Game/Particles/Niagara_Portal_Friendly_Yellow.Niagara_Portal_Friendly_Yellow", lightColor = { 1, 0.91, 0.102 } },
     },
 }

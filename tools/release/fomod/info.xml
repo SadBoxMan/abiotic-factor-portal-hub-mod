@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<fomod>
+    <Name>P.H.A.T. - Portal Hub Assignment Tool</Name>
+    <Author>SadBoxMan (LuciDin)</Author>
+    <Version MachineVersion="@VERSION@">@VERSION@</Version>
+    <Description>Cordona Corporations Portal Hub for Abiotic Factor: extra portals in the Office Sector portal room, each to a world of your choice. Needs UE4SS for Abiotic Factor 1.25.0 or later.</Description>
+    <Website>https://github.com/SadBoxMan/abiotic-factor-portal-hub-mod</Website>
+</fomod>
