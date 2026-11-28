@@ -2062,7 +2062,8 @@ local function flag_is_set(def, pc)
     return nil
 end
 
--- Watch the completion flags of vignette worlds (every 2 s) and say when one gets set or cleared.
+-- Watch the completion flags of vignette worlds (every 2 s) and say when one gets set or cleared. A set flag goes to the log only, no
+-- popup (CRD-052, the author's call: no portal-sickness popups in the public release).
 local flagSeen, flagCheckAt = {}, 0
 local function watch_flags(pc)
     if os.clock() - flagCheckAt < 2 then return end
@@ -2074,7 +2075,7 @@ local function watch_flags(pc)
             local now = flag_is_set(def, pc)
             local before = flagSeen[def.id]
             if now ~= nil and before ~= nil and now ~= before then
-                if now then show(world_title(def) .. " completed: portal sickness lifted for good", MSG_GREEN)
+                if now then log("vignette: " .. world_title(def) .. " completed: portal sickness lifted for good")
                 else show(world_title(def) .. "'s completion flag cleared", MSG_GRAY) end
             end
             if now ~= nil then flagSeen[def.id] = now end
@@ -2509,7 +2510,8 @@ local function track_tick()
             -- right after a save is loaded the game's level table may not be loaded yet: try again shortly (see below)
             if here.vignette and not claim_level(here, pc) then presence.claimRetryAt, presence.claimTries = os.clock() + CLAIM_RETRY_S, 1 end
             if here.vignette and world_type(here) == "vignette" and flag_is_set(here, pc) == false then
-                show("Portal sickness: find " .. world_title(here) .. "'s proper exit to lift it", MSG_YELLOW)
+                -- log only, no popup (CRD-052)
+                log("vignette: portal sickness in " .. world_title(here) .. " until its proper exit is used")
             end
             -- a `lighting` block goes on top once the game has switched to the world's lighting rows (that takes about a second)
             presence.lightAt = here.lighting and (os.clock() + (presence.claim and 2.0 or 0.0)) or nil
