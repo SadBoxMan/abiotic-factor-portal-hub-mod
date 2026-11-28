@@ -8,4 +8,7 @@ if exist previews\ set PREVIEWS=--add-data "previews;previews"
 rem The scale preview's scientist picture (assets\, CRD-048) goes in too when the folder is there.
 set ASSETS=
 if exist assets\ set ASSETS=--add-data "assets;assets"
-python -m PyInstaller --noconfirm --clean --onedir --windowed --name PortalHubConfig --add-data "icons;icons" %PREVIEWS% %ASSETS% PortalHubConfig.py
+rem The PROFILES tab's Quick Presets (presets\, CRD-053) go in too.
+set PRESETS=
+if exist presets\ set PRESETS=--add-data "presets;presets"
+python -m PyInstaller --noconfirm --clean --onedir --windowed --name PortalHubConfig --add-data "icons;icons" %PREVIEWS% %ASSETS% %PRESETS% PortalHubConfig.py

@@ -25,6 +25,7 @@ from tkinter import colorchooser, filedialog
 import hubdata as hd
 import install_check as ic
 import preview as pv
+import profiles as pf
 from luaconfig import Design, DesignsFile, HubConfig, LuaError, Portal, World, fmt_num, read_manual_exits
 
 APP = "Cordona Corporations Portal Hub Assistant Tool"
@@ -1054,6 +1055,7 @@ class App:
         self.status_kind = "info"
         self.saved_note = ""
         self.design_sel = None
+        self.profile_sel = None             # the PROFILES tab's selected file (CRD-053)
         self.load()
         self.build()
         self.refresh_all()
@@ -1096,7 +1098,8 @@ class App:
         tabs = tk.Frame(r, bg=T["bg"], padx=px(16))
         tabs.pack(fill="x", pady=(px(8), 0))
         self.tab_btns = {}
-        for key, text in (("room", "PORTAL ROOM"), ("designer", "PORTAL DESIGNER"), ("exits", "HUB EXITS"), ("worlds", "CUSTOM WORLDS")):
+        for key, text in (("room", "PORTAL ROOM"), ("designer", "PORTAL DESIGNER"), ("exits", "HUB EXITS"), ("worlds", "CUSTOM WORLDS"),
+                          ("profiles", "PROFILES")):
             w = tk.Label(tabs, text=text, font=font(10, True), padx=px(14), pady=px(6), cursor="hand2")
             w.pack(side="left")
             w.bind("<Button-1>", lambda e, k=key: self.show_tab(k))
@@ -1108,11 +1111,13 @@ class App:
         self.worlds_page = tk.Frame(self.page_host, bg=T["chassis"], padx=px(14), pady=px(12))
         self.exits_page = tk.Frame(self.page_host, bg=T["chassis"], padx=px(14), pady=px(12))
         self.designer_page = tk.Frame(self.page_host, bg=T["chassis"], padx=px(14), pady=px(12))
+        self.profiles_page = tk.Frame(self.page_host, bg=T["chassis"], padx=px(14), pady=px(12))
         self.build_board()
         self.build_inspector()
         self.build_designer()
         self.build_hub_exits()
         self.build_worlds()
+        self.build_profiles()
         self.build_footer()
         self.show_tab("room")
 
@@ -1438,6 +1443,226 @@ class App:
                                                        "The test-world walkthrough shows how to build one: docs/test-world-walkthrough.html",
                                 bg=T["panel"], fg=T["dim"], font=font(10), justify="left", padx=px(20), pady=px(20),
                                 highlightthickness=1, highlightbackground=T["line"], anchor="nw")
+
+    # ------------- PROFILES tab (CRD-053, LuciDin 28 Nov): Quick Presets at the top, then the player's own profiles and backups;
+    # the list on the left, the portal assignments of the selected one on the right. Loading writes config.lua (after the backup offer).
+    def build_profiles(self):
+        p = self.profiles_page
+        tk.Label(p, text="A profile is a whole portal room setup (a config.lua). Loading one changes config.lua only, never your designs.",
+                 bg=T["chassis"], fg=T["dim"], font=font(10), anchor="w", justify="left", wraplength=px(1200)).pack(fill="x", pady=(0, px(6)))
+        main = tk.Frame(p, bg=T["chassis"])
+        main.pack(fill="both", expand=True)
+        left = tk.Frame(main, bg=T["chassis"], width=px(300))
+        left.pack(side="left", fill="y")
+        left.pack_propagate(False)
+        host = tk.Frame(left, bg=T["crt"], highlightthickness=1, highlightbackground=T["crt_edge"])
+        host.pack(fill="both", expand=True)
+        self.profile_list = Scrolled(host, T["crt"])
+        self.profile_list.pack(fill="both", expand=True)
+        b = Btn(left, "SAVE AS PROFILE", self.save_as_profile)
+        b.pack(fill="x", pady=(px(8), 0))
+        Tip(b, "Keeps the setup as it is in the editor now (unsaved changes too) as Scripts\\Profiles\\<name>.lua, listed under YOUR PROFILES.")
+
+        right = tk.Frame(main, bg=T["panel"], padx=px(14), pady=px(10), highlightthickness=1, highlightbackground=T["line"])
+        right.pack(side="left", fill="both", expand=True, padx=(px(12), 0))
+        self.pr_title = tk.Label(right, bg=T["panel"], fg=T["fg"], font=font(14, True), anchor="w")
+        self.pr_title.pack(fill="x")
+        self.pr_kind = tk.Label(right, bg=T["panel"], fg=T["dim"], font=font(8, True), anchor="w")
+        self.pr_kind.pack(fill="x")
+        self.pr_about = tk.Label(right, bg=T["panel"], fg=T["fg"], font=font(9), anchor="w", justify="left", wraplength=px(900))
+        self.pr_about.pack(fill="x", pady=(px(2), px(6)))
+        lab = tk.Label(right, text="PORTAL ASSIGNMENTS", bg=T["panel"], fg=T["dim"], font=font(8, True), anchor="w")
+        lab.pack(fill="x")
+        grid = tk.Frame(right, bg=T["panel"])
+        grid.pack(fill="x", pady=(px(2), 0))
+        self.pr_cells = {}
+        for r, row in enumerate(hd.ROWS):
+            for c in range(4):
+                slot = f"{row}-{c + 1}"
+                cell = tk.Frame(grid, bg=T["crt"], padx=px(8), pady=px(3), highlightthickness=1, highlightbackground=T["crt_edge"])
+                cell.grid(row=r, column=c, sticky="nsew", padx=(0, px(6)), pady=(0, px(5)))
+                labs = [tk.Label(cell, bg=T["crt"], anchor="w", justify="left", font=font(f, b), wraplength=px(200))
+                        for f, b in ((8, True), (10, True), (8, False))]
+                for w in labs:
+                    w.pack(fill="x")
+                self.pr_cells[slot] = (cell, labs)
+            grid.grid_rowconfigure(r, weight=1)
+        for c in range(4):
+            grid.grid_columnconfigure(c, weight=1, uniform="pr")
+        self.pr_notes = tk.Label(right, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w", justify="left", wraplength=px(800))
+        self.pr_notes.pack(fill="x", pady=(px(4), 0))
+        self.pr_warn = tk.Label(right, bg=T["panel"], fg=T["warn"], font=font(9, True), anchor="w", justify="left", wraplength=px(800))
+        self.pr_warn.pack(fill="x", pady=(px(4), 0))
+        row = tk.Frame(right, bg=T["panel"])
+        row.pack(fill="x", side="bottom", pady=(px(4), 0))
+        self.pr_load = Btn(row, "LOAD INTO CONFIG.LUA", self.load_selected_profile, primary=True)
+        self.pr_load.pack(side="left")
+        Tip(self.pr_load, "Writes this profile into config.lua. If your config.lua holds a setup of your own, it offers a backup first "
+                          "(Scripts\\Backups\\). Restart the game to apply.")
+        self.pr_why = tk.Label(row, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w", justify="left", wraplength=px(600))
+        self.pr_why.pack(side="left", padx=(px(10), 0))
+
+    def all_profiles(self):
+        """(section title, [Profile]) in the tab's order."""
+        return [("QUICK PRESETS", pf.quick_presets()), ("YOUR PROFILES", pf.saved_profiles(self.path)), ("BACKUPS", pf.backups(self.path))]
+
+    def selected_profile(self):
+        allp = [x for _, items in self.all_profiles() for x in items]
+        return next((x for x in allp if x.path == self.profile_sel), allp[0] if allp else None)
+
+    def refresh_profiles(self):
+        if not hasattr(self, "profile_list"):
+            return
+        host = self.profile_list.inner
+        for child in host.winfo_children():
+            child.destroy()
+        sel = self.selected_profile()
+        self.profile_sel = sel.path if sel else None
+        empty = {"YOUR PROFILES": "None yet. SAVE AS PROFILE keeps the current setup.",
+                 "BACKUPS": "None yet. Loading a profile over a setup of your own offers one.", "QUICK PRESETS": "The presets are missing."}
+        for title, items in self.all_profiles():
+            head = tk.Label(host, text=title, bg=T["crt"], fg=T["crt_dim"], font=font(8, True), anchor="w", padx=px(8), pady=px(4))
+            head.pack(fill="x", pady=(px(4), 0))
+            self.profile_list.bind_wheel(head)
+            if not items:
+                w = tk.Label(host, text=empty[title], bg=T["crt"], fg=T["crt_dim"], font=font(8), anchor="w", justify="left",
+                             padx=px(14), wraplength=px(260))
+                w.pack(fill="x")
+                self.profile_list.bind_wheel(w)
+            for x in items:
+                hot = sel is not None and x.path == sel.path
+                bg = T["accent"] if hot else T["crt"]
+                r = tk.Frame(host, bg=bg, cursor="hand2", padx=px(14), pady=px(3))
+                r.pack(fill="x")
+                a = tk.Label(r, text=x.title, bg=bg, fg=T["on_accent"] if hot else T["crt_fg"], font=font(10), anchor="w")
+                a.pack(fill="x")
+                widgets = [r, a]
+                if x.needs and pf.missing_paks(x, self.path):
+                    b = tk.Label(r, text="needs the Custom World Demo", bg=bg, fg=T["on_accent"] if hot else T["warn"], font=font(8), anchor="w")
+                    b.pack(fill="x")
+                    widgets.append(b)
+                for w in widgets:
+                    w.bind("<Button-1>", lambda e, k=x.path: self.pick_profile(k))
+                    self.profile_list.bind_wheel(w)
+        self.draw_profile_preview(sel)
+
+    def pick_profile(self, path):
+        self.profile_sel = path
+        self.refresh_profiles()
+
+    def profile_block(self, x):
+        """Why the selected profile can't be loaded now ('' = it can)."""
+        if x is None:
+            return "Nothing to load."
+        blocked = self.save_blocked()
+        if blocked:
+            return blocked
+        miss = pf.missing_paks(x, self.path)
+        if miss:
+            return ("Needs the P.H.A.T. Custom World Demo download (World A-D): %d of its %d files are not in Content\\Paks\\~mods. "
+                    "Install it first." % (len(miss), len(x.needs)))
+        return ""
+
+    def draw_profile_preview(self, x):
+        kinds = {"quick": "QUICK PRESET  //  by the author", "profile": "YOUR PROFILE  //  Scripts\\Profiles\\", "backup": "BACKUP  //  Scripts\\Backups\\"}
+        cfg, problem = pf.summary(x.path) if x else (None, "")
+        self.pr_title.configure(text=x.title if x else "No profiles")
+        self.pr_kind.configure(text=(kinds[x.kind] + ("" if x.kind == "quick" else os.path.basename(x.path))) if x else "")
+        self.pr_about.configure(text=(x.about if x and x.about else ""))
+        notes, warn = [], []
+        for slot, (cell, labs) in self.pr_cells.items():
+            locked = slot in hd.LOCKED_SLOTS
+            p = cfg.portals.get(slot) if cfg else None
+            on = bool(p and p.enabled and p.destination.strip())
+            bg = T["slot_off"] if locked or not on else T["crt"]
+            cell.configure(bg=bg)
+            if locked:
+                texts = (slot, hd.LOCKED_SLOTS[slot][0], "the game's own portal")
+                cols = (T["crt_dim"],) * 3
+            elif not on:
+                texts = (slot, "empty", "")
+                cols = (T["crt_dim"],) * 3
+            else:
+                dest = p.destination.strip()
+                world = self.world_title(dest)
+                custom = any(w.id == dest for w in cfg.worlds)
+                look = self.look_label(p.design) if p.design else "Default"
+                if p.design and not p.design.startswith("/") and self.designs.get(p.design) is None:
+                    warn.append(f"{slot} uses the design \"{p.design}\", which is not in your designs.lua: the hub draws the plain look.")
+                mode = "custom world" if custom else hd.EXIT_LABEL.get(p.exits or hd.DEFAULT_EXIT_MODE, p.exits or "")
+                texts = (slot, world, look.split("   (")[0] + "  //  exit: " + mode)
+                cols = (T["crt_dim"], T["crt_fg"], T["crt_dim"])
+            for w, s, c in zip(labs, texts, cols):
+                w.configure(text=s, bg=bg, fg=c)
+        if cfg is not None:
+            n = sum(1 for p in cfg.portals.values() if p.enabled and p.destination.strip())
+            notes.append(f"{n} portal(s)" + (f", {len(cfg.worlds)} custom world(s)" if cfg.worlds else ""))
+            if cfg.mhe_off:
+                notes.append(f"{len(cfg.mhe_off)} Manual Hub Exit(s) switched off")
+            if any(p.force_complete for p in cfg.portals.values() if p.enabled):
+                notes.append("forced completion on for a portal")
+        elif x is not None:
+            warn.append("This file can't be read as a Portal Hub config: " + problem)
+        why = self.profile_block(x) if cfg is not None else "It can't be read."
+        self.pr_notes.configure(text="  //  ".join(notes))
+        self.pr_warn.configure(text="\n".join(warn))
+        self.pr_load.set_enabled(not why)
+        self.pr_why.configure(text=why, fg=T["warn"] if why else T["dim"])
+
+    def load_selected_profile(self):
+        x = self.selected_profile()
+        why = self.profile_block(x)
+        if why or not self.pr_load.enabled:
+            return
+        self.commit_focus()
+        if self.is_dirty() and not ask(self.root, "Load profile", f"Drop your unsaved changes here and load {x.title}?",
+                                       [("DROP AND GO ON", 1), ("CANCEL", 0)]):
+            return
+        need = pf.needs_backup(self.path)
+        if need:
+            choice = ask(self.root, "Back up first?", f"Your {need}. Back it up before {x.title} replaces it?\n\n"
+                                                      "The backup goes to Scripts\\Backups\\ and is listed under BACKUPS here, so you can load it back.",
+                         [("BACK UP AND LOAD", "backup"), ("LOAD WITHOUT BACKUP", "plain"), ("CANCEL", None)])
+            if choice is None:
+                return
+        else:
+            if not ask(self.root, "Load profile", f"Write {x.title} into config.lua?", [("LOAD", 1), ("CANCEL", 0)]):
+                return
+            choice = "plain"
+        try:
+            saved = pf.load_profile(x, self.path, backup=choice == "backup")
+        except (OSError, LuaError) as err:
+            self.status.configure(fg=T["status_bad"], text=f"Could not load {x.title}: {err}")
+            return
+        self.do_reload()
+        self.saved_note = (f"Loaded {x.title} into config.lua" + (f" (backup: Backups\\{os.path.basename(saved)})" if saved else "")
+                           + ". Restart the game to apply (for a quick try: Ctrl+O, Restart All Mods).")
+        self.update_state()
+
+    def save_as_profile(self):
+        self.commit_focus()
+        probs = self.problems()
+        if probs:
+            ask(self.root, "Save as profile", "Fix these first:\n\n" + "\n".join(probs), [("OK", 1)])
+            return
+        name = ask_text(self.root, "Save as profile", "Name this profile. It is saved as Scripts\\Profiles\\<name>.lua with the setup as it is "
+                                                      "in the editor now (unsaved changes too; your designs stay in designs.lua).",
+                        "", pf.name_problem)
+        if not name:
+            return
+        path = pf.profile_path(self.path, name)
+        if os.path.exists(path) and not ask(self.root, "Save as profile", f"A profile called {name} exists. Replace it?",
+                                            [("REPLACE", 1), ("CANCEL", 0)]):
+            return
+        try:
+            pf.save_profile(self.path, name, self.cfg.render())
+        except (OSError, ValueError, LuaError) as err:
+            self.status.configure(fg=T["status_bad"], text=f"Could not save the profile: {err}")
+            return
+        self.profile_sel = path
+        self.refresh_profiles()
+        self.status.configure(fg=T["status_good"], text=f"Saved the profile {name} (Scripts\\Profiles\\{name}.lua).")
+
 
     def build_footer(self):
         foot = tk.Frame(self.root, bg=T["bg"], padx=px(16), pady=px(8))
@@ -2642,6 +2867,7 @@ class App:
         self.refresh_designer()
         self.refresh_hub_exits()
         self.refresh_worlds()
+        self.refresh_profiles()
         self.set_hum_mode(self.cfg.hum_mode)
 
     def short_path(self):
@@ -2658,13 +2884,17 @@ class App:
         self.designer_page.pack_forget()
         self.exits_page.pack_forget()
         self.worlds_page.pack_forget()
-        {"room": self.room, "designer": self.designer_page, "exits": self.exits_page, "worlds": self.worlds_page}[key].pack(fill="both", expand=True)
+        self.profiles_page.pack_forget()
+        {"room": self.room, "designer": self.designer_page, "exits": self.exits_page, "worlds": self.worlds_page,
+         "profiles": self.profiles_page}[key].pack(fill="both", expand=True)
         if key == "room":
             self.refresh_inspector()
         elif key == "designer":
             self.refresh_designer()
         elif key == "exits":
             self.refresh_hub_exits()
+        elif key == "profiles":
+            self.refresh_profiles()
 
     # ------------- file actions
     # ------------- install check
@@ -2883,6 +3113,8 @@ def screenshots(root, app, base):
     grab(root, "_exits.png")
     app.show_tab("worlds")
     grab(root, "_worlds.png")
+    app.show_tab("profiles")
+    grab(root, "_profiles.png")
     root.destroy()
 
 
