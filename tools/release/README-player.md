@@ -55,7 +55,7 @@ program as downloaded, see section 3). Two ways to install; pick one.
      is (or starts blank) and skips the next two pages. "Yes, I want a Preset (this will overwrite any existing Portal Hub Assignment
      file)" goes on to them, and the preset you pick **replaces your `config.lua`**: back yours up first if you want to keep it.
    - **Custom World Demo** (on Yes): is it installed? Only Preset 4 needs it.
-   - **Presets** (on Yes): Preset 1 Demo, 2 Story, 3 Builder Worlds, or 4 Custom Worlds Demo (greyed out unless you said the Custom
+   - **Presets** (on Yes): Preset 1 Demo, 2 Story, 3 Custom Portal Demo, or 4 Custom Worlds Demo (greyed out unless you said the Custom
      World Demo is installed; a page warns that custom worlds are a preview). It is written as `config.lua`, so it shows on your next
      start. With Vortex that `config.lua` then belongs to the mod: uninstalling or disabling the mod removes it, and after you change it
      in the config tool, Vortex asks on its next deploy whether to keep the change (keep it). To change presets later without that,
@@ -248,8 +248,10 @@ config tool:
 |---|---|---|
 | 1, Demo | `pack1-demo.lua` | The flagship sample: nine varied optional worlds, no major story spoilers, every portal leading back through its world's Manual Hub Exit |
 | 2, Story | `pack2-story.lua` | Nine worlds from the story, in story order (Far Garden to Shadowgate); contains story spoilers |
-| 3, Builder Worlds | `pack3-builder-worlds.lua` | Five worlds for building: The World in the Mirror, Furniture Store, The Pool Room, Dunkeltaler Forest, Some Distant Shore |
+| 3, Custom Portal Demo | `pack3-custom-portal-demo.lua` | Nine worlds, each through one of the author's demo portal designs (Geo rings, a white hole, a lightning sphere, a rift, Tiny, the Mall door, a Friendly ring): Far Garden, Flathill, The Train, North Pole, Dunkeltaler Forest, The World in the Mirror, The Pool Room, Some Distant Shore, Furniture Store |
 | 4, Custom Worlds Demo | `pack4-custom-worlds.lua` | The four 2.0 teaser worlds (World A-D) on slots C-1 to C-4 (needs the Custom World Demo download; unsupported preview) |
+
+**The demo designs:** Preset 3's nine designs (all named `DEMO: ...`) come with the main download in `Mods\PortalHub\Presets\demo-designs.lua`. The hub reads that file beside your own `designs.lua`, so any portal may use a demo design by name; a design of your own with the same name wins. Nothing writes your `designs.lua` for them, and an update replaces `demo-designs.lua` (keep designs of your own in `designs.lua`).
 
 **Three ways to use one:** pick it in Vortex's installer (section 2a); load it in the config tool's **PROFILES** tab (section 3,
 Profiles), which offers to back up your own setup first; or by hand: back up `Mods\PortalHub\Scripts\config.lua` (if you have one yet),

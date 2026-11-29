@@ -48,7 +48,7 @@ NOW = datetime.datetime(2026, 11, 28, 14, 36)
 
 # ------------------------------------------------------------------ the Quick Presets
 q = pf.quick_presets()
-check([x.title for x in q] == ["Preset 1 - Demo", "Preset 2 - Story", "Preset 3 - Builder Worlds", "Preset 4 - Custom Worlds Demo"],
+check([x.title for x in q] == ["Preset 1 - Demo", "Preset 2 - Story", "Preset 3 - Custom Portal Demo", "Preset 4 - Custom Worlds Demo"],
       "four Quick Presets, in order, under the installer's names")
 check(os.path.normcase(pf.PRESETS_DIR) == os.path.normcase(PRESETS), "the tool reads its presets from its own presets folder")
 check(all(x.kind == "quick" and os.path.isfile(x.path) for x in q), "every Quick Preset is a file a player can copy by hand")
@@ -248,6 +248,26 @@ with tempfile.TemporaryDirectory() as d:
     check(asked and asked[-1][0] == "Load profile" and "Back up" not in asked[-1][1], "no config.lua yet: just a confirm, no backup question")
     check(rb(cl) == rb(q[2].path) and not pf.backups(cl), "config.lua created from Preset 3, no backup made")
     root.destroy()
+
+# ------------------------------------------------------------------ the author's demo designs (CRD-053): read only, beside designs.lua
+import luaconfig as lc  # noqa: E402
+with tempfile.TemporaryDirectory() as d:
+    cl = game(d)
+    dp = lc.demo_designs_path(cl)
+    check(dp == os.path.join(os.path.dirname(os.path.dirname(cl)), "Presets", "demo-designs.lua"),
+          "the demo designs file is Mods\\PortalHub\\Presets\\demo-designs.lua, where the hub reads it")
+    check(lc.read_demo_designs(dp) == ([], ""), "no demo file: no demo designs, no problem")
+    os.makedirs(os.path.dirname(dp))
+    demo_text = b'return {\n    ["Demo Arch"] = { ring = "Arch_Col", tint = { 0.2, 0.6, 1.0 } },\n    ["Demo Hole"] = { ring = "BlackHole" },\n}\n'
+    open(dp, "wb").write(demo_text)
+    got, why = lc.read_demo_designs(dp)
+    check(why == "" and [x.name for x in got] == ["Demo Arch", "Demo Hole"] and all(x.demo for x in got) and got[0].ring == "Arch_Col",
+          "the demo designs are read and marked demo")
+    check(rb(dp) == demo_text, "reading never writes the demo file")
+    open(dp, "wb").write(b"return { [\"Bad\"] = ")
+    got, why = lc.read_demo_designs(dp)
+    check(got == [] and why != "", "a broken demo file: no demo designs, and why")
+    check(not lc.Design(name="x").demo, "a design of the player's own is not demo")
 
 print(f"{checks} checks, {checks - fails} passed, {fails} failed")
 sys.exit(1 if fails else 0)

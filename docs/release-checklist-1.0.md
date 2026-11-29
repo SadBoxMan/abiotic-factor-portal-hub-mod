@@ -34,7 +34,7 @@ no `config.lua`, and the config tool (completely optional, but highly recommende
 
 | Zip in `Releases\1.0.0\` | Allowlist, from the zip's root (the builder refuses anything else) |
 |---|---|
-| `P.H.A.T. - Portal Hub Assignment Tool V1.zip` (the package) | `main.lua`, `slots.lua`, `manual_exits.lua` and `config.example.lua` (no `config.lua`, no `designs.lua`: LuciDin, 26 Nov) in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\`, the four presets in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, `PortalHubLooks_P.pak/.ucas/.utoc` in `Content\Paks\~mods\`; the installer: `fomod\info.xml`, `fomod\ModuleConfig.xml`, `fomod\How to add the config tool to Vortex.txt`, and `vortex_override_instructions.json` at the root (Vortex's UE4SS-combo mod type for the install) |
+| `P.H.A.T. - Portal Hub Assignment Tool V1.zip` (the package) | `main.lua`, `slots.lua`, `manual_exits.lua` and `config.example.lua` (no `config.lua`, no `designs.lua`: LuciDin, 26 Nov) in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\`, the four presets and `demo-designs.lua` (Preset 3's designs, read by the hub beside the player's `designs.lua`) in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, `PortalHubLooks_P.pak/.ucas/.utoc` in `Content\Paks\~mods\`; the installer: `fomod\info.xml`, `fomod\ModuleConfig.xml`, `fomod\How to add the config tool to Vortex.txt`, and `vortex_override_instructions.json` at the root (Vortex's UE4SS-combo mod type for the install) |
 | `P.H.C.T. - Portal Hub Config Tool V1.zip` | one folder `Binaries\Win64\ue4ss\PortalHubConfig\`: `PortalHubConfig.bat`, `PortalHubConfig\` (the exe folder, with the stills, the scientist picture and the presets), `tools\PortalHubConfig\` (source and presets, no tests, no second copy of the stills: LuciDin, 26 Nov) |
 | `P.H.A.T. Custom World Demo V1.zip` | `World[A-D]_P.pak/.ucas/.utoc` (four sets) in `Content\Paks\~mods\` |
 
@@ -51,7 +51,7 @@ destinations (`fomod_problems`); the AI use page's commit count is filled in at 
 - [ ] The last two-player test(s) are done and anything that blocks a release is fixed and committed.
 - [x] Card C decided (10 November: LuciDin keeps NUMPAD 1 / 2): the hub's NUMPAD 1 / 2 sit on the game's debug-only camera-shake actions (`DebugCameraShake`,
       `DebugDecreaseCameraShake`; not in the Controls list). Accept as is, or move them (then update `KNOWN_BINDS` in the builder and the README).
-- [x] LuciDin's four presets are committed in `tools/PortalHubConfig/presets/` (CRD-031; moved there by CRD-053); the build needs all four.
+- [x] LuciDin's four presets and `demo-designs.lua` are committed in `tools/PortalHubConfig/presets/` (CRD-031; moved there by CRD-053; Preset 3 = Custom Portal Demo, LuciDin 28-29 Nov, Builder Worlds dropped); the build needs all five files.
 - [ ] Every portal world has a default MHE in `manual_exits.lua` (CRD-031: 22 worlds + the failsafe, 13 November);
       `python tools\dev\tests\test_default_mhes.py` passes.
 - [ ] The installed `manual_exits.lua` is copied back into the repo if any MHE was recorded since (`git diff` shows it), and committed.

@@ -177,9 +177,9 @@ with tempfile.TemporaryDirectory() as d:
         open(os.path.join(dist, "_internal", "previews", n), "w").close()
     os.makedirs(os.path.join(dist, "_internal", "assets"))
     open(os.path.join(dist, "_internal", "assets", "scientist.png"), "w").close()
-    check(any("4 of 4 Quick Presets" in p for p in br.editor_bundle_problems(dist, src)), "bundle: missing presets reported (CRD-053)")
+    check(any("5 of 5 Quick Presets / demo designs" in p for p in br.editor_bundle_problems(dist, src)), "bundle: missing presets reported (CRD-053)")
     os.makedirs(os.path.join(dist, "_internal", "presets"))
-    for n in br.PRESET_NAMES:
+    for n in br.PRESET_FILES:
         open(os.path.join(dist, "_internal", "presets", n), "w").close()
     check(br.editor_bundle_problems(dist, src) == [], "bundle: complete (the previews README need not be bundled)")
     check(any("no committed stills" in p for p in br.editor_bundle_problems(dist, os.path.join(d, "none"))), "bundle: no stills at all refused")
@@ -193,12 +193,23 @@ check(os.path.isfile(os.path.join(br.ROOT, "tools", "PortalHubConfig", "assets",
 check(br.HUB_FILES == ("main.lua", "slots.lua", "manual_exits.lua", "config.example.lua"),
       "the main zip ships main, slots, manual_exits and config.example.lua (no config.lua, no designs.lua)")
 check(br.HUB_FILES[0] == "main.lua" and "designs.lua" not in br.HUB_FILES, "designs.lua is not shipped (LuciDin, 26 Nov); main.lua first: it alone is stripped")
-for n in br.PRESET_NAMES:   # with no designs.lua shipped, a preset may name only the game's own looks (a path starting with /)
+# with no designs.lua shipped, a preset names only the game's own looks (a path starting with /) or the author's demo designs, which ship
+# in Presets\demo-designs.lua and which the hub reads beside the player's designs.lua (CRD-053, LuciDin 28-29 Nov)
+DEMO_SRC = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", "presets", br.DEMO_DESIGNS), encoding="utf-8").read()
+DEMO_NAMES = set(re.findall(r'^    \["([^"]+)"\] = \{', DEMO_SRC, re.M))
+for n in br.PRESET_NAMES:
     t = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", "presets", n), encoding="utf-8").read()
     code = "\n".join(l.split("--", 1)[0] for l in t.splitlines())
     names = re.findall(r'\bdesign\s*=\s*"([^"]*)"', code)
-    check(len(names) > 0 or n != "pack1-demo.lua", n + ": the design check sees the preset's looks")
-    check(all(v.startswith("/") for v in names), n + ": names no saved design (only game looks)")
+    check(len(names) > 0 or n not in ("pack1-demo.lua", "pack3-custom-portal-demo.lua"), n + ": the design check sees the preset's looks")
+    check(all(v.startswith("/") or v in DEMO_NAMES for v in names), n + ": names only game looks or the demo designs")
+    if n == "pack3-custom-portal-demo.lua":
+        check(len(names) == 9 and all(v in DEMO_NAMES for v in names), "Preset 3 puts a demo design on each of its nine portals")
+        check(not re.search(r"\bworld_[a-d]_start\b", code), "Preset 3 carries no World A-D entries (LuciDin: strip them)")
+check(len(DEMO_NAMES) == 9 and all(x.startswith("DEMO: ") for x in DEMO_NAMES) and "DEMO: Geo Round" not in DEMO_NAMES,
+      "demo-designs.lua: the nine designs Preset 3 uses, each named DEMO: ... (LuciDin: only the 9 in use)")
+_db = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", "presets", br.DEMO_DESIGNS), "rb").read()
+check(not _db.startswith(b"\xef\xbb\xbf") and b"\r" not in _db and br.forced_completion_on(DEMO_SRC) is False, "demo-designs.lua: no BOM, LF")
 for fn in br.LOOKS_FILES:
     check(br.is_committed(br.LOOKS_SRC + fn) or os.path.isfile(os.path.join(br.ROOT, br.LOOKS_SRC + fn)), "the content pak file is in the repo: " + fn)
 check(not br.is_committed("World Projects/Builds/NoSuchPak_P.pak"), "is_committed: a missing file is not committed")
@@ -206,7 +217,7 @@ gi = open(os.path.join(br.ROOT, ".gitignore"), encoding="utf-8").read()
 check("!/World Projects/Builds/PortalHubLooks_P.utoc" in gi, ".gitignore lets the content pak set into git (LuciDin, 15 Nov)")
 
 # --- the presets (CRD-031; CRD-053: in the config tool's folder, inside the package, no preset zips)
-check(br.order_presets(["pack3-builder-worlds.lua", "pack1-demo.lua"]) == (["pack1-demo.lua", "pack3-builder-worlds.lua"], []),
+check(br.order_presets(["pack3-custom-portal-demo.lua", "pack1-demo.lua", "demo-designs.lua"]) == (["pack1-demo.lua", "pack3-custom-portal-demo.lua"], []),
       "presets in pack order, missing ones left out (the build then refuses: all four are required)")
 check(br.order_presets(list(br.PRESET_NAMES)[::-1]) == (list(br.PRESET_NAMES), []), "all four presets")
 check(br.order_presets(["pack1-demo.lua", "notes.txt"]) == (["pack1-demo.lua"], ["notes.txt"]), "an unknown file is reported, not shipped")
@@ -225,7 +236,9 @@ check({"mods.txt", "mods.json", "enabled.txt"} <= set(br.NEVER_SHIPPED), "the sw
 with tempfile.TemporaryDirectory() as d:
     br.put(d, br.UE4SS_DST + "Mods/PortalHub/enabled.txt", b"")
     check(any("never shipped" in p for p in br.run_checks(d, [], lambda rel: True)), "run_checks refuses an enabled.txt even if allowed")
-check(sorted(os.listdir(pdir)) == sorted(br.PRESET_NAMES), "the presets folder holds exactly the four presets")
+check(sorted(os.listdir(pdir)) == sorted(br.PRESET_FILES), "the presets folder holds exactly the four presets and demo-designs.lua")
+check("pack3-builder-worlds.lua" not in br.PRESET_NAMES and br.PACKS[2][2] == "Preset 3 - Custom Portal Demo",
+      "Preset 3 is Custom Portal Demo; Builder Worlds is gone (LuciDin, 28 Nov)")
 for i, n in enumerate(br.PRESET_NAMES):
     t = open(os.path.join(pdir, n), "rb").read()
     check(not t.startswith(b"\xef\xbb\xbf") and b"\r" not in t and t.startswith(b"-- Portal Hub preset: Preset %d, " % (i + 1)), n + ": no BOM, LF, its header")
@@ -422,9 +435,10 @@ try:
               "the Vortex Tools how-to is installed only for players who use the config tool")
         req = [f.get("destination").replace("\\", "/") for f in root.findall("requiredInstallFiles/file")]
         check(exd in req and br.PLAYER_CONFIG not in req and all(br.allowed_install_destination(x) for x in req)
-              and len(req) == 4 + len(br.PRESET_NAMES) + 3,
+              and len(req) == 4 + len(br.PRESET_FILES) + 3 and "AbioticFactor/" + br.PRESETS_DST + br.DEMO_DESIGNS in req,
               "always installed: main, slots, manual_exits, config.example.lua (the blank guide), the four presets, the pak set; never config.lua")
-        check(not any("designs.lua" in (f.get("destination") or "") for f in root.iter("file")), "the installer never writes designs.lua")
+        check(not any((f.get("destination") or "").replace("\\", "/").rsplit("/", 1)[-1] == "designs.lua" for f in root.iter("file")),
+              "the installer never writes designs.lua (demo-designs.lua is its own file, in Presets)")
         dis = plugins["AI use"].findtext("description")
         for s in ("Portal Hub was made with heavy use of AI.", "was written by Claude, Anthropic's AI, through Claude Code",
                   "%d of the project's %d commits so far were made with Claude." % (ai, total),

@@ -30,7 +30,7 @@ WORLD_PAKS = tuple("World%s_P.%s" % (w, e) for w in "ABCD" for e in ("pak", "uca
 QUICK = [
     ("pack1-demo.lua", "Preset 1 - Demo", ()),
     ("pack2-story.lua", "Preset 2 - Story", ()),
-    ("pack3-builder-worlds.lua", "Preset 3 - Builder Worlds", ()),
+    ("pack3-custom-portal-demo.lua", "Preset 3 - Custom Portal Demo", ()),       # uses the demo designs (demo-designs.lua, CRD-053)
     ("pack4-custom-worlds.lua", "Preset 4 - Custom Worlds Demo", WORLD_PAKS),
 ]
 NAME_MAX = 40

@@ -21,6 +21,7 @@ LUA_RESERVED = {
 NAME_RX = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 NUMBER_RX = re.compile(r"-?(?:0[xX][0-9a-fA-F]+|\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)")
 EXAMPLE_NAME = "config.example.lua"     # shipped beside main.lua for setting portals up by hand (CRD-051); never written here
+DEMO_DESIGNS_NAME = "demo-designs.lua"  # the author's demo designs in Mods\PortalHub\Presets\ (CRD-053); read only, never written here
 HEADER = "-- Portal Hub configuration. Edit this file, or use PortalHubConfig.bat. Restart the game to apply (Restart All Mods: a quick try only).\n\nreturn {\n}\n"
 
 
@@ -930,6 +931,7 @@ class Design:
     item: Item | None = None            # where it sits in the file; None for a design made in the editor
     extras: list = field(default_factory=list)      # other fields (params ...), kept as written
     raw: bool = False                   # a field this editor can't read: kept exactly as written, shown read-only
+    demo: bool = False                  # one of the author's demo designs (demo-designs.lua, CRD-053): read only, never in designs.lua
 
     def snapshot(self):
         return (self.name, self.ring, None if self.size is None else [round(v, 3) for v in self.size], self.tint_hex.upper(), self.scene,
@@ -1092,3 +1094,25 @@ class DesignsFile:
         with open(tmp, "wb") as f:
             f.write(text.encode("utf-8"))
         os.replace(tmp, path)
+
+
+# ------------------------------------------------------------------ demo-designs.lua (read only, CRD-053)
+def demo_designs_path(config_path):
+    """Mods/PortalHub/Presets/demo-designs.lua for the config.lua in Mods/PortalHub/Scripts/ (the file the hub reads too)."""
+    scripts = os.path.dirname(os.path.abspath(config_path))
+    return os.path.join(os.path.dirname(scripts), "Presets", DEMO_DESIGNS_NAME)
+
+
+def read_demo_designs(path):
+    """The author's demo designs, shipped with the package and read by the hub beside designs.lua (LuciDin, 28 Nov): ([Design], problem).
+    Each is marked demo (read only; the player's own design of the same name wins, as in the hub). A missing file gives ([], ""), one that
+    can't be read ([], why). Never written."""
+    if not path or not os.path.isfile(path):
+        return [], ""
+    try:
+        f = DesignsFile(path)
+    except (LuaError, UnicodeDecodeError, OSError) as err:
+        return [], str(err) or "can't be read"
+    for d in f.designs:
+        d.demo = True
+    return f.designs, ""

@@ -123,10 +123,14 @@ PRESETS_SRC = "tools/PortalHubConfig/presets"
 PACKS = [   # preset file, its FOMOD flag value, the title the installer and the header use
     ("pack1-demo.lua", "pack1", "Preset 1 - Demo"),
     ("pack2-story.lua", "pack2", "Preset 2 - Story"),
-    ("pack3-builder-worlds.lua", "pack3", "Preset 3 - Builder Worlds"),
+    ("pack3-custom-portal-demo.lua", "pack3", "Preset 3 - Custom Portal Demo"),   # LuciDin, 28-29 Nov (replaced Builder Worlds)
     ("pack4-custom-worlds.lua", "pack4", "Preset 4 - Custom Worlds Demo"),
 ]
 PRESET_NAMES = tuple(p[0] for p in PACKS)
+# The author's demo designs (CRD-053, LuciDin 28-29 Nov): Preset 3's portals use them; the package installs them always, beside the presets,
+# and the hub reads them beside the player's designs.lua (read only); the config tool bundles them with its Quick Presets.
+DEMO_DESIGNS = "demo-designs.lua"
+PRESET_FILES = PRESET_NAMES + (DEMO_DESIGNS,)       # what tools/PortalHubConfig/presets holds and the package's Presets folder gets
 # The FOMOD (CRD-053): its source folder, what goes into the zip's fomod\ folder from it, and the Vortex override file at the zip root.
 FOMOD_SRC = "tools/release/fomod/"
 FOMOD_DST = "fomod/"
@@ -276,7 +280,7 @@ def allowed_main_path(rel):
     no worlds)."""
     rel = _rel(rel)
     return (rel in [HUB_DST + f for f in HUB_FILES] or rel in [LOOKS_DST + f for f in LOOKS_FILES]
-            or rel in [PRESETS_DST + f for f in PRESET_NAMES] or rel in [FOMOD_DST + f for f in FOMOD_FILES]
+            or rel in [PRESETS_DST + f for f in PRESET_FILES] or rel in [FOMOD_DST + f for f in FOMOD_FILES]
             or rel == OVERRIDE)
 
 
@@ -291,7 +295,7 @@ def allowed_install_destination(dest):
         return False
     rel = dest[len(MOD_ROOT):]
     return (rel in [HUB_DST + f for f in HUB_FILES] or rel in [LOOKS_DST + f for f in LOOKS_FILES]
-            or rel in [PRESETS_DST + f for f in PRESET_NAMES] or rel == HUB_FOLDER + VORTEX_TXT)
+            or rel in [PRESETS_DST + f for f in PRESET_FILES] or rel == HUB_FOLDER + VORTEX_TXT)
 
 
 def allowed_editor_path(rel):
@@ -329,15 +333,16 @@ def editor_bundle_problems(dist, previews_src):
         p.append("the exe is missing %d of %d stills (first: %s)" % (len(missing), len(want), missing[0]))
     if not os.path.isfile(os.path.join(base, "assets", "scientist.png")):
         p.append("the exe is missing assets/scientist.png (the scale preview's scientist)")
-    gone = [f for f in PRESET_NAMES if not os.path.isfile(os.path.join(base, "presets", f))]
+    gone = [f for f in PRESET_FILES if not os.path.isfile(os.path.join(base, "presets", f))]
     if gone:
-        p.append("the exe is missing %d of %d Quick Presets (first: presets/%s)" % (len(gone), len(PRESET_NAMES), gone[0]))
+        p.append("the exe is missing %d of %d Quick Presets / demo designs (first: presets/%s)" % (len(gone), len(PRESET_FILES), gone[0]))
     return p
 
 
 def order_presets(names):
-    """(the preset names to ship, in pack order; the other names found) from the file names in tools/PortalHubConfig/presets."""
-    names = set(names)
+    """(the preset names to ship, in pack order; the other names found) from the file names in tools/PortalHubConfig/presets (the demo
+    designs file is neither: it is checked on its own)."""
+    names = set(names) - {DEMO_DESIGNS}
     return [n for n in PRESET_NAMES if n in names], sorted(names - set(PRESET_NAMES))
 
 
@@ -598,6 +603,9 @@ def stage_package(stage):
         put(stage, PRESETS_DST + preset, data)
         if forced_completion_on(data.decode("utf-8", errors="replace")):   # off unless a config turns it on (CRD-040): say so
             print("NOTE: %s turns forced completion on for a portal (players who pick it get it on)" % preset)
+    if not is_committed(PRESETS_SRC + "/" + DEMO_DESIGNS):
+        sys.exit("BUILD REFUSED: %s/%s is not %s: Preset 3's portals need it" % (PRESETS_SRC, DEMO_DESIGNS, "in the working tree" if WORKTREE else "committed at HEAD"))
+    put(stage, PRESETS_DST + DEMO_DESIGNS, committed(PRESETS_SRC + "/" + DEMO_DESIGNS))
     ai, total = commit_counts()
     for fn in FOMOD_FILES:
         data = committed(FOMOD_SRC + fn)
@@ -620,7 +628,7 @@ def build_main(names, head):
     stage_package(stage)
     problems = run_checks(stage, names, allowed_main_path) + fomod_problems(stage)
     lua = [os.path.join(stage, HUB_DST, f) for f in HUB_FILES]
-    more = [os.path.join(stage, PRESETS_DST + f) for f in PRESET_NAMES]
+    more = [os.path.join(stage, PRESETS_DST + f) for f in PRESET_FILES]
     if not syntax_ok(lua + more):
         problems.append("the staged Lua failed the syntax check")
     for t in TESTS_ON_PACKAGED:

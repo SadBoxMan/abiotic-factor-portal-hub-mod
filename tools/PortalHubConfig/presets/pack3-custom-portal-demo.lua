@@ -1,7 +1,8 @@
--- Portal Hub preset: Preset 3, Builder Worlds. Made by the author, LuciDin, in the Portal Hub config editor (13 November 2026).
--- Five worlds for building: The World in the Mirror, Furniture Store, The Pool Room, Dunkeltaler Forest and Some Distant Shore (slots
--- A-3, B-2, C-1 and C-3 are left empty). Every portal is in exit mode "manual": it leads to the world's Manual Hub Exit, which always
--- leads back.
+-- Portal Hub preset: Preset 3, Custom Portal Demo. Made by the author, LuciDin, in the Portal Hub config editor (29 November 2026).
+-- Nine worlds, each through one of the author's demo portal designs: Far Garden, Flathill, The Train, North Pole, Dunkeltaler Forest,
+-- The World in the Mirror, The Pool Room, Some Distant Shore and Furniture Store. The designs (DEMO: ...) come with Portal Hub in
+-- Mods\PortalHub\Presets\demo-designs.lua, which the hub reads beside your own designs.lua. Every portal is in exit mode "manual":
+-- it leads to the world's Manual Hub Exit, which always leads back.
 -- To use it: load it in the config tool's PROFILES tab (it offers to back up your config.lua first), or back up
 -- Mods\PortalHub\Scripts\config.lua, copy this file over it (keep the name config.lua) and restart the game.
 -- Released under CC0 like the rest of Portal Hub.
@@ -64,10 +65,14 @@ return {
     },
 
     portals = {
-        { slot = "A-4", name = "The World in the Mirror", destination = "mirrorworld_start", design = "/Game/Particles/Niagara_Portal_Greenverse.Niagara_Portal_Greenverse", lightColor = { 0.18, 0.902, 0.361 }, exits = "manual" },
-        { slot = "B-1", name = "Furniture Store", destination = "warehouse_start", design = "/Game/Particles/Niagara_Portal_Door.Niagara_Portal_Door", lightColor = { 1, 0.125, 0.125 }, exits = "manual" },
-        { slot = "B-4", name = "The Pool Room", destination = "tile_entrance", design = "/Game/Particles/Niagara_Portal_Rift.Niagara_Portal_Rift", lightColor = { 0.502, 1, 1 }, exits = "manual" },
-        { slot = "C-2", name = "Dunkeltaler Forest", destination = "signal_start", design = "/Game/Particles/Niagara_Portal_Friendly_Red.Niagara_Portal_Friendly_Red", lightColor = { 1, 0.541, 0.102 }, exits = "manual" },
-        { slot = "C-4", name = "Some Distant Shore", destination = "DistantShore", design = "/Game/Particles/Niagara_Portal_Tiny.Niagara_Portal_Tiny", lightColor = { 0.502, 0.251, 0 }, exits = "manual" },
+        { slot = "A-3", name = "Far Garden", destination = "anteverse_a_start", design = "DEMO: Friendly Lavender", lightColor = { 1, 0.541, 0.102 }, exits = "manual" },
+        { slot = "A-4", name = "Flathill", destination = "fog_start", design = "DEMO: Geo Arch", lightColor = { 1, 0.91, 0.102 }, exits = "manual" },
+        { slot = "B-1", name = "The Train", destination = "train_start", design = "DEMO: White Hole", lightColor = { 0.294, 0.165, 0.71 }, exits = "manual" },
+        { slot = "B-2", name = "North Pole", destination = "V_Snowglobe_Start", design = "DEMO: Thundersphere", lightColor = { 0.627, 0.188, 1 }, exits = "manual" },
+        { slot = "B-4", name = "Dunkeltaler Forest", destination = "signal_start", design = "DEMO: Geo Square", lightColor = { 0.18, 0.902, 0.361 }, exits = "manual" },
+        { slot = "C-1", name = "The World in the Mirror", destination = "mirrorworld_start", design = "DEMO: Geo Door", lightColor = { 0.502, 1, 0 }, exits = "manual" },
+        { slot = "C-2", name = "The Pool Room", destination = "tile_entrance", design = "DEMO: Rift", lightColor = { 0, 1, 1 }, exits = "manual" },
+        { slot = "C-3", name = "Some Distant Shore", destination = "DistantShore", design = "DEMO: Tiny", lightColor = { 0.502, 0.251, 0 }, exits = "manual" },
+        { slot = "C-4", name = "Furniture Store", destination = "warehouse_start", design = "DEMO: Mall Door", lightColor = { 1, 0, 0 }, exits = "manual" },
     },
 }

@@ -26,7 +26,7 @@ slots, and each one can lead to any of the game's portal worlds, with its own lo
 - **Or by hand:** the main file includes `config.example.lua`, a fully commented guide for setting the portals up in a file.
 - The Geo and custom portal rings come in the main file (its content pak).
 - Starts **blank**: you choose the portals. Or start on one of the author's four **presets**, built in: Preset 1 Demo, Preset 2 Story,
-  Preset 3 Builder Worlds, Preset 4 Custom Worlds Demo. Vortex's installer asks which (if any), and the config tool's **Profiles** tab
+  Preset 3 Custom Portal Demo (nine of the author's own portal designs), Preset 4 Custom Worlds Demo. Vortex's installer asks which (if any), and the config tool's **Profiles** tab
   loads any of them later, saves your own setups and backs yours up first.
 - **2.0 teaser** (the Custom World Demo, World A-D: its own optional file): four small custom worlds (unsupported in 1.0), a first look at
   connecting worlds that are not in the game. Preset 4 uses them.
