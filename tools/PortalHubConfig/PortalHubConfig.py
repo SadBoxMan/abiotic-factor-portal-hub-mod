@@ -45,6 +45,9 @@ STILL_MIN_W, STILL_MIN_H = 300, 300     # the Designer's preview box at least th
 SCALE_W, SCALE_H = 200, 300             # the scale preview: a tall narrow column
 SETTINGS_FILE = os.path.join(os.environ.get("APPDATA", ""), "PortalHubConfig", "config-path.txt")
 GAME_FILE = os.path.join(os.environ.get("APPDATA", ""), "PortalHubConfig", "game-path.txt")
+# The Designer's DEMO DESIGNS switch (LuciDin, 1 Dec: "Tool can hide them"): this file there = the demo designs are hidden from the tool's
+# lists (the hub still draws any portal that uses one). A tool setting only: config.lua, designs.lua and demo-designs.lua are not touched.
+DEMO_HIDDEN_FILE = os.path.join(os.environ.get("APPDATA", ""), "PortalHubConfig", "demo-designs-hidden.txt")
 PAD_ID_RX = re.compile(r"^[A-Za-z0-9_\-]+$")
 
 MONO = "Consolas"
@@ -1124,7 +1127,8 @@ class App:
         # designs.lua; a design of the player's own with the same name wins (and hides the demo one), as in the hub
         demo, self.demo_problem = read_demo_designs(demo_designs_path(self.path))
         self.demo = {d.name: d for d in demo if self.designs.get(d.name) is None}
-        names = self.designs.names() + list(self.demo)
+        self.demo_hidden = os.path.isfile(DEMO_HIDDEN_FILE)
+        names = self.designs.names() + self.listed_demo()
         if self.design_sel not in names:
             self.design_sel = names[0] if names else None
 
@@ -1300,6 +1304,9 @@ class App:
         self.d_del_btn = Btn(grid, "DELETE", self.d_delete)
         for i, b in enumerate((self.d_new_btn, self.d_dup_btn, self.d_ren_btn, self.d_del_btn)):
             b.grid(row=i // 2, column=i % 2, sticky="ew", padx=(0 if i % 2 == 0 else px(6), 0), pady=(0 if i < 2 else px(6), 0))
+        self.d_demo_btn = Btn(grid, "DEMO DESIGNS: SHOWN", self.d_toggle_demo, small=True)      # LuciDin, 1 Dec: the tool can hide them
+        self.d_demo_btn.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(px(6), 0))
+        Tip(self.d_demo_btn, "Hides the author's demo designs from this tool's lists, or shows them again. Portals that use one still show it in game.")
         grid.columnconfigure(0, weight=1)
         grid.columnconfigure(1, weight=1)
 
@@ -1905,6 +1912,10 @@ class App:
         self.dest.set_bad(bad)
         self.pad.set_bad(bad)
 
+    def listed_demo(self):
+        """The demo designs the lists show: all, or none while the DEMO DESIGNS switch hides them."""
+        return [] if self.demo_hidden else list(self.demo)
+
     def any_design(self, name):
         """A saved design of the player's own, else one of the author's demo designs (CRD-053), else None."""
         return self.designs.get(name) or self.demo.get(name)
@@ -2045,9 +2056,12 @@ class App:
         names = self.designs.names()
         items.append(("Custom Designs", None, None))
         items += [(n, self.design_family(n), n) for n in names]
-        if self.demo:                                       # the author's demo designs (CRD-053), after the player's own
+        shown = self.listed_demo()
+        if p and p.design in self.demo and p.design not in shown:
+            shown = [p.design]                              # hidden, but this slot uses it: keep it in the list
+        if shown:                                           # the author's demo designs (CRD-053), after the player's own
             items.append(("Demo Designs", None, None))
-            items += [(n, self.design_family(n), n) for n in self.demo]
+            items += [(n, self.design_family(n), n) for n in shown]
         if p and p.design and not p.design.startswith("/") and p.design not in names and p.design not in self.demo:
             items.append((p.design, "ERR - design not found in designs.lua", p.design))    # a name from a hand-edited config: keep it
         if not names:
@@ -2178,6 +2192,10 @@ class App:
 
     def refresh_designer(self):
         names = self.designs.names()
+        if self.design_sel in self.demo and self.demo_hidden:          # a demo design was shown, now hidden: pick another
+            self.design_sel = names[0] if names else None
+        self.d_demo_btn.configure(text="DEMO DESIGNS: HIDDEN" if self.demo_hidden else "DEMO DESIGNS: SHOWN")
+        self.d_demo_btn.set_enabled(bool(self.demo))
         self.tab_btns["designer"].configure(text=f"PORTAL DESIGNER  {len(names)}" if names else "PORTAL DESIGNER")
         self.d_problem.pack_forget()
         if self.designs_problem:
@@ -2204,8 +2222,8 @@ class App:
         host = self.d_list.inner
         for child in host.winfo_children():
             child.destroy()
-        demo_head = bool(self.demo)
-        for name in self.designs.names() + list(self.demo):
+        demo_head = bool(self.listed_demo())
+        for name in self.designs.names() + self.listed_demo():
             d = self.any_design(name)
             if d.demo and demo_head:                        # the author's demo designs (CRD-053) under their own heading, read only
                 head = tk.Label(host, text="DEMO DESIGNS", bg=T["crt"], fg=T["crt_dim"], font=font(8, True), anchor="w", padx=px(8), pady=px(4))
@@ -2306,6 +2324,22 @@ class App:
         else:
             self.d_info.place_forget()
         self.guard = False
+
+    def d_toggle_demo(self):
+        """The DEMO DESIGNS switch: hide the demo designs from the lists, or show them again (remembered in DEMO_HIDDEN_FILE)."""
+        if not self.demo:
+            return
+        self.demo_hidden = not self.demo_hidden
+        try:
+            if self.demo_hidden:
+                os.makedirs(os.path.dirname(DEMO_HIDDEN_FILE), exist_ok=True)
+                with open(DEMO_HIDDEN_FILE, "w", encoding="utf-8") as f:
+                    f.write("The Portal Hub config tool hides the demo designs while this file is here.\n")
+            elif os.path.isfile(DEMO_HIDDEN_FILE):
+                os.remove(DEMO_HIDDEN_FILE)
+        except OSError:
+            pass                                            # not remembered; the switch still works until the tool closes
+        self.refresh_designer()
 
     def d_pick(self, name):
         self.commit_focus()
