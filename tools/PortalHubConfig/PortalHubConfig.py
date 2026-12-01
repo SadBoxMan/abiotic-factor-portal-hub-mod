@@ -2340,7 +2340,7 @@ class App:
         else:
             self.d_custom_sw.configure(bg=T["panel"], fg=T["fg"] if on else T["line"], highlightbackground=T["line"])
         takes = hd.ring_takes_scene(d.ring)
-        self.d_scene.show(hd.SCENE_LABELS.get(d.scene, d.scene) if d.scene else ("The ring's own scene" if takes else "ERR - No Window available for chosen options"), d.scene)
+        self.d_scene.show(hd.SCENE_LABELS.get(d.scene, d.scene) if d.scene else (hd.OLD_NO_SCENE_LABEL if takes else "ERR - No Window available for chosen options"), d.scene)
         self.d_scene.set_enabled(on and takes)
         h = pv.design_height(d) if known else hd.RING_LIFT_CM + 50
         self.d_height.set(h)
@@ -2436,7 +2436,7 @@ class App:
         if not self.d_editable():
             return
         first = f"{hd.GEO_SHAPES[0][0]}_{hd.GEO_TYPES[1][0]}"             # Arch_Col: a ring to start from
-        d = self.designs.add(Design(name=self.d_unique("New design"), ring=first, size=list(hd.ring_size(first))))
+        d = self.designs.add(Design(name=self.d_unique("New design"), ring=first, size=list(hd.ring_size(first)), scene=hd.DEFAULT_SCENE))
         self.design_sel = d.name
         self.refresh_designer()
         self.update_state()
@@ -2564,6 +2564,8 @@ class App:
             d.size = list(hd.ring_size(ring))       # another ring starts at its own size; another type of the same Geo shape keeps the size
         if not hd.ring_takes_scene(ring):
             d.scene = ""
+        elif not d.scene:
+            d.scene = hd.DEFAULT_SCENE              # a ring with a window starts on Facility offices (CRD-055)
         if not hd.ring_takes_colour(ring):
             d.tint_hex = ""                         # a ring that takes no colour (none since CRD-050)
         self.d_changed()
@@ -2602,7 +2604,7 @@ class App:
             self.d_pick_tint(hexv)
 
     def d_scene_items(self):
-        return [("Scene", None, None), ("The ring's own scene", None, "")] + [(label, name, name) for name, label in hd.SCENES]
+        return [("Scene", None, None)] + [(label, name, name) for name, label in hd.SCENES]       # no "ring's own scene" (CRD-055)
 
     def d_pick_scene(self, scene):
         d = self.design()

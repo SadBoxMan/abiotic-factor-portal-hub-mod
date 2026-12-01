@@ -279,6 +279,11 @@ SCENES = [("TC_Portal_Warehouse", "Furniture Store (the Mall)"), ("TC_Portal_Fog
           ("TC_Portal_Anteverse_A", "Far Garden"), ("TC_H_Cabin", "The Cabin"), ("TC_Portal_Alps", "Voussoir"),
           ("TC_Portal_Torii", "Torii"), ("TC_OrangeGlow", "Orange glow"), ("TC_ZagTest", "Zigzag")]
 SCENE_LABELS = dict(SCENES)
+# The scene a design starts with (CRD-055; LuciDin, 30 Nov: "The ring's own scene" is no longer offered, "the default option should be the
+# Facility Office Scene"). The editor writes it on a new design and when a ring that takes a scene is picked for a design with none; an older
+# design saved with no scene keeps its ring's own picture in game, and the editor leaves it so until a scene is picked (his ruling, 1 Dec).
+DEFAULT_SCENE = "TC_Portal_Offices"
+OLD_NO_SCENE_LABEL = "Ring's own scene (older design)"
 GAME_RING_LABELS = {n: label for n, label, _, _ in GAME_RINGS}
 GAME_RING_SHAPE = {n: shape for n, _, shape, _ in GAME_RINGS}
 GAME_RING_FILL = {n: fill for n, _, _, fill in GAME_RINGS}

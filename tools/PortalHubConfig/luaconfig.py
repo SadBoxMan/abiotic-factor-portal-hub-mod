@@ -925,7 +925,7 @@ class Design:
     ring: str = ""                      # a Geo ring "<Shape>_<Type>" or a game ring material
     size: list | None = None            # ring width, height in metres as seen; None = the ring's own size (not written)
     tint_hex: str = ""                  # "" = grey (the hub's default)
-    scene: str = ""                     # "" = the ring's own scene
+    scene: str = ""                     # "" = the ring's own scene (older designs; the editor writes Facility offices on new ones, CRD-055)
     height: float | None = None         # cm; None = the ring's bottom 28 cm above the pad (not written)
     mhe_height: float | None = None     # cm on the portal's MHE; None = the same as height
     item: Item | None = None            # where it sits in the file; None for a design made in the editor

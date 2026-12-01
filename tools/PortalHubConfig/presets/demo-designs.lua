@@ -46,6 +46,7 @@ return {
         ring = "M_WorldPortal_Warehouse",
         size = { 1.54, 2.3 },
         tint = { 1, 0.125, 0.125 },
+        scene = "TC_Portal_Warehouse",
     },
     ["DEMO: Rift"] = {
         ring = "Rift",

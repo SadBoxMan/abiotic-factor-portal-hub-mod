@@ -55,6 +55,9 @@ def game(d, demo=True, config=None, designs=None):
 
 DEMO_NAMES = re.findall(r'^    \["([^"]+)"\] = \{', open(DEMO_SRC, encoding="utf-8").read(), re.M)
 check(len(DEMO_NAMES) == 9, "the repo's demo-designs.lua has the nine demo designs")
+MALL_BLOCK = open(DEMO_SRC, encoding="utf-8").read().split('["DEMO: Mall Door"] = {', 1)[-1].split("\n    },", 1)[0]
+check('scene = "TC_Portal_Warehouse",' in MALL_BLOCK,
+      "DEMO: Mall Door names its Mall scene, so it keeps the Mall now new designs start on Facility offices (CRD-055, LuciDin 1 Dec)")
 answers = []
 HIDE_DIR = tempfile.mkdtemp(prefix="crd053-hide-")
 gui.DEMO_HIDDEN_FILE = os.path.join(HIDE_DIR, "PortalHubConfig", "demo-designs-hidden.txt")     # never the player's own setting

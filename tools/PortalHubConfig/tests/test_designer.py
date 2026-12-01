@@ -290,6 +290,13 @@ def gui_tests():
           and "M_Portal_Arch" not in vals and "" not in vals,
           "the game's 10 rings, Tiny and Rift; one entry per Geo shape (6); Black Hole and Lightning Sphere; no 'no ring', no Night Realm arch", vals)
     check([v for _, _, v in app.d_interior_items() if v] == ["Con", "Col", "Ren", "Pri"], "INTERIOR offers the four Geo types")
+    # CRD-055 (LuciDin, 30 Nov / 1 Dec): no "ring's own scene" in the list; an older design saved with no scene keeps it, labelled
+    scenes = app.d_scene_items()
+    check([v for _, _, v in scenes if v is not None] == [n for n, _ in hd.SCENES] and not any("own scene" in t.lower() for t, _, _ in scenes)
+          and hd.DEFAULT_SCENE == "TC_Portal_Offices" and hd.SCENE_LABELS[hd.DEFAULT_SCENE] == "Facility offices",
+          "SCENE lists only the game's scenes: no 'ring's own scene' entry (CRD-055)", scenes)
+    check(app.design().scene == "" and app.d_scene.label.cget("text").startswith(hd.OLD_NO_SCENE_LABEL),
+          "an older design with no scene keeps it, shown as the ring's own scene (older design)", app.d_scene.label.cget("text"))
 
     # the slot's look list offers the saved designs
     app.show_tab("room")
@@ -307,6 +314,9 @@ def gui_tests():
     app.d_new()
     dsg = app.design()
     check(app.design_sel == "New design" and dsg.ring == "Arch_Col" and dsg.size == [1.0, 2.0], "NEW makes 'New design', starting from the Arch Colloform ring")
+    root.update()
+    check(dsg.scene == "TC_Portal_Offices" and app.d_scene.label.cget("text").startswith("Facility offices"),
+          "... on Facility offices, the default scene (CRD-055)", app.d_scene.label.cget("text"))
     app.d_new()
     dsg = app.design()
     check(app.design_sel == "New design 2", "a second NEW gets a free name")
@@ -333,6 +343,10 @@ def gui_tests():
     app.d_pick_ring("M_Portal_Torii")
     root.update()
     check(app.d_interior.enabled is False, "INTERIOR is off for a game ring")
+    check(dsg.scene == hd.DEFAULT_SCENE, "a ring with a window picked after one without starts on Facility offices (CRD-055)")
+    app.d_pick_scene("TC_H_Cabin")
+    app.d_pick_ring("M_Portal_Garden")
+    check(dsg.scene == "TC_H_Cabin", "... a scene already picked stays when the ring changes")
     app.d_pick_ring("Geo:Square")
     root.update()
     check(dsg.ring == "Square_Col" and dsg.size == [1.0, 1.0] and app.d_interior.enabled and app.d_interior.value == "Col"
@@ -485,6 +499,8 @@ def gui_tests():
     check(data["New design 2"] == {"ring": "Gothic_Con", "size": [1.0, 2.6], "height": 160.0, "mheHeight": 140.0},
           "a new design is written in the hub's format (grey: no tint)", data["New design 2"])
     check(data["Purple Arch"]["size"] == [1.0, 3.0] and "tint" not in data["Purple Arch"], "an edited design is written")
+    check(data["New design"].get("scene") == "TC_Portal_Offices", "a new design is saved with scene = Facility offices (CRD-055)", data["New design"])
+    check("scene" not in data["Purple Arch"], "an older design with no scene is saved still without one, edited or not (LuciDin, 1 Dec)", data["Purple Arch"])
     conf = text(cfg)
     check('design = "Purple Arch"' in conf and "Mall Door" not in conf, "config.lua follows the rename and the delete")
     check("-- Portal Hub: saved portal designs." in text(designs_file), "the file's comments stay")
