@@ -25,9 +25,10 @@ REL_MODS_PAKS = os.path.join("AbioticFactor", "Content", "Paks", "~mods")
 LOOKS_PAK = ("PortalHubLooks_P.pak", "PortalHubLooks_P.ucas", "PortalHubLooks_P.utoc")
 NEXUS_UE4SS = "UE4SS for Abiotic Factor (Nexus Mods), 1.25.0 or later"
 UE4SS_NEXUS_URL = "https://www.nexusmods.com/abioticfactor/mods/35"
+NEXUS_GAME_URL = "https://www.nexusmods.com/abioticfactor"
 # TODO(CRD-015, LuciDin): paste the Portal Hub's own Nexus page here once it exists, e.g.
 #   PORTAL_HUB_NEXUS_URL = "https://www.nexusmods.com/abioticfactor/mods/123"
-# then rebuild the exe (build_exe.bat, or tools/release/build_release.py builds it). Empty = the steps say "search Nexus Mods".
+# then rebuild the exe (build_exe.bat, or tools/release/build_release.py builds it). Empty = the link goes to the game's Nexus page.
 PORTAL_HUB_NEXUS_URL = ""
 # UE4SS loads through a proxy DLL beside the game's exe; the Abiotic Factor build uses dwmapi.dll.
 PROXIES = ("dwmapi.dll", "xinput1_3.dll", "dxgi.dll", "d3d11.dll", "version.dll", "winmm.dll")
@@ -38,8 +39,8 @@ RECOMMENDED_BUILT = 1793882343                   # its UE4SS.dll link time (5 No
 OLD_SHAS = {"c838a8ac": "the July 2026 build"}  # the build before; "Ref was not function" was seen on it
 RECOMMENDED_TEXT = "v3.0.1-1212 (Nexus 1.25.0)"
 def portal_hub_page():
-    """Where to get the Portal Hub, for the install steps: its Nexus page, or a search hint while the URL is not set."""
-    return "its Nexus Mods page: " + PORTAL_HUB_NEXUS_URL if PORTAL_HUB_NEXUS_URL else "Nexus Mods (search for \"Portal Hub\" under Abiotic Factor)"
+    """Where the missing-hub link goes: the Portal Hub's Nexus page, or the game's Nexus page while that URL is not set (LuciDin, 30 Nov)."""
+    return PORTAL_HUB_NEXUS_URL or NEXUS_GAME_URL
 
 
 LOG_RX = re.compile(r"UE4SS - v(\d+)\.(\d+)\.(\d+)([^\r\n]*?) - Git SHA #([0-9a-fA-F]+)")
@@ -256,6 +257,7 @@ class Report:
         self.state = "nogame"
         self.headline = ""
         self.todo = []
+        self.links = []                   # a URL for each "(link)" in the headline, in order
 
     @property
     def config_path(self):
@@ -278,7 +280,7 @@ def check_install(game):
     r = Report(game)
     if not is_game_folder(game):
         r.game = r.win64 = None
-        r.headline = "Abiotic Factor not found."
+        r.headline = "WARNING: Game not found!"
         r.todo = ["Click PICK GAME FOLDER and choose the game's folder (in your Steam library: steamapps\\common\\AbioticFactor)."]
         return r
 
@@ -298,7 +300,7 @@ def check_install(game):
     if r.ue4ss:
         r.proxy = next((p for p in PROXIES if os.path.exists(os.path.join(r.win64, p))), None)
         if not r.proxy:
-            missing.append("UE4SS's loader (dwmapi.dll beside the game's exe)")
+            missing.append("dwmapi.dll (Loader for UE4SS)")
         if r.ue4ss["state"] != "ok":
             warn.append(r.ue4ss["why"])
 
@@ -310,7 +312,7 @@ def check_install(game):
         r.scripts_missing = [s for s in HUB_SCRIPTS if not os.path.isfile(os.path.join(scripts, s))]
         r.optional_missing = [s for s in HUB_OPTIONAL if not os.path.isfile(os.path.join(scripts, s))]
         if r.scripts_missing:
-            missing.append("PortalHub's " + ", ".join(r.scripts_missing))
+            missing.append("The P.H.A.T.'s " + ", ".join(r.scripts_missing))
     else:
         missing.append("the PortalHub mod")
 
@@ -338,12 +340,18 @@ def check_install(game):
     # verdict
     if missing:
         r.state = "missing"
-        r.headline = "Portal Hub is not fully installed: missing " + "; ".join(missing) + "."
-        if "UE4SS" in missing or any(m.startswith("UE4SS's loader") for m in missing):
-            r.todo.append(f"Install {NEXUS_UE4SS} into the game's Binaries\\Win64 folder: {UE4SS_NEXUS_URL}")
-        if any("PortalHub" in m for m in missing):
-            r.todo.append("Install the Portal Hub mod from " + portal_hub_page() + " (its PortalHub folder goes in Win64\\ue4ss\\Mods).")
-        r.todo.append("Then click RE-CHECK. Nothing is saved until the hub is installed.")
+        parts = []                                   # one per thing missing, each with a "(link)" the window makes clickable
+        for m in missing:
+            if m == "UE4SS":
+                parts.append(("UE4SS not Found", UE4SS_NEXUS_URL))
+            elif m.startswith("dwmapi.dll"):
+                parts.append((m + " not found", UE4SS_NEXUS_URL))
+            elif m == "the PortalHub mod":
+                parts.append(("P.H.A.T. Base not found", portal_hub_page()))
+            else:
+                parts.append((m + " not found", portal_hub_page()))
+        r.headline = "ERR - " + ", ".join(what + " (link)" for what, _ in parts) + '. Once required mods installed, click "Re-Check"'
+        r.links = [url for _, url in parts]
         return r
 
     if r.enabled != "on":

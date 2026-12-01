@@ -244,8 +244,8 @@ for i, n in enumerate(br.PRESET_NAMES):
     check(not t.startswith(b"\xef\xbb\xbf") and b"\r" not in t and t.startswith(b"-- Portal Hub preset: Preset %d, " % (i + 1)), n + ": no BOM, LF, its header")
     check(b"made by the author" in t.lower() and b"PROFILES tab" in t, n + ": the header says the author made it and where to load it")
     check(b"this pack's AbioticFactor folder" not in t, n + ": no word of the old preset zips")
-check(b"P.H.A.T. Custom World\n-- Demo download installed first" in open(os.path.join(pdir, "pack4-custom-worlds.lua"), "rb").read(),
-      "Preset 4's header names the Custom World Demo download it needs")
+check(b"Anteverse Creation Tutorial" in open(os.path.join(pdir, "pack4-custom-worlds.lua"), "rb").read(),
+      "Preset 4's header describes the Custom World Demo worlds (LuciDin's text, CRD-054)")
 tmpl = open(os.path.join(br.ROOT, "mod", "PortalHub", "Scripts", "config.lua"), encoding="utf-8").read()
 check(not re.search(r'^\s*\{\s*slot\s*=', tmpl, re.M), "the main download's template config has no portals (blank)")
 

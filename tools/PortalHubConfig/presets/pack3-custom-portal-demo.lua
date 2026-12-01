@@ -1,8 +1,6 @@
 -- Portal Hub preset: Preset 3, Custom Portal Demo. Made by the author, LuciDin, in the Portal Hub config editor (29 November 2026).
--- Nine worlds, each through one of the author's demo portal designs: Far Garden, Flathill, The Train, North Pole, Dunkeltaler Forest,
--- The World in the Mirror, The Pool Room, Some Distant Shore and Furniture Store. The designs (DEMO: ...) come with Portal Hub in
--- Mods\PortalHub\Presets\demo-designs.lua, which the hub reads beside your own designs.lua. Every portal is in exit mode "manual":
--- it leads to the world's Manual Hub Exit, which always leads back.
+-- This preset is a showcase of the Portal Designer with not-so-carefully crafted custom demonstration designs for each available slot.
+-- It is recommended that the Portal Hub Operator removes the "Demo Designs" after they become familiar with how the Designer works to cut down on the bloat that the Portal Designer can potentially cause.
 -- To use it: load it in the config tool's PROFILES tab (it offers to back up your config.lua first), or back up
 -- Mods\PortalHub\Scripts\config.lua, copy this file over it (keep the name config.lua) and restart the game.
 -- Released under CC0 like the rest of Portal Hub.

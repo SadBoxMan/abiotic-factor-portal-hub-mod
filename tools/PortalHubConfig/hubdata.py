@@ -175,14 +175,15 @@ PICK_EXIT_MODE = "manual"                   # what picking a base-game world for
 # Forced completion (CRD-040): the two worlds whose portal sickness the game never lifts. forceComplete = true on a portal to one of them
 # makes the hub lift it for good in that save (off by default; switching it off undoes it on the next load). Other worlds have no switch.
 FORCE_COMPLETE_DESTS = ("wall_start", "DistantShore")
-FORCE_COMPLETE_WARNING = "Force complete lifts portal sickness for good in this save; switch off to undo."
+FORCE_COMPLETE_WARNING = "If you'd like to undo the Portal Sickness Cure, switch to off and reload the world save."
 EXIT_PICKER = [("M.H.E.", "manual"), ("GAME", "game"), ("HUB", "hub"), ("DYNAMIC", "dynamic")]
 EXIT_LABEL = {m: label for label, m in EXIT_PICKER}
 EXIT_MODE_HELP = {
-    "game": "The world's exits are the game's: the hub portal only takes players in.",
-    "hub": "The world's exits take everyone to the hub portal, however they came in.",
-    "dynamic": "Per player: came in through the hub portal, leave to it; came the game's way, leave the game's way.",
-    "manual": "The hub portal leads to the world's Manual Hub Exit (MHE), which always leads back. The world's own exits stay the game's.",
+    "game": "Use Cascade's own exits, rendering the Portal Hub only as easy entry.",
+    "hub": "All of an Anteverse's exits will lead back to the Portal Hub, even when using Cascade's own entries",
+    "dynamic": "Exits return personnel based on how they entered (Hub entry returns to the Hub, Facility entry returns personnel to the default destination)",
+    "manual": "Our patented M.H.E. Technology System! We have sent our own Exploration Team to scout specific Anteverse coordinates that connects "
+              "exclusively to the Portal Hub, leaving the Cascade Facility's own entries/exits intact and untouched!",
 }
 
 
@@ -220,8 +221,8 @@ LOOK_HEIGHTS.update({"Niagara_Portal_Door": 188, "Niagara_Portal_NightRDoor_2": 
 # Our 24 Geo rings (CRD-043, the PortalHubLooks_P pak): shape (name, label, starting width and height in metres) x type.
 GEO_SHAPES = [("Arch", "Arched door", 1.0, 2.0), ("Gothic", "Gothic arch", 1.0, 2.0), ("Square", "Square", 1.0, 1.0),
               ("Door", "Door", 1.75, 3.0), ("Round", "Round", 1.8, 1.8), ("Oval", "Oval", 1.4, 2.0)]
-GEO_TYPES = [("Con", "Conchoidal", "swirl, opaque"), ("Col", "Colloform", "swirl over a faint scene"),
-             ("Ren", "Reniform", "a window the swirl ripples"), ("Pri", "Prismatic", "a clear window")]
+GEO_TYPES = [("Con", "Conchoidal", "Swirl, No Window"), ("Col", "Colloform", "Swirl, barely visible window"),
+             ("Ren", "Reniform", "barely visible swirl, window visible"), ("Pri", "Prismatic", "no swirl, clearly visible window")]
 GEO_SCENE_TYPES = ("Col", "Ren", "Pri")         # Con shows no scene
 # The game's ring materials on the mesh ring (CRD-042): name, label, shape as seen, and how much of the flat plane it fills. The fill was
 # measured on the 15 Nov stills against the Geo rings (about 45 px per metre; the plane was 1.8 m). A design's size is the ring as seen,
@@ -254,6 +255,15 @@ TYPE_SHAPE = {n: shape for n, _, shape, _, _, _ in PORTAL_TYPES}
 TYPE_SIZE = {n: (w, h) for n, _, _, w, h, _ in PORTAL_TYPES}
 TYPE_COLOUR = {n: c for n, _, _, _, _, c in PORTAL_TYPES}
 TYPE_SPHERES = ("BlackHole", "LightningSphere")     # round on every axis: the width is the size
+# The Designer's note under each of these types (LuciDin's flavour text, 30 Nov). Rift has its own note in the editor.
+TYPE_NOTES = {
+    "BlackHole": "Black Hole Perforations are completely safe and will NOT spaghettify any personnel (as far as we know). Shape cannot be "
+                 "oblong and will only allow itself to be a perfectly round shape",
+    "LightningSphere": "Personnel with Pacemakers or other internal electrical devices needed for continued survival should avoid these "
+                       "portal designs, but who are we to stop you? Due to the nature of electricity, only round shapes are allowed",
+    "Tiny": "These portals are a bit of a tight squeeze, but they are perfect for when perforations need to be discreet. Perfect for "
+            "sending in small instruments or a singular hand to feed extradimensional fauna.",
+}
 UNTINTED = {"BlackHole": "Black (the default)", "LightningSphere": "Its own colours (the default)", "Tiny": "White (the default)",
             "Rift": "White (the default)"}
 TYPE_HEIGHT_OF = {"Tiny": "Niagara_Portal_Tiny", "Rift": "Niagara_Portal_Rift"}
@@ -300,12 +310,12 @@ def parse_ring(ring):
 def ring_label(ring):
     r = parse_ring(ring)
     if r is None:
-        return "No ring" if not ring else "Unknown ring: " + ring
+        return "No ring" if not ring else "Undocumented: " + ring
     if r[0] == "geo":
-        return f"Geo {GEO_SHAPE_LABELS[r[1]]} - {GEO_TYPE_LABELS[r[2]]}"
+        return f"Geo Base: {GEO_SHAPE_LABELS[r[1]]}, {GEO_TYPE_LABELS[r[2]]}"
     if r[0] == "type":
-        return "Portal type: " + TYPE_LABELS[ring]
-    return "Game ring: " + GAME_RING_LABELS.get(ring, ring)
+        return "Special Type: " + TYPE_LABELS[ring]
+    return "Cascade Base: " + GAME_RING_LABELS.get(ring, ring)
 
 
 def ring_size(ring):
@@ -339,8 +349,7 @@ def ring_shape(ring):
 # colors can't be shown in the preview"): the lab's colours run shoots every ring in game, grey and in each of LIGHT_PRESETS, cropped on
 # its black background (tools/dev/make_previews.py). Files: <ring still>.png (grey) and <ring still>--<Colour>.png.
 PREVIEW_COLOUR_SEP = "--"
-CUSTOM_COLOUR_NOTE = ("Custom colours can't be shown in the preview: this is the ring in grey. In game your colour tints the ring's swirl "
-                      "and edge; the scene inside keeps its own colours.")
+CUSTOM_COLOUR_NOTE = "Advanced Portal Color Theory deployed, on-site testing required for color confirmation"
 
 
 def preset_name(hexv):

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import dataclasses
 import math
 import os
 import re
@@ -40,7 +41,7 @@ SCIENTIST_FILES = [os.path.join(TOOL_DIR, "assets", "scientist.png"), os.path.jo
 PREVIEW_DIRS = [os.path.join(TOOL_DIR, "previews"), os.path.join(BASE_DIR, "previews")]
 FORM_W = 410                # the Designer's form column (px before scaling)
 STILL_MIN_W, STILL_MIN_H = 300, 300     # the Designer's preview box at least this big; it takes all the width and height the window leaves
-SCALE_W, SCALE_H = 200, 320             # the scale preview: a tall narrow column
+SCALE_W, SCALE_H = 200, 300             # the scale preview: a tall narrow column
 SETTINGS_FILE = os.path.join(os.environ.get("APPDATA", ""), "PortalHubConfig", "config-path.txt")
 GAME_FILE = os.path.join(os.environ.get("APPDATA", ""), "PortalHubConfig", "game-path.txt")
 PAD_ID_RX = re.compile(r"^[A-Za-z0-9_\-]+$")
@@ -61,9 +62,10 @@ def px(n):
 
 
 # The window is locked at the size the layout was made for (CRD-048; LuciDin, 16 Nov: "locked to a specific window size. The elements
-# get a bit wonky when the window is maximized"; his pick 1320 x 780). On a screen whose work area can't hold it at the display scaling
-# (a small laptop, 125-150% scaling), everything shrinks by one factor so nothing is cut off.
-WINDOW_W, WINDOW_H = 1320, 780
+# get a bit wonky when the window is maximized"; his pick 1320 x 780, raised to 790 high for the CRD-054 text, 30 Nov). On a screen
+# whose work area can't hold it at the display scaling (a small laptop, 125-150% scaling), everything shrinks by one factor so nothing
+# is cut off.
+WINDOW_W, WINDOW_H = 1320, 790
 FRAME_W, FRAME_H = 16, 40           # what Windows adds around the window (border, title bar), in pixels at 100%
 
 
@@ -178,7 +180,7 @@ def pick_game_folder(parent):
         return None
     game = ic.game_folder_from(picked)
     if not game:
-        ask(parent, APP, f"That folder isn't Abiotic Factor's:\n\n{os.path.normpath(picked)}\n\n"
+        ask(parent, APP, f"Hmm, that doesn't seem like Abiotic Factor's folder\n\n{os.path.normpath(picked)}\n\n"
                          "Pick the AbioticFactor folder in your Steam library (steamapps\\common\\AbioticFactor).", [("OK", 1)])
         return None
     remember_game(game)
@@ -199,23 +201,63 @@ class InstallBar(tk.Frame):
         Btn(self, "RE-CHECK", on_recheck, small=True).pack(side="right", anchor="n")
         self.pick = Btn(self, "PICK GAME FOLDER", on_pick, small=True)
         self.pick.pack(side="right", anchor="n", padx=px(6))
-        self.text = tk.Label(self, bg=T["panel"], fg=T["fg"], font=font(9), anchor="w", justify="left")
+        self.text = LinkText(self, bg=T["panel"], font=font(9))
         self.text.pack(side="left", fill="x", expand=True, padx=(px(6), px(8)))
         self.tip = Tip(self.mark, "")
-        self.bind("<Configure>", lambda e: self.text.configure(wraplength=max(px(200), e.width - px(360))))
 
     def show(self, report):
         if report is None:
             self.mark.configure(text="NOT CHECKED", fg=T["dim"])
-            self.text.configure(text="Install check skipped.")
+            self.text.show("Install check skipped.", T["fg"])
             return
         colour = T[INSTALL_COLOURS[report.state]]
         self.mark.configure(text=INSTALL_MARKS[report.state], fg=colour)
-        self.text.configure(text=report.text(), fg=T["fg"] if report.state == "ok" else colour)
+        self.text.show(report.text(), T["fg"] if report.state == "ok" else colour, report.links)
         self.tip.text = ("Game: " + report.game) if report.game else "No game folder found."
 
 
 # ------------------------------------------------------------------ small widgets
+class LinkText(tk.Text):
+    """A label that wraps, as tall as its text, where each "(link)" opens its web page on a click. cget("text") gives the text."""
+
+    def __init__(self, parent, bg, font):
+        super().__init__(parent, bg=bg, font=font, width=1, height=1, wrap="word", bd=0, highlightthickness=0, padx=0, pady=0,
+                         cursor="arrow", takefocus=0, state="disabled")
+        self.shown = ""
+        self.bind("<Configure>", lambda e: self.fit())
+
+    def show(self, text, fg, links=()):
+        self.shown = text
+        self.configure(state="normal", fg=fg)
+        self.delete("1.0", "end")
+        parts = text.split("(link)")
+        for i, part in enumerate(parts):
+            self.insert("end", part)
+            if i == len(parts) - 1:
+                break
+            if i < len(links):
+                tag = f"link{i}"
+                self.insert("end", "(link)", tag)
+                self.tag_configure(tag, foreground=T["accent"], underline=True)
+                self.tag_bind(tag, "<Button-1>", lambda e, u=links[i]: open_page(u))
+                self.tag_bind(tag, "<Enter>", lambda e: self.configure(cursor="hand2"))
+                self.tag_bind(tag, "<Leave>", lambda e: self.configure(cursor="arrow"))
+            else:
+                self.insert("end", "(link)")
+        self.configure(state="disabled")
+        self.fit()
+
+    def fit(self):
+        self.update_idletasks()
+        n = self.count("1.0", "end", "displaylines")
+        n = n[0] if isinstance(n, tuple) else (n or 1)
+        if int(self.cget("height")) != n:
+            self.configure(height=max(1, n))
+
+    def cget(self, key):
+        return self.shown if key == "text" else super().cget(key)
+
+
 class Btn(tk.Label):
     def __init__(self, parent, text, command=None, primary=False, small=False, width=None):
         self.command, self.primary, self.enabled = command, primary, True
@@ -266,8 +308,9 @@ class Segmented(tk.Frame):
 class Tip:
     """Hover help."""
 
-    def __init__(self, widget, text):
-        self.widget, self.text, self.win, self.job = widget, text, None, None
+    def __init__(self, widget, text, to_left=False):
+        """to_left: the box ends at the widget's right edge (for a widget near the window's right side)."""
+        self.widget, self.text, self.win, self.job, self.to_left = widget, text, None, None, to_left
         widget.bind("<Enter>", self.arm, add="+")
         widget.bind("<Leave>", self.hide, add="+")
         widget.bind("<Button-1>", self.hide, add="+")
@@ -280,9 +323,12 @@ class Tip:
         y = self.widget.winfo_rooty() + self.widget.winfo_height() + px(4)
         self.win = tk.Toplevel(self.widget)
         self.win.overrideredirect(True)
+        box = tk.Label(self.win, text=self.text, bg=T["crt"], fg=T["crt_fg"], font=font(9), justify="left", wraplength=px(430),
+                       padx=px(8), pady=px(5), highlightthickness=1, highlightbackground=T["crt_edge"])
+        box.pack()
+        if self.to_left:
+            x += self.widget.winfo_width() - box.winfo_reqwidth()
         self.win.geometry(f"+{x}+{y}")
-        tk.Label(self.win, text=self.text, bg=T["crt"], fg=T["crt_fg"], font=font(9), justify="left", wraplength=px(430),
-                 padx=px(8), pady=px(5), highlightthickness=1, highlightbackground=T["crt_edge"]).pack()
 
     def hide(self, _=None):
         if self.job:
@@ -928,8 +974,7 @@ class EffectsDialog(Dialog):
         hidden = app.cfg.hide.get(path, []) if hidden is None else hidden
         self.state = {p: p not in hidden for p in self.parts}
         self.boxes = {}
-        tk.Label(self.body, text="Tick the parts of this look you want ON. Unticked parts are switched off\n"
-                                 + ("for this design only." if on_ok else "for every portal that uses it."), bg=T["chassis"], fg=T["dim"], font=font(10),
+        tk.Label(self.body, text="Choose which Portal FX to turn off.", bg=T["chassis"], fg=T["dim"], font=font(10),
                  justify="left").pack(anchor="w", pady=(0, px(10)))
         panel = tk.Frame(self.body, bg=T["crt"], padx=px(10), pady=px(8), highlightthickness=1, highlightbackground=T["crt_edge"])
         panel.pack(fill="x")
@@ -945,8 +990,7 @@ class EffectsDialog(Dialog):
             if not locked:
                 row.bind("<Button-1>", lambda e, q=p: self.flip(q))
         self.paint()
-        tk.Label(self.body, text="Part names come from the game's effect file. Untested: the game may\n"
-                                 "ignore switching a part off.", bg=T["chassis"], fg=T["dim"], font=font(9),
+        tk.Label(self.body, text="-=EXPERIMENTAL=- Some parts may not respond to toggling", bg=T["chassis"], fg=T["dim"], font=font(9),
                  justify="left").pack(anchor="w", pady=(px(10), 0))
         row = tk.Frame(self.body, bg=T["chassis"])
         row.pack(fill="x", pady=(px(12), 0))
@@ -1087,7 +1131,7 @@ class App:
         head = tk.Frame(r, bg=T["head"], padx=px(18), pady=px(10))
         head.pack(fill="x")
         tk.Label(head, text="PORTAL HUB", bg=T["head"], fg=T["head_fg"], font=font(20, True)).pack(side="left")
-        tk.Label(head, text="   CORDONA CORPORATIONS  //  portal room assignments", bg=T["head"], fg=T["head_dim"], font=font(10)).pack(side="left", pady=(px(8), 0))
+        tk.Label(head, text="   CORDONA CORPORATIONS  //  Portal Room Assignments", bg=T["head"], fg=T["head_dim"], font=font(10)).pack(side="left", pady=(px(8), 0))
         self.path_label = tk.Label(head, bg=T["head"], fg=T["head_dim"], font=font(9), cursor="hand2")
         self.path_label.pack(side="right", pady=(px(8), 0))
         self.path_label.bind("<Button-1>", lambda e: self.choose_file())
@@ -1098,7 +1142,7 @@ class App:
         tabs = tk.Frame(r, bg=T["bg"], padx=px(16))
         tabs.pack(fill="x", pady=(px(8), 0))
         self.tab_btns = {}
-        for key, text in (("room", "PORTAL ROOM"), ("designer", "PORTAL DESIGNER"), ("exits", "HUB EXITS"), ("worlds", "CUSTOM WORLDS"),
+        for key, text in (("room", "PORTAL HUB"), ("designer", "PORTAL DESIGNER"), ("exits", "M.H.E."), ("worlds", "CUSTOM WORLDS"),
                           ("profiles", "PROFILES")):
             w = tk.Label(tabs, text=text, font=font(10, True), padx=px(14), pady=px(6), cursor="hand2")
             w.pack(side="left")
@@ -1134,7 +1178,7 @@ class App:
         for r, row in enumerate(hd.ROWS):
             lab = tk.Label(board, text=row, bg=T["chassis"], fg=T["dim"], font=font(16, True), width=2)
             lab.grid(row=r, column=0)
-            Tip(lab, {"A": "Top level of the portal room.", "B": "Middle level.", "C": "Bottom level."}[row])
+            Tip(lab, {"A": "Level A", "B": "Level B", "C": "Level C"}[row])
             for col in range(4):
                 slot = f"{row}-{col + 1}"
                 c = tk.Canvas(board, width=px(CARD_W), height=px(148), highlightthickness=0, bg=T["chassis"], cursor="hand2")
@@ -1161,13 +1205,13 @@ class App:
         self.on_btn = tk.Label(top, font=font(9, True), padx=px(8), pady=px(2), cursor="hand2")
         self.on_btn.pack(side="right")
         self.on_btn.bind("<Button-1>", lambda e: self.toggle_slot())
-        Tip(self.on_btn, "Turn on to put a portal in this slot. Slots turned off stay empty.")
+        Tip(self.on_btn, "Power this Portal Pad. When turned off, portal gets disconnected.")
 
         self.locked_note = tk.Label(side, bg=T["panel"], fg=T["dim"], font=font(10), justify="left", anchor="w", wraplength=px(430))
         self.form = tk.Frame(side, bg=T["panel"])
         f = self.form
-        self.section(f, "DESTINATION", "The arrival pad the portal sends players to (its MyTeleporterID). Must match exactly. "
-                                       "Pick a world from the list, or choose Custom Destination at the bottom to type any pad ID (the two DLC areas work only if the DLC is owned).")
+        self.section(f, "DESTINATION", "The destination this Portal Pad sends personnel to (the MyTeleporterID). ID must match destination anteverse exactly. "
+                                       "Choose a known Anteverse, or choose \"Advanced Destination\" if you know of any undocumented Anteverses. Proper clearance needed for Restricted Anteverses.")
         self.dest = Drop(f, self.dest_items, self.pick_dest)
         self.dest.pack(fill="x")
         self.pad_row = tk.Frame(f, bg=T["panel"])
@@ -1175,24 +1219,25 @@ class App:
         self.pad_var = tk.StringVar()
         self.pad = Field(self.pad_row, self.pad_var, on_change=self.pad_typed)
         self.pad.pack(side="left", fill="x", expand=True)
-        self.section(f, "NAME", "Optional label. Only shown in the mod's log; it does not need to match anything in the game.")
+        self.section(f, "PORTAL LABEL", "Optional, name is used for Mod Log in the case of errors")
         self.name_var = tk.StringVar()
         self.name = Field(f, self.name_var, on_change=self.name_typed)
         self.name.pack(fill="x")
-        self.section(f, "PORTAL LOOK", "The base look of the portal (its particle effect). Purely visual.")
+        self.section(f, "PORTAL DESIGN", "How does the portal look? Portal Components for base game portals can be triggered on and off, "
+                                         "or you can design a portal through the Portal Designer.")
         row = tk.Frame(f, bg=T["panel"])
         row.pack(fill="x")
         self.look = Drop(row, self.look_items, self.pick_look)
         self.look.pack(side="left", fill="x", expand=True)
-        self.fx = Btn(row, "EFFECTS", self.open_effects)
+        self.fx = Btn(row, "PORTAL FX", self.open_effects)
         self.fx.pack(side="left", padx=(px(6), 0))
-        Tip(self.fx, "Switch parts of this look on or off (for example the accretion disk of SnowFlurry). Applies to every portal that uses the look.")
-        self.section(f, "PAD LIGHT", "The colour of the pad's own light: a rainbow preset, or ... for any colour. It tints the surroundings and works "
-                                     "with every look. The first box leaves it alone. The number is its brightness: 1.0 = the game's normal brightness, 2.0 = twice as bright, 0.5 = half.")
+        Tip(self.fx, "Enable/Disable portal effect components. Only applicable to \"Base-Game\" portals.")
+        self.section(f, "PAD LIGHT", "The color of the Hub Pad's detail light. Choose from a ROYGBIV swatch or choose your own specific color. "
+                                     "Brightness above 2 could lead to overly bright lights (2 is \"Twice-as-Bright\" or 200% brightness). Can go as low as 10% (0.1)")
         sw = tk.Frame(f, bg=T["panel"])
         sw.pack(fill="x")
         self.swatches = {}
-        for label, hexv in [("Default", "")] + hd.LIGHT_PRESETS:
+        for label, hexv in [("Default Color", "")] + hd.LIGHT_PRESETS:
             w = tk.Label(sw, text="-" if not hexv else "", bg=hexv or T["crt"], fg=T["crt_fg"], width=2, font=font(9), highlightthickness=2, cursor="hand2")
             w.pack(side="left", padx=(0, px(3)))
             w.bind("<Button-1>", lambda e, h=hexv: self.pick_light(h))
@@ -1201,7 +1246,7 @@ class App:
         self.custom_sw = tk.Label(sw, text="...", bg=T["panel"], fg=T["fg"], width=3, font=font(9, True), highlightthickness=2, cursor="hand2")
         self.custom_sw.pack(side="left")
         self.custom_sw.bind("<Button-1>", lambda e: self.pick_custom_light())
-        Tip(self.custom_sw, "Any colour")
+        Tip(self.custom_sw, "Advanced...")
         self.bright = Stepper(sw, 0.1, 20, 0.1, 1, self.bright_set, T["panel"])
         self.bright.pack(side="right")
 
@@ -1209,16 +1254,13 @@ class App:
         head.pack(fill="x", pady=(px(9), px(2)))
         lab = tk.Label(head, text="EXIT MODE", bg=T["panel"], fg=T["dim"], font=font(8, True))
         lab.pack(side="left")
-        Tip(lab, "What the world's own exits do for players of this portal (exits in config.lua). Picking a world sets M.H.E.; "
-                 "a portal with no mode in config.lua shows GAME. Custom worlds always lead back to the hub, so they have no mode.")
+        Tip(lab, "How personnel return to the Portal Hub.")
         self.buff_btn = Btn(head, "", self.toggle_manual_buffs, small=True)
         self.buff_btn.pack(side="right")
-        Tip(self.buff_btn, "manualBuffs, M.H.E. only: the Manual Hub Exit also gives the buffs of the world's true exit. "
-                           "Off by default: it makes the game much easier.")
+        Tip(self.buff_btn, "Allow the M.H.E. to grant exit bonuses that the \"True Exits\" of Anteverses give (if any is given).")
         # CRD-040: shown only for GATE Arch Defense and Some Distant Shore, whose portal sickness the game never lifts
         self.force_btn = Btn(head, "", self.toggle_force_complete, small=True)
-        Tip(self.force_btn, "forceComplete: the hub lifts this world's portal sickness for good in the save (equipment works there). "
-                            "The game never lifts it for this world. Off by default; switch off to undo on the next load.")
+        Tip(self.force_btn, "Allow curing of Portal Sickness for otherwise uncurable worlds. Saved on a per-world basis.")
         self.exit_seg = Segmented(f, hd.EXIT_PICKER, self.pick_exit, T["panel"])
         self.exit_seg.pack(anchor="w")
         for m, w in self.exit_seg.labels.items():
@@ -1235,12 +1277,12 @@ class App:
         main = tk.Frame(page, bg=T["chassis"])
         main.pack(fill="both", expand=True)
         self.d_main = main
-        left = tk.Frame(main, bg=T["chassis"], width=px(230))
+        left = tk.Frame(main, bg=T["chassis"], width=px(250))
         left.pack(side="left", fill="y")
         left.pack_propagate(False)
-        lab = tk.Label(left, text="YOUR DESIGNS", bg=T["chassis"], fg=T["dim"], font=font(8, True), anchor="w")
+        lab = tk.Label(left, text="CUSTOM DESIGN LIST", bg=T["chassis"], fg=T["dim"], font=font(8, True), anchor="w")
         lab.pack(fill="x", pady=(0, px(2)))
-        Tip(lab, "Saved in designs.lua next to config.lua when you click SAVE TO CONFIG. Each one appears in every slot's PORTAL LOOK list.")
+        Tip(lab, "Clicking \"Save Changes\" also saves portal designs to designs.lua")
         host = tk.Frame(left, bg=T["crt"], highlightthickness=1, highlightbackground=T["crt_edge"])
         host.pack(fill="both", expand=True)
         self.d_list = Scrolled(host, T["crt"])
@@ -1248,7 +1290,7 @@ class App:
         grid = tk.Frame(left, bg=T["chassis"])
         grid.pack(fill="x", pady=(px(8), 0))
         self.d_new_btn = Btn(grid, "NEW", self.d_new, primary=True)
-        self.d_dup_btn = Btn(grid, "DUPLICATE", self.d_duplicate)
+        self.d_dup_btn = Btn(grid, "DUPE", self.d_duplicate)
         self.d_ren_btn = Btn(grid, "RENAME", self.d_rename)
         self.d_del_btn = Btn(grid, "DELETE", self.d_delete)
         for i, b in enumerate((self.d_new_btn, self.d_dup_btn, self.d_ren_btn, self.d_del_btn)):
@@ -1266,14 +1308,13 @@ class App:
         self.d_title.pack(fill="x")
         self.d_used = tk.Label(f, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w", justify="left", wraplength=px(FORM_W - 34))
         self.d_used.pack(fill="x")
-        self.section(f, "RING", "The portal: one of our 24 Geo rings (6 shapes x 4 types, from the Portal Hub's content pak) or one of the game's "
-                               "ring materials. The pad's own look is hidden behind it.")
+        self.section(f, "Base", "Choose a base design!")
         self.d_ring = Drop(f, self.d_ring_items, self.d_pick_ring)
         self.d_ring.pack(fill="x")
-        self.section(f, "INTERIOR", "Geo rings only: how the inside looks, from an opaque swirl (Conchoidal) to a clear window (Prismatic).")
+        self.section(f, "Window (if applicable)", "Some portals allow for a window effect (i.e. The Mall's portal effect), this can be chosen here")
         self.d_interior = Drop(f, self.d_interior_items, self.d_pick_interior)
         self.d_interior.pack(fill="x")
-        self.section(f, "SIZE  WIDTH x HEIGHT  (METRES)", "The ring's size as you see it, in metres; it keeps its shape at any size.")
+        self.section(f, "SIZE  WIDTH x HEIGHT  (METRES)", "The size of the portal. Scientist for Scale")
         row = tk.Frame(f, bg=T["panel"])
         row.pack(fill="x")
         self.d_size = []
@@ -1284,13 +1325,12 @@ class App:
             self.d_size.append(st)
         self.d_size_reset_btn = Btn(row, "STARTING SIZE", self.d_size_reset, small=True)
         self.d_size_reset_btn.pack(side="left", padx=(px(10), 0))
-        Tip(self.d_size_reset_btn, "Back to the ring's starting size (a Geo shape's own size; a game ring at its game portal's own width and height).")
-        self.section(f, "COLOUR", "The ring's colour. It is grey until you pick one (the first box). The preview shows the game's own picture of "
-                                  "the ring in grey and in the 7 colour boxes; a custom colour (...) can't be shown in the preview.")
+        Tip(self.d_size_reset_btn, "Reset the size to the default size")
+        self.section(f, "COLOUR", "Color of Portal Base. ROYGBIV gives in-game previews, custom colors do not. Default color is grayscale.")
         sw = tk.Frame(f, bg=T["panel"])
         sw.pack(fill="x")
         self.d_swatches = {}
-        for label, hexv in [("Grey (the default)", "")] + hd.LIGHT_PRESETS:
+        for label, hexv in [("Gray", "")] + hd.LIGHT_PRESETS:
             w = tk.Label(sw, text="", bg=hexv or "#8c8c8c", fg=T["crt_fg"], width=2, font=font(9), highlightthickness=2, cursor="hand2")
             w.pack(side="left", padx=(0, px(3)))
             w.bind("<Button-1>", lambda e, h=hexv: self.d_pick_tint(h))
@@ -1299,22 +1339,22 @@ class App:
         self.d_custom_sw = tk.Label(sw, text="...", bg=T["panel"], fg=T["fg"], width=3, font=font(9, True), highlightthickness=2, cursor="hand2")
         self.d_custom_sw.pack(side="left")
         self.d_custom_sw.bind("<Button-1>", lambda e: self.d_custom_tint())
-        Tip(self.d_custom_sw, "Any colour")
-        self.section(f, "SCENE INSIDE THE RING", "The picture seen through the ring. Only the rings that show a picture take one "
-                                                "(Geo Colloform, Reniform and Prismatic, and most game rings).")
+        Tip(self.d_custom_sw, "Advanced Color Theory")
+        self.section(f, "PORTAL WINDOW SCENE", "What Scene is shown via the Portal's \"window\". Support for custom scenes TBD, "
+                                              "not all portal types support windows/scenes")
         self.d_scene = Drop(f, self.d_scene_items, self.d_pick_scene)
         self.d_scene.pack(fill="x")
-        self.section(f, "HEIGHT ABOVE THE PAD  (CM)", "Where the ring's centre sits. Left on its usual place, the ring stands with its bottom "
-                                                     f"{hd.RING_LIFT_CM} cm above the pad. An MHE takes this height too, unless it has its own.")
+        self.section(f, "HEIGHT ABOVE THE PAD  (CM)", "How high up the center of the portal sits (the \"-\" is the center in the preview). "
+                                                     "Anteverses with M.H.E.'s carry their Hub counterpart's height (this can be desynced if needed)")
         row = tk.Frame(f, bg=T["panel"])
         row.pack(fill="x")
         self.d_height = Stepper(row, 0, 500, 1, 0, self.d_height_set, T["panel"])
         self.d_height.pack(side="left")
-        self.d_height_auto = Btn(row, "USUAL PLACE", self.d_height_reset, small=True)
+        self.d_height_auto = Btn(row, "Reset Portal Delta", self.d_height_reset, small=True)
         self.d_height_auto.pack(side="left", padx=(px(8), 0))
-        Tip(self.d_height_auto, f"Back to the usual place: the ring's bottom {hd.RING_LIFT_CM} cm above the pad, whatever its size.")
-        self.d_height_note = tk.Label(row, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w")
-        self.d_height_note.pack(side="left", padx=(px(8), 0))
+        self.d_height_tip = Tip(self.d_height_auto, "")          # filled per design (d_height_text)
+        self.d_height_note = tk.Label(f, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w")
+        self.d_height_note.pack(fill="x", pady=(px(2), 0))
         row = tk.Frame(f, bg=T["panel"])
         row.pack(fill="x", pady=(px(4), 0))
         self.d_mhe_btn = Btn(row, "", self.d_mhe_toggle, small=True)
@@ -1322,10 +1362,7 @@ class App:
         Tip(self.d_mhe_btn, "The height on this portal's Manual Hub Exit (MHE): the same as the portal, or its own.")
         self.d_mhe = Stepper(row, 0, 500, 1, 0, self.d_mhe_set, T["panel"])
         self.d_mhe.pack(side="left", padx=(px(8), 0))
-        self.d_msg = tk.Label(f, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w", justify="left", wraplength=px(FORM_W - 34))
-        self.d_msg.pack(fill="x", pady=(px(8), 0))
-        self.d_empty = tk.Label(main, text="No saved designs yet.\n\nClick NEW to make one. A design is a look, a ring, colours, sizes and a height "
-                                          "under a name of your own; pick it for any slot in the PORTAL ROOM tab.",
+        self.d_empty = tk.Label(main, text="ERR - No Designs Saved\n\nTo make your custom portal design, click NEW. Try out the different settings!",
                                 bg=T["panel"], fg=T["dim"], font=font(10), justify="left", padx=px(20), pady=px(20), wraplength=px(520),
                                 highlightthickness=1, highlightbackground=T["line"], anchor="nw")
 
@@ -1335,21 +1372,25 @@ class App:
         scale = tk.Frame(right, bg=T["panel"], padx=px(10), pady=px(10), highlightthickness=1, highlightbackground=T["line"], width=px(SCALE_W + 22))
         scale.pack(side="right", fill="y", padx=(px(12), 0))
         scale.pack_propagate(False)
-        self.section(scale, "SCALE PREVIEW", "The portal next to a scientist, both to the same scale. The player's height is "
-                                             + hd.PLAYER_HEIGHT_SOURCE + ".")
+        self.section(scale, "SCALE PREVIEW", "Scale of Portal compared to the average member of GATE Facility personnel. This state-of-the-art preview "
+                                             "will dynamically shift and alter so you can see your changes in realtime!")
         self.d_scale_cv = tk.Canvas(scale, width=px(SCALE_W), height=px(SCALE_H), bg=T["crt"], highlightthickness=1, highlightbackground=T["crt_edge"])
         self.d_scale_cv.pack()
         self.d_scale_txt = tk.Label(scale, bg=T["panel"], fg=T["dim"], font=font(8), anchor="w", justify="left", wraplength=px(SCALE_W))
         self.d_scale_txt.pack(fill="x")
         still = tk.Frame(right, bg=T["panel"], padx=px(12), pady=px(10), highlightthickness=1, highlightbackground=T["line"])
         still.pack(side="left", fill="both", expand=True)
-        self.section(still, "PREVIEW", "The ring as the game draws it, shot in game: grey, or in the colour box you picked, on a black background, "
-                                       "as large as the box allows (it grows with the window). Its size next to the player is in the scale preview.")
+        self.section(still, "Design Preview", "How your new portal will look when deployed! Note that we only support previews of Monochrome and ROYGBIV. "
+                                              "Advanced Portal Color Theory will need to be tested on-site.")
         self.d_still_note = tk.Label(still, bg=T["panel"], fg=T["dim"], font=font(8), anchor="w", justify="left", wraplength=px(STILL_MIN_W))
         self.d_still_note.pack(side="bottom", fill="x", pady=(px(4), 0))
         self.d_still = tk.Canvas(still, width=px(STILL_MIN_W), height=px(STILL_MIN_H), bg="#000000", highlightthickness=1, highlightbackground=T["crt_edge"])
         self.d_still.pack(fill="both", expand=True)
         self.d_still.bind("<Configure>", lambda e: self.d_still_resized())
+        # Windows' own "info" glyph (a circled i) from its icon font
+        self.d_info = tk.Label(still, text="\ue946", font=("Segoe MDL2 Assets", -px(18)), bg="#000000", fg=T["accent"], cursor="question_arrow", bd=0)
+        self.d_info_tip = Tip(self.d_info, "", to_left=True)      # the design's note (d_fill); the icon shows only when there is one
+        still.bind("<Configure>", lambda e: [w.configure(wraplength=max(px(STILL_MIN_W), e.width - px(28))) for w in (self.d_still_note,)])
         self.d_still_size = None
         self.d_images = {}
 
@@ -1360,9 +1401,12 @@ class App:
         lab = tk.Label(box, text="MANUAL HUB EXITS (MHE)", bg=T["panel"], fg=T["dim"], font=font(8, True), anchor="w")
         lab.pack(fill="x")
         Tip(lab, "Spots are recorded in manual_exits.lua next to config.lua (read only here). Switching one off writes mhe = { [pad] = false } into config.lua.")
-        tk.Label(box, text="An MHE is an exit portal placed inside a base-game world that leads back to the hub: to the first hub portal to that "
-                           "world, or with none, to the Failsafe Exit in the portal room. Every recorded MHE is on unless you switch it off here, "
-                           "with or without a hub portal to its world.", bg=T["panel"], fg=T["fg"], font=font(9), anchor="w", justify="left",
+        tk.Label(box, text="An MHE is an exit portal placed inside an Anteverse that leads back to the Portal Hub.\n"
+                           "It can lead to the following:\n"
+                           "The Anteverse's Portal Hub Pad\n"
+                           "The Failsafe Location (Entrance Gate to the Portal Hub)\n\n"
+                           "All currently documented Cascade Facility Anteverses have M.H.E.s scouted by our Portal Exploration Team. These "
+                           "M.H.E.'s can be switched off at the Portal Hub Operator's discretion.", bg=T["panel"], fg=T["fg"], font=font(9), anchor="w", justify="left",
                  wraplength=px(1100)).pack(fill="x", pady=(px(2), px(6)))
         self.mhe_note = tk.Label(box, bg=T["panel"], fg=T["warn"], font=font(9, True), anchor="w", justify="left", wraplength=px(1100))
         host = tk.Frame(box, bg=T["crt"], highlightthickness=1, highlightbackground=T["crt_edge"])
@@ -1448,7 +1492,9 @@ class App:
     # the list on the left, the portal assignments of the selected one on the right. Loading writes config.lua (after the backup offer).
     def build_profiles(self):
         p = self.profiles_page
-        tk.Label(p, text="A profile is a whole portal room setup (a config.lua). Loading one changes config.lua only, never your designs.",
+        tk.Label(p, text="Want to quickly switch between Slot Assignments? Using our Patent-Denied-But-Pending-A-Third-Time Portal Profiling "
+                         "System, Portal Hub personnel can swiftly switch between Hub assignments on the fly! You can also choose between our "
+                         "presets for a quick look at the capabilities of the Hub!",
                  bg=T["chassis"], fg=T["dim"], font=font(10), anchor="w", justify="left", wraplength=px(1200)).pack(fill="x", pady=(0, px(6)))
         main = tk.Frame(p, bg=T["chassis"])
         main.pack(fill="both", expand=True)
@@ -1459,15 +1505,24 @@ class App:
         host.pack(fill="both", expand=True)
         self.profile_list = Scrolled(host, T["crt"])
         self.profile_list.pack(fill="both", expand=True)
-        b = Btn(left, "SAVE AS PROFILE", self.save_as_profile)
+        b = Btn(left, "SAVE PROFILE", self.save_as_profile)
         b.pack(fill="x", pady=(px(8), 0))
-        Tip(b, "Keeps the setup as it is in the editor now (unsaved changes too) as Scripts\\Profiles\\<name>.lua, listed under YOUR PROFILES.")
+        Tip(b, "Save the current assignments as a profile. Carries assignments and designs chosen for each slot")
 
         right = tk.Frame(main, bg=T["panel"], padx=px(14), pady=px(10), highlightthickness=1, highlightbackground=T["line"])
         right.pack(side="left", fill="both", expand=True, padx=(px(12), 0))
-        self.pr_title = tk.Label(right, bg=T["panel"], fg=T["fg"], font=font(14, True), anchor="w")
+        head = tk.Frame(right, bg=T["panel"])
+        head.pack(fill="x")
+        self.pr_load = Btn(head, "LOAD PROFILE", self.load_selected_profile, primary=True)
+        self.pr_load.pack(side="right", anchor="n")
+        Tip(self.pr_load, "Load the chosen profile into your Hub. You will be asked if you wish to save your current slot assignments as a backup.")
+        self.pr_why = tk.Label(head, bg=T["panel"], fg=T["dim"], font=font(8), anchor="e", justify="right", wraplength=px(430))
+        self.pr_why.pack(side="right", anchor="n", padx=(0, px(10)))
+        names = tk.Frame(head, bg=T["panel"])
+        names.pack(side="left", fill="x", expand=True)
+        self.pr_title = tk.Label(names, bg=T["panel"], fg=T["fg"], font=font(14, True), anchor="w")
         self.pr_title.pack(fill="x")
-        self.pr_kind = tk.Label(right, bg=T["panel"], fg=T["dim"], font=font(8, True), anchor="w")
+        self.pr_kind = tk.Label(names, bg=T["panel"], fg=T["dim"], font=font(8, True), anchor="w")
         self.pr_kind.pack(fill="x")
         self.pr_about = tk.Label(right, bg=T["panel"], fg=T["fg"], font=font(9), anchor="w", justify="left", wraplength=px(900))
         self.pr_about.pack(fill="x", pady=(px(2), px(6)))
@@ -1493,18 +1548,10 @@ class App:
         self.pr_notes.pack(fill="x", pady=(px(4), 0))
         self.pr_warn = tk.Label(right, bg=T["panel"], fg=T["warn"], font=font(9, True), anchor="w", justify="left", wraplength=px(800))
         self.pr_warn.pack(fill="x", pady=(px(4), 0))
-        row = tk.Frame(right, bg=T["panel"])
-        row.pack(fill="x", side="bottom", pady=(px(4), 0))
-        self.pr_load = Btn(row, "LOAD INTO CONFIG.LUA", self.load_selected_profile, primary=True)
-        self.pr_load.pack(side="left")
-        Tip(self.pr_load, "Writes this profile into config.lua. If your config.lua holds a setup of your own, it offers a backup first "
-                          "(Scripts\\Backups\\). Restart the game to apply.")
-        self.pr_why = tk.Label(row, bg=T["panel"], fg=T["dim"], font=font(9), anchor="w", justify="left", wraplength=px(600))
-        self.pr_why.pack(side="left", padx=(px(10), 0))
 
     def all_profiles(self):
         """(section title, [Profile]) in the tab's order."""
-        return [("QUICK PRESETS", pf.quick_presets()), ("YOUR PROFILES", pf.saved_profiles(self.path)), ("BACKUPS", pf.backups(self.path))]
+        return [("QUICK PRESETS", pf.quick_presets()), ("CUSTOM PROFILES", pf.saved_profiles(self.path)), ("BACKUPS", pf.backups(self.path))]
 
     def selected_profile(self):
         allp = [x for _, items in self.all_profiles() for x in items]
@@ -1518,8 +1565,8 @@ class App:
             child.destroy()
         sel = self.selected_profile()
         self.profile_sel = sel.path if sel else None
-        empty = {"YOUR PROFILES": "None yet. SAVE AS PROFILE keeps the current setup.",
-                 "BACKUPS": "None yet. Loading a profile over a setup of your own offers one.", "QUICK PRESETS": "The presets are missing."}
+        empty = {"CUSTOM PROFILES": "No Custom Profiles found... yet",
+                 "BACKUPS": "No Profile Backups found... yet", "QUICK PRESETS": "ERR - Presets missing! :["}
         for title, items in self.all_profiles():
             head = tk.Label(host, text=title, bg=T["crt"], fg=T["crt_dim"], font=font(8, True), anchor="w", padx=px(8), pady=px(4))
             head.pack(fill="x", pady=(px(4), 0))
@@ -1538,7 +1585,7 @@ class App:
                 a.pack(fill="x")
                 widgets = [r, a]
                 if x.needs and pf.missing_paks(x, self.path):
-                    b = tk.Label(r, text="needs the Custom World Demo", bg=bg, fg=T["on_accent"] if hot else T["warn"], font=font(8), anchor="w")
+                    b = tk.Label(r, text="REQ. CUSTOM WORLD DEMO", bg=bg, fg=T["on_accent"] if hot else T["warn"], font=font(8), anchor="w")
                     b.pack(fill="x")
                     widgets.append(b)
                 for w in widgets:
@@ -1553,21 +1600,31 @@ class App:
     def profile_block(self, x):
         """Why the selected profile can't be loaded now ('' = it can)."""
         if x is None:
-            return "Nothing to load."
+            return "ERR - DATA_NOT_READABLE"
         blocked = self.save_blocked()
         if blocked:
             return blocked
         miss = pf.missing_paks(x, self.path)
         if miss:
-            return ("Needs the P.H.A.T. Custom World Demo download (World A-D): %d of its %d files are not in Content\\Paks\\~mods. "
-                    "Install it first." % (len(miss), len(x.needs)))
+            return ("ERR - Custom World Demo not downloaded/properly installed.\n"
+                    "%d of %d files not found! Please ensure they are installed to Content\\Paks\\~mods" % (len(miss), len(x.needs)))
         return ""
 
+    def profile_kind(self, x):
+        """The small line under the profile's title: a preset's maker, your profile's name, or a backup's date (from its file name)."""
+        if x is None:
+            return ""
+        if x.kind == "quick":
+            return "QUICK PRESET // Cordona Corporations"
+        if x.kind == "profile":
+            return x.title                      # "// Dr. {author}" comes with its own card
+        m = re.search(r"(\d{4}-\d{2}-\d{2})-\d{4}(-\d+)?\.lua$", x.path)
+        return f"BACKUP // {m.group(1) if m else os.path.basename(x.path)}"
+
     def draw_profile_preview(self, x):
-        kinds = {"quick": "QUICK PRESET  //  by the author", "profile": "YOUR PROFILE  //  Scripts\\Profiles\\", "backup": "BACKUP  //  Scripts\\Backups\\"}
         cfg, problem = pf.summary(x.path) if x else (None, "")
-        self.pr_title.configure(text=x.title if x else "No profiles")
-        self.pr_kind.configure(text=(kinds[x.kind] + ("" if x.kind == "quick" else os.path.basename(x.path))) if x else "")
+        self.pr_title.configure(text=x.title if x else "ERR - No Profiles Found")
+        self.pr_kind.configure(text=self.profile_kind(x))
         self.pr_about.configure(text=(x.about if x and x.about else ""))
         notes, warn = [], []
         for slot, (cell, labs) in self.pr_cells.items():
@@ -1577,10 +1634,10 @@ class App:
             bg = T["slot_off"] if locked or not on else T["crt"]
             cell.configure(bg=bg)
             if locked:
-                texts = (slot, hd.LOCKED_SLOTS[slot][0], "the game's own portal")
+                texts = (slot, hd.LOCKED_SLOTS[slot][0], "Home Portal" if slot == "B-3" else "[REDACTED]")
                 cols = (T["crt_dim"],) * 3
             elif not on:
-                texts = (slot, "empty", "")
+                texts = (slot, "null", "")
                 cols = (T["crt_dim"],) * 3
             else:
                 dest = p.destination.strip()
@@ -1588,23 +1645,23 @@ class App:
                 custom = any(w.id == dest for w in cfg.worlds)
                 look = self.look_label(p.design) if p.design else "Default"
                 if p.design and not p.design.startswith("/") and self.designs.get(p.design) is None:
-                    warn.append(f"{slot} uses the design \"{p.design}\", which is not in your designs.lua: the hub draws the plain look.")
+                    warn.append(f"ERR - Design {p.design} in {slot} is not documented, defaulting to default Portal Design!")
                 mode = "custom world" if custom else hd.EXIT_LABEL.get(p.exits or hd.DEFAULT_EXIT_MODE, p.exits or "")
-                texts = (slot, world, look.split("   (")[0] + "  //  exit: " + mode)
+                texts = (slot, world, f"Design: {look.split('   (')[0]}\nExit Mode: {mode}")
                 cols = (T["crt_dim"], T["crt_fg"], T["crt_dim"])
             for w, s, c in zip(labs, texts, cols):
                 w.configure(text=s, bg=bg, fg=c)
         if cfg is not None:
-            n = sum(1 for p in cfg.portals.values() if p.enabled and p.destination.strip())
-            notes.append(f"{n} portal(s)" + (f", {len(cfg.worlds)} custom world(s)" if cfg.worlds else ""))
-            if cfg.mhe_off:
-                notes.append(f"{len(cfg.mhe_off)} Manual Hub Exit(s) switched off")
-            if any(p.force_complete for p in cfg.portals.values() if p.enabled):
-                notes.append("forced completion on for a portal")
+            used = [p for p in cfg.portals.values() if p.enabled and p.destination.strip()]
+            own = {w.id for w in cfg.worlds}
+            notes.append(f"Slots Used: {len(used)} / {len(hd.SLOT_IDS) - len(hd.LOCKED_SLOTS)}")
+            notes.append(f"Custom Worlds: {sum(p.destination.strip() in own for p in used)} / {len(self.cfg.worlds)}")
+            notes.append(f"M.H.E.'s Disabled: {len(cfg.mhe_off)} / {len(self.mhe_spots)}")
+            notes.append(f"Curing Portal Sickness?: {'yes' if any(p.force_complete for p in used) else 'no'}")
         elif x is not None:
-            warn.append("This file can't be read as a Portal Hub config: " + problem)
-        why = self.profile_block(x) if cfg is not None else "It can't be read."
-        self.pr_notes.configure(text="  //  ".join(notes))
+            warn.append(f"ERR - Chosen config file unable to be read (Reason: {problem})")
+        why = self.profile_block(x) if cfg is not None else "ERR - DATA_NOT_READABLE"
+        self.pr_notes.configure(text="\n".join(notes))
         self.pr_warn.configure(text="\n".join(warn))
         self.pr_load.set_enabled(not why)
         self.pr_why.configure(text=why, fg=T["warn"] if why else T["dim"])
@@ -1616,7 +1673,7 @@ class App:
             return
         self.commit_focus()
         if self.is_dirty() and not ask(self.root, "Load profile", f"Drop your unsaved changes here and load {x.title}?",
-                                       [("DROP AND GO ON", 1), ("CANCEL", 0)]):
+                                       [("LOAD ANYWAYS", 1), ("CANCEL", 0)]):
             return
         need = pf.needs_backup(self.path)
         if need:
@@ -1669,9 +1726,9 @@ class App:
         foot.pack(fill="x")
         row = tk.Frame(foot, bg=T["bg"])
         row.pack(fill="x")
-        lab = tk.Label(row, text="PORTAL HUM", bg=T["bg"], fg=T["fg"], font=font(9, True))
+        lab = tk.Label(row, text="PORTAL ACOUSTICS", bg=T["bg"], fg=T["fg"], font=font(9, True))
         lab.pack(side="left", padx=(0, px(6)))
-        Tip(lab, "The looping hum of the portals in the portal room.")
+        Tip(lab, "Ambient Portal Hum")
         self.hum_seg = Segmented(row, (("DYNAMIC", "dynamic"), ("MANUAL", "manual"), ("GAME DEFAULT", "default")), self.set_hum_mode, T["bg"])
         self.hum_seg.pack(side="left")
         self.hum_step = Stepper(row, 0, 100, 1, 0, self.hum_changed, T["bg"])
@@ -1680,7 +1737,7 @@ class App:
         self.hum_unit.pack(side="left", padx=(px(4), 0))
         self.hum_hint = tk.Label(row, bg=T["bg"], fg=T["fg"], font=font(8), anchor="w", justify="left")
         self.hum_hint.pack(side="left", padx=(px(10), 0))
-        self.save_btn = Btn(row, "SAVE TO CONFIG", self.save, primary=True)
+        self.save_btn = Btn(row, "SAVE CHANGES", self.save, primary=True)
         self.save_btn.pack(side="right")
         b = Btn(row, "OPEN FOLDER", self.open_folder)
         b.pack(side="right", padx=px(6))
@@ -1731,13 +1788,13 @@ class App:
                 c.create_image(W / 2, px(66), image=self.images["no-symbol"])
             c.create_rectangle(px(10), px(104), W - px(10), px(138), fill=T["slot_off"], outline="")
             c.create_text(W / 2, px(113), text=hd.LOCKED_SLOTS[slot][0], fill=T["dim"], font=font(10, True))
-            c.create_text(W / 2, px(128), text="GAME PORTAL", fill=T["dim"], font=font(8))
+            c.create_text(W / 2, px(128), text="HOME PORTAL", fill=T["dim"], font=font(8))
             return
         p = self.portal(slot)
         if p is None:
             c.create_rectangle(1, 1, W - 2, H - 2, fill=T["slot_off"], outline=T["accent"] if selected else T["line"], dash=() if selected else (4, 4), width=3 if selected else 1)
             c.create_text(px(14), px(19), text=slot, anchor="w", fill=T["dim"], font=font(13, True))
-            c.create_text(W / 2, px(84), text="+ assign", fill=T["dim"], font=font(10))
+            c.create_text(W / 2, px(84), text="dest_null", fill=T["dim"], font=font(10))
             return
         c.create_rectangle(0, 0, W - 1, H - 1, fill=T["card"], outline="")
         for y in range(px(3), H - 1, px(3)):               # CRT scan lines
@@ -1758,11 +1815,11 @@ class App:
             words = re.sub(r"^The ", "", p.name or self.world_title(p.destination) or "?").split()
             code = (words[0][0] + words[1][0] if len(words) > 1 else words[0][:2]).upper() if words else "?"
             c.create_text(x, y, text=code, fill=tint, font=font(13, True))
-        name = p.name or self.world_title(p.destination) or "no destination"
+        name = p.name or self.world_title(p.destination) or "ERR - No Dest!"
         room = W - px(12)
         shown, size = fit_text(c, name, room, 10, True)
         c.create_text(W / 2, px(116), text=shown, fill=T["crt_fg"], font=font(size, True))
-        shown, size = fit_text(c, p.destination or "pick a world", room, 8, False)
+        shown, size = fit_text(c, p.destination or "please assign world", room, 8, False)
         c.create_text(W / 2, px(132), text=shown, fill=T["crt_dim"], font=font(size))
 
     def card_tint(self, value):
@@ -1799,8 +1856,10 @@ class App:
         self.locked_note.pack_forget()
         self.form.pack_forget()
         if locked:
-            self.on_btn.configure(text=" LOCKED ", bg=T["panel"], fg=T["dim"])
-            self.locked_note.configure(text=f"Game portal: {locked[0]}\nDestination: {locked[1]}\n\nFixed by the game, so this slot can't be changed.")
+            self.on_btn.configure(text=" ACCESS DENIED ", bg=T["panel"], fg=T["dim"])
+            pad_id = locked[1] if slot == "B-3" else "REDACTED"    # only the Cabin's shows: it isn't a DLC world (LuciDin, 29 Nov)
+            self.locked_note.configure(text=f"Anteverse Designation: {locked[0]}\nInternal Database ID: {pad_id}\n\n"
+                                            "INSUFFICIENT CLEARANCE TO ASSIGN PORTAL SLOT")
             self.locked_note.pack(fill="x", pady=(px(14), 0))
             self.guard = False
             return
@@ -1832,11 +1891,11 @@ class App:
         elif custom_world:
             self.dest.show(f"{d}   custom world", d)
         elif d or getattr(p, "typing", False):
-            self.dest.show("Custom Destination", "__custom__")
+            self.dest.show("Advanced Destination", "__custom__")
             self.pad_var.set(d)
             self.pad_row.pack(fill="x", pady=(px(4), 0), after=self.dest)
         else:
-            self.dest.show("Pick a world", None)
+            self.dest.show("Choose Anteverse", None)
         bad = self.portal(p.slot) is not None and bool(self.dest_problem(p))
         self.dest.set_bad(bad)
         self.pad.set_bad(bad)
@@ -1847,19 +1906,19 @@ class App:
 
     def look_label(self, value):
         if self.is_saved_design(value):
-            return value + "   (your design)"
+            return value
         if value and not value.startswith("/"):
-            return value + "   (design not in designs.lua)"
+            return value + "   (ERR - design not found!)"
         return next((l for l, path in hd.DESIGNS if path == value), "Custom: " + value)
 
     def show_look(self, p):
         self.look.show(self.look_label(p.design), p.design)
         self.look.set_bad(self.portal(p.slot) is not None and bool(p.design) and not p.design.startswith("/") and not self.is_saved_design(p.design))
         if self.is_saved_design(p.design):
-            self.fx.configure(text="IN DESIGNER")
+            self.fx.configure(text="GOTO DESIGNER")
             return
         n = len(self.cfg.hide.get(p.design, []))
-        self.fx.configure(text=f"EFFECTS ({n} OFF)" if n else "EFFECTS")
+        self.fx.configure(text=f"PORTAL FX ({n} OFF)" if n else "PORTAL FX")
 
     def show_light(self, p):
         hexv = p.light_hex.upper()
@@ -1903,10 +1962,10 @@ class App:
             items.append((world, pid, pid))
         mine = [w.id for w in self.cfg.worlds if w.id]
         if mine:
-            items.append(("Your worlds", None, None))
+            items.append(("Other Worlds", None, None))
             items += [(w, "custom world", w) for w in mine]
         items.append(("Custom", None, None))
-        items.append(("Custom Destination", "type the pad ID of your own world", "__custom__"))
+        items.append(("Advanced Destination", "enter the world's Pad ID", "__custom__"))
         return items
 
     def pick_dest(self, value):
@@ -1957,19 +2016,28 @@ class App:
             self.active().name = self.name_var.get()
             self.changed(self.sel)
 
+    def design_family(self, name):
+        """The note beside a saved design in the look list, by its ring (LuciDin, 29 Nov): the Designer's own grouping."""
+        r = hd.parse_ring(self.designs.get(name).ring)
+        if r is None:
+            return "design"
+        if r[0] == "geo":
+            return "Geo"
+        return "Special" if r[1] in hd.SPECIAL_TYPES else "Cascade"
+
     def look_items(self):
         """The game's looks, then the saved designs (CRD-044). A design picked here is written as design = "Name"."""
-        items = [("Game looks", None, None)] + [(label, None, path) for label, path in hd.DESIGNS]
+        items = [("Cascade Designs", None, None)] + [(label, None, path) for label, path in hd.DESIGNS]
         p = self.active()
         if p and p.design.startswith("/") and not any(path == p.design for _, path in hd.DESIGNS):
             items.append(("Custom: " + p.design, None, p.design))       # a path from a hand-edited config: keep it
         names = self.designs.names()
-        items.append(("Your designs", None, None))
-        items += [(n, "design", n) for n in names]
+        items.append(("Custom Designs", None, None))
+        items += [(n, self.design_family(n), n) for n in names]
         if p and p.design and not p.design.startswith("/") and p.design not in names:
-            items.append((p.design, "not in designs.lua", p.design))    # a name from a hand-edited config: keep it
+            items.append((p.design, "ERR - design not found in designs.lua", p.design))    # a name from a hand-edited config: keep it
         if not names:
-            items.append(("Make one in the PORTAL DESIGNER tab", None, "__designer__"))
+            items.append(("Create a design in the PORTAL DESIGNER", None, "__designer__"))
         return items
 
     def pick_look(self, path):
@@ -1990,7 +2058,7 @@ class App:
             return
         label = next((l for l, path in hd.DESIGNS if path == p.design), p.design)
         if not hd.DESIGN_PARTS.get(hd.design_name(p.design)):
-            ask(self.root, "Effects", "No named parts were found for this look.", [("OK", 1)])
+            ask(self.root, "Effects", "No FX found for this portal", [("OK", 1)])
             return
         if EffectsDialog(self.root, self, p.design, label).present():
             self.changed(p.slot, inspector=True)
@@ -2006,7 +2074,7 @@ class App:
         p = self.active()
         if not p:
             return
-        _, hexv = colorchooser.askcolor(color=p.light_hex or None, parent=self.root, title="Pad light colour")
+        _, hexv = colorchooser.askcolor(color=p.light_hex or None, parent=self.root, title="Advanced Color Theory")
         if hexv:
             self.pick_light(hexv.upper())
 
@@ -2029,17 +2097,17 @@ class App:
         self.buff_btn.set_enabled(manual)
         warn = False
         if not p:
-            text = "Turn the slot on first."
+            text = "ERR - Slot is currently OFF"
         elif custom:
-            text = "A custom world always leads back to the hub through its arrival pad, so it has no exit mode."
+            text = "Undocumented Anteverses lead back to the Hub. Custom Cascade Facility exits for undocumented Anteverses are not available at this time."
         elif not dest:
-            text = "Pick a world first."
+            text = "ERR - Destination Needed"
         elif not p.exits:
             text = hd.EXIT_MODE_HELP[hd.DEFAULT_EXIT_MODE]
         else:
             text = hd.EXIT_MODE_HELP[p.exits]
             if manual and dest and dest not in self.mhe_spots:
-                text += f"\nNo MHE is recorded for {self.world_title(dest)} yet (manual_exits.lua), so the hub uses GAME for this portal."
+                text += f"\nERR - No M.H.E. found for {self.world_title(dest)} yet (manual_exits.lua). GAME Exit Method will be used."
                 warn = True
         self.exit_note.configure(text=text, fg=T["warn"] if warn else T["dim"])
         self.show_force(p)
@@ -2050,7 +2118,7 @@ class App:
 
     def show_force(self, p):
         if self.force_shown(p):
-            self.force_btn.configure(text="FORCE COMPLETE ON" if p.force_complete else "FORCE COMPLETE OFF")
+            self.force_btn.configure(text="Cure Portal Sickness ON" if p.force_complete else "Cure Portal Sickness OFF")
             if not self.force_btn.winfo_manager():
                 self.force_btn.pack(side="right", padx=(0, px(6)))      # packed after BUFFS: sits to its left
             if not self.force_note.winfo_manager():
@@ -2133,7 +2201,7 @@ class App:
             txt = tk.Frame(row, bg=bg)
             txt.pack(side="left", fill="x", expand=True)
             users = self.d_users(name)
-            sub = ("kept as written" if d.raw else hd.ring_label(d.ring)) + (f"  |  {', '.join(users)}" if users else "")
+            sub = ("ERR - Insufficient Clearance to edit" if d.raw else hd.ring_label(d.ring)) + (f"  |  {', '.join(users)}" if users else "")
             a = tk.Label(txt, text=name, bg=bg, fg=T["on_accent"] if hot else T["crt_fg"], font=font(10), anchor="w")
             b = tk.Label(txt, text=sub, bg=bg, fg=T["on_accent"] if hot else T["crt_dim"], font=font(8), anchor="w")
             a.pack(fill="x")
@@ -2149,7 +2217,7 @@ class App:
         known = hd.parse_ring(d.ring) is not None
         self.d_title.configure(text=d.name)
         users = self.d_users(d.name)
-        self.d_used.configure(text=("Used by " + ", ".join(users) + "." if users else "Not used by any slot yet: pick it in a slot's PORTAL LOOK list.")
+        self.d_used.configure(text=("Used by " + ", ".join(users) + "." if users else "No slot uses this design yet!")
                               + (f"  Also in designs.lua, kept as written: {', '.join(d.extras)}." if d.extras else ""))
         r = hd.parse_ring(d.ring)
         geo = bool(r) and r[0] == "geo"
@@ -2179,34 +2247,41 @@ class App:
         else:
             self.d_custom_sw.configure(bg=T["panel"], fg=T["fg"] if on else T["line"], highlightbackground=T["line"])
         takes = hd.ring_takes_scene(d.ring)
-        self.d_scene.show(hd.SCENE_LABELS.get(d.scene, d.scene) if d.scene else ("The ring's own scene" if takes else "This ring shows no scene"), d.scene)
+        self.d_scene.show(hd.SCENE_LABELS.get(d.scene, d.scene) if d.scene else ("The ring's own scene" if takes else "ERR - No Window available for chosen options"), d.scene)
         self.d_scene.set_enabled(on and takes)
         h = pv.design_height(d) if known else hd.RING_LIFT_CM + 50
         self.d_height.set(h)
         self.d_height.set_enabled(on and known)
         self.d_height_auto.set_enabled(on and d.height is not None)
-        usual = (f"as the game {hd.TYPE_LABELS[d.ring]}" if d.ring in hd.TYPE_HEIGHT_OF        # short: the form column is narrow
-                 else f"bottom {hd.RING_LIFT_CM} cm up")
-        self.d_height_note.configure(text="set for this design" if d.height is not None else usual)
+        self.d_height_text(d)
         self.d_mhe_btn.configure(text="MHE: OWN HEIGHT" if d.mhe_height is not None else "MHE: SAME HEIGHT")
         self.d_mhe_btn.set_enabled(on and known)
         self.d_mhe.set(d.mhe_height if d.mhe_height is not None else h)
         self.d_mhe.set_enabled(on and d.mhe_height is not None)
         notes = []
         if d.raw:
-            notes.append("This design holds a value the editor can't read, so it is kept exactly as written (rename and delete still work). Edit it in designs.lua.")
+            notes.append("ERR - The P.H.C.T. is unable to parse the data on this design. Manual editing required in designs.lua!")
         if not known:
-            notes.append("This ring isn't one the hub draws, so its portals keep the default look. Pick a ring.")
+            notes.append("ERR - Undocumented Portal Base")
         elif hd.parse_ring(d.ring)[0] == "geo":
-            notes.append("Geo rings come from the Portal Hub's content pak (PortalHubLooks_P in Content\\Paks\\~mods). Without it, the portal keeps its default look.")
+            notes.append("Geo Portals were created by Cordona Corp's Perforation Research Team and subsequently named by the Geology Department. "
+                         "To use our patented Portal Designs, ensure that the PortalHubLooks_P module is installed in the correct Paks folder "
+                         "(default is Content\\Paks\\~mods).")
         elif d.ring == "Rift":
-            notes.append("Rift: white until you pick a colour. The colour is on the crack, which comes from the Portal Hub's content pak "
-                         "(PortalHubLooks_P); without it the game's own crack shows, uncoloured. Its distortion, smoke and sparks are the "
-                         "game's own and keep their size and colours; SIZE changes the crack.")
-        elif d.ring in hd.UNTINTED:
-            notes.append(f"{hd.TYPE_LABELS[d.ring]}: {hd.UNTINTED[d.ring].lower()} until you pick a colour."
-                         + (" It is round: its width is its size." if d.ring in hd.TYPE_SPHERES else ""))
-        self.d_msg.configure(text="  ".join(notes), fg=T["warn"] if d.raw or not known else T["dim"])
+            notes.append("Due to the instability of Rifts, we at Cordona Corp decided to make our own unstable crack in space and time, NOW WITH "
+                         "COLOR! Unfortunately, only the actual crack itself carries our patented Portal Color Theory, the rest of the smoke and "
+                         "sparks remain out of our reach (so far).")
+        elif d.ring in hd.TYPE_NOTES:
+            notes.append(hd.TYPE_NOTES[d.ring])
+            if d.ring in hd.TYPE_SPHERES:
+                notes.append("Width and Height will remain linked for this type")
+        self.d_info_tip.hide()
+        self.d_info_tip.text = "\n".join(notes)
+        if notes:
+            self.d_info.place(in_=self.d_still, relx=1.0, x=-px(6), y=px(6), anchor="ne")
+            self.d_info.lift()
+        else:
+            self.d_info.place_forget()
         self.guard = False
 
     def d_pick(self, name):
@@ -2222,9 +2297,20 @@ class App:
                 self.draw_card(s)
             if refill:
                 self.d_fill(d)
+            self.d_height_text(d)
         self.d_rows()
         self.d_draw()
         self.update_state()
+
+    def d_height_text(self, d):
+        """The Portal Delta (cm from the pad to the portal's bottom; LuciDin, 30 Nov): the note shows the design's current one, the
+        reset button's tooltip the one its base starts with."""
+        half = pv.ring_dims(d)[1] * 50 if hd.parse_ring(d.ring) is not None else 50
+        usual = pv.design_height(dataclasses.replace(d, height=None))
+        now = d.height if d.height is not None else usual
+        self.d_height_note.configure(text=f"Portal Delta: {round(now - half)} cm")
+        self.d_height_tip.text = ("Difference between the top of the portal pad and the bottom of the portal, changes based on chosen "
+                                  f"portal base (For this portal: {round(usual - half)} cm)")
 
     def d_unique(self, base):
         taken = {n.lower() for n in self.designs.names()}
@@ -2303,7 +2389,6 @@ class App:
             return
         d.height = v
         self.d_height_auto.set_enabled(True)
-        self.d_height_note.configure(text="set for this design")
         if d.mhe_height is None:
             self.guard = True
             self.d_mhe.set(v)
@@ -2334,7 +2419,7 @@ class App:
     def d_ring_items(self):
         """The RING list (LuciDin, 16 Nov): the game's portals, then the Geo series (one entry per shape; INTERIOR picks its type), then
         Special. A Geo entry's value is "Geo:<Shape>"."""
-        items = [("The game's portals", None, None)]
+        items = [("Cascade", None, None)]
         items += [(label, "%g x %g m" % hd.ring_size(name), name) for name, label, _, _ in hd.GAME_RINGS]
         items += [(hd.TYPE_LABELS[n], "%g x %g m" % hd.TYPE_SIZE[n], n) for n in hd.GAME_PORTAL_TYPES]
         items.append(("Geo", None, None))
@@ -2400,7 +2485,7 @@ class App:
         d = self.design()
         if d is None or d.raw:
             return
-        _, hexv = colorchooser.askcolor(color=d.tint_hex or None, parent=self.root, title="Ring colour")
+        _, hexv = colorchooser.askcolor(color=d.tint_hex or None, parent=self.root, title="Base Color")
         if hexv:
             self.d_pick_tint(hexv)
 
@@ -2468,28 +2553,29 @@ class App:
             c.create_image(W / 2, H / 2, image=img)
             colour = hd.preset_name(d.tint_hex)
             if what == "custom":
-                note = os.path.basename(path) + "  " + hd.CUSTOM_COLOUR_NOTE
+                note = f"{os.path.basename(path)}, {hd.CUSTOM_COLOUR_NOTE}"
             elif what == "preset" and os.path.basename(path) == names[0]:
-                note = os.path.basename(path) + f"  (shot in game in {colour})"
+                note = f"{os.path.basename(path)}, {colour}"
             elif what == "preset":
-                note = os.path.basename(path) + f"  (grey: no in-game picture in {colour} in the previews folder yet)"
+                note = f"{os.path.basename(path)}, ERR - No Documented colors for this portal type!"
             else:
-                note = os.path.basename(path) + "  (grey: the default)"
+                note = f"{os.path.basename(path)}, Monochrome"
             self.d_still_note.configure(text=note)
             return
         tint = self.card_tint(d.name)
         r, cy = px(40), H / 2 - px(8)
         c.create_oval(W / 2 - r * 0.7, cy - r, W / 2 + r * 0.7, cy + r, outline=tint, width=3)
         c.create_oval(W / 2 - r * 0.55, cy - r * 0.85, W / 2 + r * 0.55, cy + r * 0.85, outline=tint, dash=(3, 3))
-        c.create_text(W / 2, H - px(10), text="NO STILL YET", fill=T["crt_dim"], font=font(9, True))
+        c.create_text(W / 2, H - px(10), text="ERR - No visual record of this portal type exists", fill=T["crt_dim"], font=font(9, True))
         names = self.preview_names(d)
-        self.d_still_note.configure(text=("Looked for " + " or ".join(names) + " in the previews folder." if names else "Pick a ring first."))
+        self.d_still_note.configure(text=("SUBERR - Search for " + " or ".join(names) + " in previews folder yielded no results" if names
+                                              else "Choose a Portal Base Design"))
 
     def draw_scale(self, d):
         c = self.d_scale_cv
         c.delete("all")
         if hd.parse_ring(d.ring) is None:
-            self.d_scale_txt.configure(text="Pick a ring to see its size next to the player.")
+            self.d_scale_txt.configure(text="ERR - No Portal Base loaded")
             return
         W, H = px(SCALE_W), px(SCALE_H)
         ext = pv.extent(d)
@@ -2522,10 +2608,11 @@ class App:
             c.create_image(feet, lay.floor, image=self.d_images[key], anchor="s", tags="player")
         else:
             draw_scientist(c, feet, top, ph, T["crt_hi"], T["crt_fg"])
-        c.create_text(px(6), px(6), text=f"player {hd.PLAYER_HEIGHT_CM / 100:.2f} m", anchor="nw", fill=T["crt_fg"], font=font(8))
-        c.create_text(px(6), px(21), text=f"ring {ext.width:.2f} x {ext.height:.2f} m", anchor="nw", fill=tint, font=font(8))   # under it: the column is narrow (CRD-048)
-        self.d_scale_txt.configure(text=f"{ext.what}, centre {ext.centre:.2f} m above the pad; {pv.ratio_text(ext, hd.PLAYER_HEIGHT_CM)}. "
-                                   f"Player: the game's own capsule, {hd.PLAYER_HEIGHT_CM / 100:.2f} m.")
+        c.create_text(px(6), px(6), text=f"Employee {hd.PLAYER_HEIGHT_CM / 100:.2f} m", anchor="nw", fill=T["crt_fg"], font=font(8))
+        c.create_text(px(6), px(21), text=f"Portal {ext.width:.2f} x {ext.height:.2f} m", anchor="nw", fill=tint, font=font(8))   # under it: the column is narrow (CRD-048)
+        self.d_scale_txt.configure(text=f"-=Portal Specs=-\nPortal Base: {'Geo ' if d.ring and hd.parse_ring(d.ring)[0] == 'geo' else ''}{hd.ring_label(d.ring).split(': ', 1)[-1]}\n"
+                                        f"Portal Height (Center): {round(ext.centre * 100)} cm\nPortal Delta: {round(ext.bottom * 100)} cm\n\n"
+                                        "NOTE: The Portal Pad is represented by the thin rectangle at the bottom of the preview area")
 
     # ------------- hub exits tab
     def mhe_rows(self):
@@ -2541,19 +2628,19 @@ class App:
     def mhe_status(self, pad):
         """What the MHE of a world does now, in words."""
         if pad not in self.mhe_spots:
-            return "no MHE recorded yet"
+            return "ERR - M.H.E. not found!"
         if pad in self.cfg.mhe_off:
-            return "switched off"
+            return "M.H.E. OFF"
         portals = [self.portal(s) for s in hd.SLOT_IDS if self.portal(s) and self.portal(s).destination.strip() == pad]
         manual = [q.slot for q in portals if q.exits == "manual"]
         others = [q.slot for q in portals if q.exits != "manual"]
         if manual:
-            return f"used by the M.H.E. portal in {manual[0]}"
+            return f"M.H.E. connects to {manual[0]}"
         if others:
-            return f"leads to hub portal {others[0]}"
+            return f"Connects to {others[0]}"
         if hd.home_title(pad):
-            return "leads to its home's own portal"
-        return "leads to the Failsafe Exit (no hub portal to this world)"
+            return "Connects to Home World"
+        return "ERR - No Hub Connection, using Failsafe Exit"
 
     def toggle_mhe(self, pad):
         if not self.cfg.mhe_editable:
@@ -2594,7 +2681,8 @@ class App:
             sw.pack(side="left", padx=(0, px(10)))
             name = tk.Label(row, text=title, bg=T["crt"], fg=T["crt_fg"] if recorded else T["crt_dim"], font=font(10), anchor="w", width=28)
             name.pack(side="left")
-            tk.Label(row, text=pad, bg=T["crt"], fg=T["crt_dim"], font=font(9), anchor="w", width=24).pack(side="left")
+            shown_id = "REDACTED" if hd.is_dlc(pad) else pad    # Stone Garden's and Torii's IDs stay hidden (LuciDin, 30 Nov)
+            tk.Label(row, text=shown_id, bg=T["crt"], fg=T["crt_dim"], font=font(9), anchor="w", width=24).pack(side="left")
             status = self.mhe_status(pad)
             col = T["crt_good"] if recorded and not off else T["crt_dim"]
             tk.Label(row, text=status, bg=T["crt"], fg=col, font=font(9), anchor="w").pack(side="left", fill="x", expand=True)
@@ -2782,9 +2870,9 @@ class App:
             self.hum_step.pack(side="left", padx=(px(10), 0), after=self.hum_seg)
             self.hum_unit.pack(side="left", padx=(px(4), 0), after=self.hum_step)
             self.hum_step.set(self.hum_vals[mode])
-        self.hum_hint.configure(text={"dynamic": "Each added portal lowers the hum,\ndown to this lowest volume.",
-                                      "manual": "Every hub portal uses this volume.",
-                                      "default": "Portal volume is left exactly\nas the game sets it."}[mode])
+        self.hum_hint.configure(text={"dynamic": "Each portal added lowers the volume by an equal amount based\non the amount here (won't go lower than this amount)",
+                                      "manual": "Standardize the Portal Hub Ambience to this amount",
+                                      "default": "Default sound levels (WARNING: A \"full\" Hub\ncan get quite loud!)"}[mode])
         self.update_state()
 
     def hum_changed(self, v):
@@ -2809,9 +2897,11 @@ class App:
             if p and self.dest_problem(p):
                 by_kind.setdefault(self.dest_problem(p), []).append(slot)
         for why, slots in by_kind.items():
-            verb = ("is enabled but has " if len(slots) == 1 else "are enabled but have ") if why.startswith("no") else ("uses " if len(slots) == 1 else "use ")
-            hint = " Enter one, or turn the portal off." if why.startswith("no") else " Pick another destination."
-            out.append(f"{', '.join(slots)} {verb}{why}.{hint}")
+            if why.startswith("no"):
+                out.append(f"ERR - {', '.join(slots)} enabled with no valid Destination/Pad ID. Please enter a valid Pad ID!")
+            else:
+                out.append(f"ERR - {', '.join(slots)} {'links' if len(slots) == 1 else 'link'} to a Restricted Area. Insufficient Clearance, "
+                           "please choose another Destination")
         problems = world_problems(self.cfg.worlds)
         bad = [w.id or "(new world)" for w, (err, _) in zip(self.cfg.worlds, problems) if err]
         if bad:
@@ -2822,7 +2912,7 @@ class App:
         """Why saving is refused by the install check, or ''. Only when the hub's files are missing; a hub switched off in
         mods.txt or an old UE4SS is a warning only (the config can be edited while the player fixes that)."""
         if self.gate and self.install is not None and not self.install.hub_installed:
-            return "Portal Hub isn't installed in the game, so nothing is written. See the install line at the top."
+            return "ERR - Portal Hub Assignment Tool master mod not found! Please install first!"
         return ""
 
     def dlc_note(self):
@@ -2831,8 +2921,8 @@ class App:
         slots = [s for s in hd.SLOT_IDS if self.portal(s) and hd.is_dlc(self.portal(s).destination)]
         if not slots:
             return ""
-        return (f"{', '.join(slots)} {'leads' if len(slots) == 1 else 'lead'} into a DLC area (Stone Garden or Torii): the hub opens "
-                f"{'it' if len(slots) == 1 else 'them'} only if you, or the host in multiplayer, own that DLC.")
+        return (f"{', '.join(slots)} {'leads' if len(slots) == 1 else 'lead'} to a DLC/Restricted Area. Portal Hub Operator (Host) must have "
+                "DLC properly downloaded in order to use these areas.")
 
     def designs_dirty(self):
         return not self.designs_problem and self.designs.is_dirty()
@@ -2923,8 +3013,7 @@ class App:
         self.commit_focus()
         if self.cfg.changed_on_disk():
             choice = ask(self.root, "config.lua changed", "config.lua was changed by something else since it was loaded.\n\n"
-                                                          "Reload shows the file as it is now and drops your edits here. Overwrite keeps your edits; "
-                                                          "only the values you changed are written, onto the file as it was loaded.",
+                                                          "Reload loads the config as written, or you can Overwrite to the current config.",
                          [("RELOAD", "reload"), ("OVERWRITE", "write"), ("CANCEL", None)])
             if choice is None:
                 return
@@ -2933,8 +3022,8 @@ class App:
                 return
         if self.designs_dirty() and self.designs.changed_on_disk():
             choice = ask(self.root, "designs.lua changed", "designs.lua was changed by something else since it was loaded.\n\n"
-                                                            "Reload drops your edits here. Overwrite keeps them; only the designs you changed are written, "
-                                                            "onto the file as it was loaded.", [("RELOAD", "reload"), ("OVERWRITE", "write"), ("CANCEL", None)])
+                                                            "Reload loads the config as written, or you can Overwrite to the current config.",
+                         [("RELOAD", "reload"), ("OVERWRITE", "write"), ("CANCEL", None)])
             if choice is None:
                 return
             if choice == "reload":
@@ -2955,7 +3044,8 @@ class App:
             self.cfg.save()
             self.do_reload()
             self.saved_note = (f"Saved {n} portal(s)" + (f", {w} custom world(s)" if w else "") + (f" and {k} design(s) (designs.lua)" if wrote_designs else "")
-                               + ". Restart the game to apply (for a quick try: Ctrl+O, Restart All Mods).")
+                               + ". Restart the game to apply or use the \"Restart All Mods\" option in the UE4SS GUI Console (must be "
+                                 "enabled via ue4ss ini)")
             self.update_state()
         except (OSError, LuaError) as err:
             self.status.configure(fg=T["status_bad"], text=f"Could not save: {err}")
@@ -3019,7 +3109,7 @@ class Gate:
         body.pack(fill="both", expand=True, padx=px(16), pady=(px(8), px(16)))
         self.mark = tk.Label(body, bg=T["chassis"], font=font(16, True), anchor="w")
         self.mark.pack(fill="x")
-        self.headline = tk.Label(body, bg=T["chassis"], font=font(11, True), anchor="w", justify="left")
+        self.headline = LinkText(body, bg=T["chassis"], font=font(11, True))
         self.headline.pack(fill="x", pady=(px(8), 0))
         self.steps = tk.Label(body, bg=T["chassis"], fg=T["fg"], font=font(10), anchor="w", justify="left")
         self.steps.pack(fill="x", pady=(px(10), 0))
@@ -3036,14 +3126,14 @@ class Gate:
         if ic.PORTAL_HUB_NEXUS_URL:
             Btn(row, "PORTAL HUB PAGE", lambda: open_page(ic.PORTAL_HUB_NEXUS_URL)).pack(side="right", padx=px(8))
         Btn(row, "UE4SS PAGE", lambda: open_page(ic.UE4SS_NEXUS_URL)).pack(side="right", padx=(px(8), 0))
-        body.bind("<Configure>", lambda e: [w.configure(wraplength=e.width - px(50)) for w in (self.headline, self.steps, self.where)])
+        body.bind("<Configure>", lambda e: [w.configure(wraplength=e.width - px(50)) for w in (self.steps, self.where)])
         self.show()
 
     def show(self):
         r = self.report
         colour = T[INSTALL_COLOURS[r.state]]
         self.mark.configure(text=INSTALL_MARKS[r.state], fg=colour)
-        self.headline.configure(text=r.headline, fg=colour)
+        self.headline.show(r.headline, colour, r.links)
         self.steps.configure(text="\n".join(f"{i}. {t}" for i, t in enumerate(r.todo, 1)))
         lines = [f"Game folder: {r.game}" if r.game else "Game folder: not found (looked in the Steam libraries)."]
         if r.ue4ss:

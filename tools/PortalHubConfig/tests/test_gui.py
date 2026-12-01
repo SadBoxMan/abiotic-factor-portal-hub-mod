@@ -93,14 +93,14 @@ def main():
     app.pad_var.set("h_garden_START")
     root.update()
     st = app.status.cget("text")
-    check(app.save_btn.enabled and "B-2 leads into a DLC area" in st and "own that DLC" in st and app.status.cget("fg") == gui.T["warn"],
+    check(app.save_btn.enabled and "B-2 leads to a DLC/Restricted Area" in st and "must have DLC" in st and app.status.cget("fg") == gui.T["warn"],
           "a DLC destination (any case) saves, with an amber warning")
     app.pad_var.set("H_JAPAN_somewhere")
     root.update()
-    check(app.save_btn.enabled and "DLC area" in app.status.cget("text"), "a DLC prefix (H_Japan_*) warns the same")
+    check(app.save_btn.enabled and "DLC/Restricted Area" in app.status.cget("text"), "a DLC prefix (H_Japan_*) warns the same")
     app.pad_var.set("HUB_mhe_H_Garden_Start")
     root.update()
-    check(not app.save_btn.enabled and "hub's own pads" in app.status.cget("text"), "a hub pad ID refused as a destination, any case")
+    check(not app.save_btn.enabled and "links to a Restricted Area" in app.status.cget("text"), "a hub pad ID refused as a destination, any case")
     app.pad_var.set("my_own_pad")
     root.update()
     check(app.save_btn.enabled and app.cfg.portals["B-2"].destination == "my_own_pad", "typed pad accepted")
@@ -144,7 +144,7 @@ def main():
           "picker: M.H.E. first, no DEFAULT")
     app.select("B-1")
     check(app.cfg.portals["B-1"].exits == "manual" and app.exit_seg.value == "manual" and app.exit_seg.enabled, "picking a world set M.H.E.")
-    check("No MHE is recorded" in app.exit_note.cget("text"), "M.H.E. without a recorded MHE warns")
+    check("No M.H.E. found" in app.exit_note.cget("text"), "M.H.E. without a recorded MHE warns")
     app.pick_exit("game")
     check(not app.buff_btn.enabled, "buffs off limits outside M.H.E.")
     app.pick_exit("manual")
@@ -157,7 +157,7 @@ def main():
     app.pick_exit("dynamic")
     app.pick_dest("anteverse_a_start")
     check(app.cfg.portals["A-4"].exits == "manual" and app.exit_seg.value == "manual", "every world pick resets the mode to M.H.E.")
-    check("No MHE" not in app.exit_note.cget("text") and app.buff_btn.enabled, "M.H.E. with a recorded MHE")
+    check("No M.H.E. found" not in app.exit_note.cget("text") and app.buff_btn.enabled, "M.H.E. with a recorded MHE")
     app.toggle_manual_buffs()
 
     # CRD-040 forced completion: the switch shows only for GATE Arch Defense and Some Distant Shore; OFF by default; a destination change
@@ -172,11 +172,11 @@ def main():
     app.select("C-1")
     app.pick_dest("DistantShore")
     root.update()
-    check(force_visible() and app.force_btn.cget("text") == "FORCE COMPLETE OFF" and not app.cfg.portals["C-1"].force_complete,
+    check(force_visible() and app.force_btn.cget("text") == "Cure Portal Sickness OFF" and not app.cfg.portals["C-1"].force_complete,
           "force complete: shown for Some Distant Shore, OFF by default")
-    check("switch off to undo" in app.force_note.cget("text") and "portal sickness" in app.force_note.cget("text"), "force complete: one line of warning")
+    check("switch to off" in app.force_note.cget("text") and "Portal Sickness" in app.force_note.cget("text"), "force complete: one line of warning")
     app.toggle_force_complete()
-    check(app.cfg.portals["C-1"].force_complete and app.force_btn.cget("text") == "FORCE COMPLETE ON", "force complete: switched on")
+    check(app.cfg.portals["C-1"].force_complete and app.force_btn.cget("text") == "Cure Portal Sickness ON", "force complete: switched on")
     app.pick_dest("fog_start")
     root.update()
     check(not app.cfg.portals["C-1"].force_complete and not force_visible(), "force complete: another world clears it and hides the switch")
@@ -200,7 +200,7 @@ def main():
     check(not app.cfg.portals["C-4"].force_complete and not force_visible(), "force complete: a typed pad clears it")
     app.select("C-1")
     root.update()
-    check(force_visible() and app.force_btn.cget("text") == "FORCE COMPLETE ON", "force complete: selecting the slot again shows it ON")
+    check(force_visible() and app.force_btn.cget("text") == "Cure Portal Sickness ON", "force complete: selecting the slot again shows it ON")
 
     # the HUB EXITS tab: MHE switches only (no DEFAULT EXIT MODE any more)
     app.show_tab("exits")
@@ -208,13 +208,13 @@ def main():
     check(not hasattr(app, "global_seg") and not hasattr(app.cfg, "exit_mode"), "no global exit mode in the editor")
     rows = dict((pad, title) for title, pad in app.mhe_rows())
     check(len(rows) == len(hd.DESTINATIONS) and "failsafe" not in rows, "one row per base-game world")
-    check(app.mhe_status("anteverse_a_start").startswith("used by the M.H.E. portal in A-4"), "mode-4 portal uses the MHE")
-    check(app.mhe_status("train_start").startswith("leads to the Failsafe Exit"), "no hub portal: Failsafe Exit")
-    check(app.mhe_status("fog_start") == "no MHE recorded yet", "unrecorded world")
+    check(app.mhe_status("anteverse_a_start").startswith("M.H.E. connects to A-4"), "mode-4 portal uses the MHE")
+    check(app.mhe_status("train_start").startswith("ERR - No Hub Connection"), "no hub portal: Failsafe Exit")
+    check(app.mhe_status("fog_start") == "ERR - M.H.E. not found!", "unrecorded world")
     app.toggle_mhe("fog_start")
     check("fog_start" not in app.cfg.mhe_off, "an unrecorded MHE can't be switched off")
     app.toggle_mhe("train_start")
-    check(app.cfg.mhe_off == {"train_start"} and app.mhe_status("train_start") == "switched off", "MHE switched off")
+    check(app.cfg.mhe_off == {"train_start"} and app.mhe_status("train_start") == "M.H.E. OFF", "MHE switched off")
     app.show_tab("room")
 
     # a world with no arrival pad

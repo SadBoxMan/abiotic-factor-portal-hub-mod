@@ -28,10 +28,10 @@ BACKUPS = "Backups"
 # The Quick Presets, in the tab's order: file, title (the installer's names, LuciDin 28 Nov), the World A-D pak files it needs.
 WORLD_PAKS = tuple("World%s_P.%s" % (w, e) for w in "ABCD" for e in ("pak", "ucas", "utoc"))
 QUICK = [
-    ("pack1-demo.lua", "Preset 1 - Demo", ()),
-    ("pack2-story.lua", "Preset 2 - Story", ()),
-    ("pack3-custom-portal-demo.lua", "Preset 3 - Custom Portal Demo", ()),       # uses the demo designs (demo-designs.lua, CRD-053)
-    ("pack4-custom-worlds.lua", "Preset 4 - Custom Worlds Demo", WORLD_PAKS),
+    ("pack1-demo.lua", "P1 - Grab-Bag", ()),
+    ("pack2-story.lua", "P2 - Plot-Centric", ()),
+    ("pack3-custom-portal-demo.lua", "P3 - Portal Designer Demo", ()),       # uses the demo designs (demo-designs.lua, CRD-053)
+    ("pack4-custom-worlds.lua", "P4 - Custom World Demo", WORLD_PAKS),
 ]
 NAME_MAX = 40
 NAME_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _\-().']*$")
@@ -70,7 +70,7 @@ def preset_about(text):
         if line.startswith("To use it") or line.startswith("Portal Hub configuration."):
             break
         out.append(line)
-    about = " ".join(out)
+    about = "\n".join(out)                                      # one comment line = one line of text; an empty one = a blank line
     return re.sub(r"^Portal Hub preset: [^.]*\.\s*(Made by [^)]*\)\.\s*)?", "", about).strip()
 
 

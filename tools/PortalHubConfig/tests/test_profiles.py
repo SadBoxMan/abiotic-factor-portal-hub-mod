@@ -48,13 +48,13 @@ NOW = datetime.datetime(2026, 11, 28, 14, 36)
 
 # ------------------------------------------------------------------ the Quick Presets
 q = pf.quick_presets()
-check([x.title for x in q] == ["Preset 1 - Demo", "Preset 2 - Story", "Preset 3 - Custom Portal Demo", "Preset 4 - Custom Worlds Demo"],
+check([x.title for x in q] == ["P1 - Grab-Bag", "P2 - Plot-Centric", "P3 - Portal Designer Demo", "P4 - Custom World Demo"],
       "four Quick Presets, in order, under the installer's names")
 check(os.path.normcase(pf.PRESETS_DIR) == os.path.normcase(PRESETS), "the tool reads its presets from its own presets folder")
 check(all(x.kind == "quick" and os.path.isfile(x.path) for x in q), "every Quick Preset is a file a player can copy by hand")
 check(q[3].needs == pf.WORLD_PAKS and len(pf.WORLD_PAKS) == 12 and not any(x.needs for x in q[:3]), "only Preset 4 needs the World A-D paks")
-check(q[0].about.startswith("Nine optional and varied base-game worlds") and "To use it" not in q[0].about, "a preset's description comes from its header")
-check("Custom World" in q[3].about and "Demo download" in q[3].about, "Preset 4's description names the download it needs")
+check(q[0].about.startswith("A full suite of carefully curated Anteverses") and "To use it" not in q[0].about, "a preset's description comes from its header")
+check("four brand new Anteverses" in q[3].about and "\n\n" in q[3].about, "Preset 4's description names its new worlds and keeps its blank line")
 for x in q:
     cfg = HubConfig(path=None, text=rb(x.path).decode("utf-8"))
     check(not pf.is_blank(cfg), x.title + ": a preset is not blank")
@@ -113,7 +113,7 @@ with tempfile.TemporaryDirectory() as d:
     open(os.path.join(os.path.dirname(cl), "designs.lua"), "wb").write(b"return {}\n")
     saved = pf.load_profile(q[1], cl, backup=True, now=NOW)
     check(rb(cl) == rb(q[1].path), "loading writes the preset into config.lua, byte for byte")
-    check(saved and rb(saved) == ONE.encode() and "story" in os.path.basename(saved), "the old config.lua went to Backups first")
+    check(saved and rb(saved) == ONE.encode() and "plot-centric" in os.path.basename(saved), "the old config.lua went to Backups first")
     check(rb(os.path.join(os.path.dirname(cl), "config.example.lua")) == ex_before and rb(os.path.join(os.path.dirname(cl), "designs.lua")) == b"return {}\n",
           "loading never touches config.example.lua or designs.lua")
     check(pf.load_profile(q[0], cl, backup=False) is None and rb(cl) == rb(q[0].path), "loading without a backup")
@@ -156,16 +156,16 @@ with tempfile.TemporaryDirectory() as d:
     app.show_tab("profiles")
     root.update()
     secs = app.all_profiles()
-    check([s for s, _ in secs] == ["QUICK PRESETS", "YOUR PROFILES", "BACKUPS"], "Quick Presets at the top, then the player's profiles, then the backups")
-    check(app.selected_profile().title == "Preset 1 - Demo", "the first Quick Preset is selected at first")
-    check(app.pr_title.cget("text") == "Preset 1 - Demo" and "Nine optional" in app.pr_about.cget("text"), "the right side shows its name and description")
+    check([s for s, _ in secs] == ["QUICK PRESETS", "CUSTOM PROFILES", "BACKUPS"], "Quick Presets at the top, then the player's profiles, then the backups")
+    check(app.selected_profile().title == "P1 - Grab-Bag", "the first Quick Preset is selected at first")
+    check(app.pr_title.cget("text") == "P1 - Grab-Bag" and "A full suite" in app.pr_about.cget("text"), "the right side shows its name and description")
     cells = {s: [w.cget("text") for w in labs] for s, (_, labs) in app.pr_cells.items()}
-    check(cells["A-1"][1] == "Stone Garden" and "game's own" in cells["A-1"][2], "the game's own portals are shown locked")
+    check(cells["A-1"][1] == "Stone Garden" and cells["A-1"][2] == "[REDACTED]", "the game's own portals are shown locked")
     demo = HubConfig(path=None, text=rb(q[0].path).decode("utf-8"))
     on = [s for s, p in demo.portals.items() if p.enabled and p.destination]
     check(all(cells[s][1] == app.world_title(demo.portals[s].destination) for s in on) and len(on) == 9,
           "every assignment of the preset is in the preview (9 worlds)")
-    check(all(cells[s][2].endswith("//  exit: M.H.E.") for s in on), "the preview shows each portal's look and exit mode")
+    check(all(cells[s][2].endswith("\nExit Mode: M.H.E.") for s in on), "the preview shows each portal's look and exit mode")
     check(app.pr_load.enabled and app.pr_why.cget("text") == "", "Preset 1 can be loaded")
 
     # Preset 4 without the World A-D paks: greyed out, with the reason (a real check)
@@ -191,7 +191,7 @@ with tempfile.TemporaryDirectory() as d:
     bks = pf.backups(cl)
     check(len(bks) == 1 and rb(bks[0].path) == ONE.encode(), "the old config.lua is in Scripts\\Backups")
     check(app.cfg.text == rb(q[1].path).decode("utf-8") and not app.is_dirty(), "the editor shows the loaded preset, nothing unsaved")
-    check("Loaded Preset 2 - Story into config.lua" in app.status.cget("text") and "Backups\\" in app.status.cget("text"), "the status line says so")
+    check("Loaded P2 - Plot-Centric into config.lua" in app.status.cget("text") and "Backups\\" in app.status.cget("text"), "the status line says so")
     check(not os.path.exists(os.path.join(os.path.dirname(cl), "designs.lua")), "loading wrote no designs.lua")
 
     # CANCEL leaves everything alone

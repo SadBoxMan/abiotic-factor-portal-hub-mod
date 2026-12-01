@@ -1,7 +1,9 @@
 -- Portal Hub preset: Preset 4, Custom Worlds Demo. Made by the author, LuciDin, in the Portal Hub config editor (14 November 2026).
--- Demos the 2.0 teaser worlds: World A, B, C and D on slots C-1 to C-4 (red, blue, green and yellow). It needs the P.H.A.T. Custom World
--- Demo download installed first (twelve files in Content\Paks\~mods), or these portals lead nowhere. Custom worlds are an
--- unsupported preview in 1.0.
+-- WARNING - AUTHORIZED CLEARANCE ONLY!
+-- -=OVERRIDDEN=-
+-- This preset shows off the upcoming "Anteverse Creation Tutorial" with four brand new Anteverses for you to explore! This is meant to show off the "art of the possible" with each Anteverse demonstrating a different aspect it can carry!
+--
+-- Here be dragons, however, and we at Cordona Corporations are not liable for any loss of life, assets, or otherwise "shenanigans" that can arise. Our Portal Exploration Team ensured us that these worlds, once properly connected, are safe to explore!
 -- To use it: load it in the config tool's PROFILES tab (it offers to back up your config.lua first), or back up
 -- Mods\PortalHub\Scripts\config.lua, copy this file over it (keep the name config.lua) and restart the game.
 -- Released under CC0 like the rest of Portal Hub.

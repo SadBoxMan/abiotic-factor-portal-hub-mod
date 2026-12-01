@@ -1,7 +1,6 @@
 -- Portal Hub preset: Preset 1, Demo (the flagship sample). Made by the author, LuciDin, in the Portal Hub config editor (13 November 2026).
--- Nine optional and varied base-game worlds, no major story spoilers: Dunkeltaler Forest, Flathill, Royal Range, Rise, The World in the Mirror,
--- Furniture Store, The Pool Room, Some Distant Shore and The Train. Every portal is in exit mode "manual": it leads to the world's Manual Hub
--- Exit, which always leads back.
+-- A full suite of carefully curated Anteverses that contain no major Plot Progression.
+-- The mode of exit in this preset is "M.H.E."
 -- To use it: load it in the config tool's PROFILES tab (it offers to back up your config.lua first), or back up
 -- Mods\PortalHub\Scripts\config.lua, copy this file over it (keep the name config.lua) and restart the game.
 -- Released under CC0 like the rest of Portal Hub.

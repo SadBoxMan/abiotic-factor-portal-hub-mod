@@ -193,7 +193,7 @@ def data_tests():
     check(hd.ring_preview("Arch_Col", "") == (["Geo_Arch_Col.png"], "grey") and hd.ring_preview("M_Portal_Torii", "#2a6bff") ==
           (["M_Portal_Torii--Blue.png", "M_Portal_Torii.png"], "preset") and hd.ring_preview("Door_Pri", "#123456") == (["Geo_Door_Pri.png"], "custom")
           and hd.ring_preview("", "#FF2020") == ([], None), "the preview's file: grey, a preset's own (grey as fallback), custom = grey (CRD-048)")
-    check(hd.parse_ring("BlackHole") == ("type", "BlackHole") and hd.ring_label("Rift") == "Portal type: Rift" and hd.ring_size("Tiny") == (0.6, 0.6)
+    check(hd.parse_ring("BlackHole") == ("type", "BlackHole") and hd.ring_label("Rift") == "Special Type: Rift" and hd.ring_size("Tiny") == (0.6, 0.6)
           and hd.ring_shape("LightningSphere") == "round" and hd.ring_shape("Rift") == "rect" and not hd.ring_takes_scene("BlackHole")
           and hd.ring_takes_colour("BlackHole") and hd.ring_takes_colour("Rift") and hd.ring_takes_colour("Arch_Col"),
           "the 4 portal types (CRD-048): labels, sizes, outlines; no scene; Rift takes a colour (CRD-050)")
@@ -236,9 +236,9 @@ def preview_tests():
 
 
 def window_tests():
-    """The window is locked at 1320 x 780 (CRD-048, LuciDin) and shrinks evenly when the screen's work area can't hold it."""
+    """The window is locked at 1320 x 790 (LuciDin: CRD-048, height CRD-054) and shrinks evenly when the screen's work area can't hold it."""
     W, H, FW, FH = gui.WINDOW_W, gui.WINDOW_H, gui.FRAME_W, gui.FRAME_H
-    check((W, H) == (1320, 780), "the editor's locked size is LuciDin's pick, 1320 x 780")
+    check((W, H) == (1320, 790), "the editor's locked size is LuciDin's pick, 1320 x 790")
     check(gui.fit_scale(1.0, 1920, 1040) == 1.0 and gui.fit_scale(1.25, 1920, 1040) == 1.25, "a 1080p screen at 100% and 125%: no shrink")
     for scale, sw, sh in ((1.5, 1920, 1032), (1.0, 1366, 728), (1.0, 1280, 680), (1.75, 2560, 1400), (2.0, 1920, 1040)):
         f = gui.fit_scale(scale, sw, sh)
@@ -285,7 +285,7 @@ def gui_tests():
     check(not hasattr(app, "d_look") and not hasattr(app, "d_scale"), "no base look or look scale in the designer: designs are rings")
     vals = [v for _, _, v in app.d_ring_items() if v is not None]
     heads = [t for t, _, v in app.d_ring_items() if v is None]
-    check(heads == ["The game's portals", "Geo", "Special"], "RING list groups in LuciDin's order: the game's portals, Geo, Special", heads)
+    check(heads == ["Cascade", "Geo", "Special"], "RING list groups in LuciDin's order: the game's portals, Geo, Special", heads)
     check(vals == [n for n, *_ in hd.GAME_RINGS] + ["Tiny", "Rift"] + ["Geo:" + sh for sh, *_ in hd.GEO_SHAPES] + ["BlackHole", "LightningSphere"]
           and "M_Portal_Arch" not in vals and "" not in vals,
           "the game's 10 rings, Tiny and Rift; one entry per Geo shape (6); Black Hole and Lightning Sphere; no 'no ring', no Night Realm arch", vals)
@@ -298,9 +298,9 @@ def gui_tests():
     check(all(n in vals for n in ("Cordona Arch", "Mall Door", "Garden Ring")), "each saved design is in the PORTAL LOOK list")
     check(hd.DEFAULT_DESIGN in vals and vals.index(hd.DEFAULT_DESIGN) < vals.index("Cordona Arch"), "the game's looks stay, listed first")
     app.pick_look("Mall Door")
-    check(app.cfg.portals["A-4"].design == "Mall Door" and "your design" in app.look.label.cget("text"), "a slot takes a design by name")
+    check(app.cfg.portals["A-4"].design == "Mall Door" and app.look.label.cget("text").startswith("Mall Door"), "a slot takes a design by name")
     app.select("A-3")
-    check(app.look.label.cget("text").startswith("Cordona Arch") and app.fx.cget("text") == "IN DESIGNER", "a slot that uses a design shows its name")
+    check(app.look.label.cget("text").startswith("Cordona Arch") and app.fx.cget("text") == "GOTO DESIGNER", "a slot that uses a design shows its name")
 
     # build a new design
     app.show_tab("designer")
@@ -347,17 +347,17 @@ def gui_tests():
     root.update()
     check(dsg.ring == "BlackHole" and dsg.size == [2.0, 2.0] and dsg.scene == "" and app.d_scene.enabled is False,
           "Black Hole: its own starting size, no scene")
-    check(str(app.d_swatches[""].cget("background")).lower() == "#000000" and "black (the default) until you pick a colour" in app.d_msg.cget("text"),
-          "... the first colour box shows black, its default, and the note says so", app.d_msg.cget("text"))
+    check(str(app.d_swatches[""].cget("background")).lower() == "#000000" and "spaghettify" in app.d_info_tip.text,
+          "... the first colour box shows black, its default, and the note says so", app.d_info_tip.text)
     app.d_size_set(0, 1.5)
     check(dsg.size == [1.5, 1.5], "... a sphere is round: setting its width sets its height")
     app.d_pick_tint("#FF2020")
     check(dsg.tint_hex == "#FF2020", "... it takes a colour")
     app.d_pick_ring("Rift")
     root.update()
-    msg = app.d_msg.cget("text")
-    check(dsg.tint_hex == "#FF2020" and dsg.size == [2.0, 2.0] and "white until you pick a colour" in msg and "PortalHubLooks_P" in msg
-          and "uncoloured" in msg, "Rift (CRD-050): the colour is kept, its own size; the note says white by default and that the colour needs the pak", msg)
+    msg = app.d_info_tip.text
+    check(dsg.tint_hex == "#FF2020" and dsg.size == [2.0, 2.0] and "NOW WITH COLOR" in msg
+          and "only the actual crack" in msg, "Rift (CRD-050): the colour is kept, its own size; the note says only the crack takes the colour", msg)
     check(str(app.d_swatches[""].cget("background")).lower() == "#ffffff", "... the first colour box shows white, Rift's default")
     app.d_pick_tint("")
     app.d_pick_tint("#2020FF")
@@ -411,7 +411,7 @@ def gui_tests():
         abs(im.width() - (W - gui.px(4))) <= 1 or abs(im.height() - (H - gui.px(4))) <= 1) and im.width() <= W - gui.px(4) + 1 and im.height() <= H - gui.px(4) + 1
     check(fills(img, 240, 180) and img.width() > 240, "a picture smaller than the box is blown up to fill it, its shape kept (LuciDin's proof of concept)",
           img and (img.width(), img.height(), W, H))
-    check(tuple(int(x) for x in img.get(img.width() // 2, img.height() // 2)) == (0x80, 0x80, 0x80) and "grey: the default" in app.d_still_note.cget("text"),
+    check(tuple(int(x) for x in img.get(img.width() // 2, img.height() // 2)) == (0x80, 0x80, 0x80) and "Monochrome" in app.d_still_note.cget("text"),
           "grey: as it is (smooth blow-up: a flat picture stays flat, not tinted)")
     app.d_pick_tint("#2EE65C")
     root.update()
@@ -419,19 +419,19 @@ def gui_tests():
     check(app.preview_file(app.design()).endswith("Geo_Arch_Col--Green.png") and fills(img, 150, 220),
           "a preset colour: that colour's own in-game picture, filling the box", (app.preview_file(app.design()), img and (img.width(), img.height())))
     mid = tuple(int(x) for x in img.get(img.width() // 2, img.height() // 2))
-    check(mid == (0x20, 0xC0, 0x40) and "shot in game in Green" in app.d_still_note.cget("text"),
+    check(mid == (0x20, 0xC0, 0x40) and ", Green" in app.d_still_note.cget("text"),
           "... shown as shot, not tinted again", (mid, app.d_still_note.cget("text")))
     app.d_pick_tint("#FF2020")
     root.update()
-    check(app.preview_file(app.design()).endswith("Geo_Arch_Col.png") and "no in-game picture in Red" in app.d_still_note.cget("text"),
+    check(app.preview_file(app.design()).endswith("Geo_Arch_Col.png") and "No Documented colors" in app.d_still_note.cget("text"),
           "a preset with no picture yet: the grey one, said", app.d_still_note.cget("text"))
     app.d_pick_tint("#123456")
     root.update()
     img = img_now()
     check(app.preview_file(app.design()).endswith("Geo_Arch_Col.png") and tuple(int(x) for x in img.get(img.width() // 2, img.height() // 2)) == (0x80, 0x80, 0x80),
           "a custom colour: the grey picture, untinted")
-    check(hd.CUSTOM_COLOUR_NOTE in app.d_still_note.cget("text") and "can't be shown in the preview" in hd.CUSTOM_COLOUR_NOTE,
-          "... with the note that custom colours can't be shown in the preview (LuciDin)", app.d_still_note.cget("text"))
+    check(hd.CUSTOM_COLOUR_NOTE in app.d_still_note.cget("text") and "on-site testing required" in hd.CUSTOM_COLOUR_NOTE,
+          "... with the note that a custom colour needs on-site testing (LuciDin)", app.d_still_note.cget("text"))
     app.d_pick("Garden Ring")
     root.update()
     img = img_now()
@@ -448,7 +448,7 @@ def gui_tests():
     app.d_size_set(1, 3.0)
     root.update()
     texts_on = [app.d_scale_cv.itemcget(i, "text") for i in app.d_scale_cv.find_all() if app.d_scale_cv.type(i) == "text"]
-    check("1.00 x 3.00 m" in app.d_scale_txt.cget("text") and "player 1.92 m" in texts_on, "the scale preview redraws with the new size, next to a 1.92 m player")
+    check("Portal 1.00 x 3.00 m" in texts_on and "Portal Specs" in app.d_scale_txt.cget("text") and "Employee 1.92 m" in texts_on, "the scale preview redraws with the new size, next to a 1.92 m player")
     app.d_pick("Garden Ring")
     root.update()
     check([app.d_scale_cv.type(i) for i in app.d_scale_cv.find_withtag("ring")] == ["oval"], "a round game ring is drawn round in the scale preview")

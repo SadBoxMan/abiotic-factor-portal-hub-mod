@@ -1,7 +1,6 @@
 -- Portal Hub preset: Preset 2, Story. Made by the author, LuciDin, in the Portal Hub config editor (13 November 2026).
--- Nine worlds from the story, in story order: Far Garden, Flathill, The Train, Furniture Store, The Mycofields, Canaan, Voussoir,
--- Village Den da'ko Yeer and Shadowgate (contains story spoilers). Every portal is in exit mode "manual": it leads to the world's
--- Manual Hub Exit, which always leads back.
+-- This preset contains portals for major plot areas only, up to the Shadowgate Facility.
+-- DO NOT USE IF YOU ARE NOT THROUGH WITH YOUR JOURNEY! By using this preset in unready timelines, you accept any and all time paradoxes that can be brought about. We at Cordona Corporations are not liable for any temporal disturbances.
 -- To use it: load it in the config tool's PROFILES tab (it offers to back up your config.lua first), or back up
 -- Mods\PortalHub\Scripts\config.lua, copy this file over it (keep the name config.lua) and restart the game.
 -- Released under CC0 like the rest of Portal Hub.
