@@ -27,7 +27,8 @@ import hubdata as hd
 import install_check as ic
 import preview as pv
 import profiles as pf
-from luaconfig import Design, DesignsFile, HubConfig, LuaError, Portal, World, fmt_num, read_manual_exits
+from luaconfig import (Design, DesignsFile, HubConfig, LuaError, Portal, World, demo_designs_path, fmt_num, read_demo_designs,
+                       read_manual_exits)
 
 APP = "Cordona Corporations Portal Hub Assistant Tool"
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
@@ -1119,7 +1120,11 @@ class App:
             self.designs = DesignsFile(None)
             self.designs.path = None
             self.designs_problem = f"designs.lua can't be read, so it is left as it is and nothing is written to it: {err}"
-        names = self.designs.names()
+        # the author's demo designs (CRD-053): Mods\PortalHub\Presets\demo-designs.lua, read only, the same file the hub reads beside
+        # designs.lua; a design of the player's own with the same name wins (and hides the demo one), as in the hub
+        demo, self.demo_problem = read_demo_designs(demo_designs_path(self.path))
+        self.demo = {d.name: d for d in demo if self.designs.get(d.name) is None}
+        names = self.designs.names() + list(self.demo)
         if self.design_sel not in names:
             self.design_sel = names[0] if names else None
 
@@ -1644,7 +1649,7 @@ class App:
                 world = self.world_title(dest)
                 custom = any(w.id == dest for w in cfg.worlds)
                 look = self.look_label(p.design) if p.design else "Default"
-                if p.design and not p.design.startswith("/") and self.designs.get(p.design) is None:
+                if p.design and not p.design.startswith("/") and self.any_design(p.design) is None:
                     warn.append(f"ERR - Design {p.design} in {slot} is not documented, defaulting to default Portal Design!")
                 mode = "custom world" if custom else hd.EXIT_LABEL.get(p.exits or hd.DEFAULT_EXIT_MODE, p.exits or "")
                 texts = (slot, world, f"Design: {look.split('   (')[0]}\nExit Mode: {mode}")
@@ -1824,7 +1829,7 @@ class App:
 
     def card_tint(self, value):
         """The ring colour on a slot card: a design's tint, else its look's tint; a game look's own tint."""
-        d = self.designs.get(value) if self.is_saved_design(value) else None
+        d = self.any_design(value) if self.is_saved_design(value) else None
         if d is not None:
             return d.tint_hex or "#B4B4B4"                 # a design with no colour is grey, as in the game
         return hd.LOOK_TINTS.get(hd.design_name(value), T["crt_fg"])
@@ -1900,11 +1905,17 @@ class App:
         self.dest.set_bad(bad)
         self.pad.set_bad(bad)
 
+    def any_design(self, name):
+        """A saved design of the player's own, else one of the author's demo designs (CRD-053), else None."""
+        return self.designs.get(name) or self.demo.get(name)
+
     def is_saved_design(self, value):
-        """A portal's design value that names one of the saved designs (not a game look's path)."""
-        return bool(value) and not value.startswith("/") and self.designs.get(value) is not None
+        """A portal's design value that names one of the saved designs or the demo designs (not a game look's path)."""
+        return bool(value) and not value.startswith("/") and self.any_design(value) is not None
 
     def look_label(self, value):
+        if value in self.demo:
+            return value + "   (demo design)"
         if self.is_saved_design(value):
             return value
         if value and not value.startswith("/"):
@@ -2018,7 +2029,7 @@ class App:
 
     def design_family(self, name):
         """The note beside a saved design in the look list, by its ring (LuciDin, 29 Nov): the Designer's own grouping."""
-        r = hd.parse_ring(self.designs.get(name).ring)
+        r = hd.parse_ring(self.any_design(name).ring)
         if r is None:
             return "design"
         if r[0] == "geo":
@@ -2034,7 +2045,10 @@ class App:
         names = self.designs.names()
         items.append(("Custom Designs", None, None))
         items += [(n, self.design_family(n), n) for n in names]
-        if p and p.design and not p.design.startswith("/") and p.design not in names:
+        if self.demo:                                       # the author's demo designs (CRD-053), after the player's own
+            items.append(("Demo Designs", None, None))
+            items += [(n, self.design_family(n), n) for n in self.demo]
+        if p and p.design and not p.design.startswith("/") and p.design not in names and p.design not in self.demo:
             items.append((p.design, "ERR - design not found in designs.lua", p.design))    # a name from a hand-edited config: keep it
         if not names:
             items.append(("Create a design in the PORTAL DESIGNER", None, "__designer__"))
@@ -2153,7 +2167,7 @@ class App:
 
     # ------------- portal designer tab (CRD-044)
     def design(self):
-        return self.designs.get(self.design_sel) if self.design_sel else None
+        return self.any_design(self.design_sel) if self.design_sel else None
 
     def d_users(self, name):
         """The slots whose portal uses a saved design."""
@@ -2174,7 +2188,7 @@ class App:
         ok = self.d_editable()
         self.d_new_btn.set_enabled(ok)
         for b in (self.d_dup_btn, self.d_ren_btn, self.d_del_btn):
-            b.set_enabled(ok and d is not None)
+            b.set_enabled(ok and d is not None and (b is self.d_dup_btn or not d.demo))     # a demo design: DUPLICATE only (CRD-053)
         if d is None:
             self.d_form.pack_forget()
             self.d_right.pack_forget()
@@ -2190,8 +2204,14 @@ class App:
         host = self.d_list.inner
         for child in host.winfo_children():
             child.destroy()
-        for name in self.designs.names():
-            d = self.designs.get(name)
+        demo_head = bool(self.demo)
+        for name in self.designs.names() + list(self.demo):
+            d = self.any_design(name)
+            if d.demo and demo_head:                        # the author's demo designs (CRD-053) under their own heading, read only
+                head = tk.Label(host, text="DEMO DESIGNS", bg=T["crt"], fg=T["crt_dim"], font=font(8, True), anchor="w", padx=px(8), pady=px(4))
+                head.pack(fill="x", pady=(px(4), 0))
+                self.d_list.bind_wheel(head)
+                demo_head = False
             hot = name == self.design_sel
             bg = T["accent"] if hot else T["crt"]
             row = tk.Frame(host, bg=bg, cursor="hand2", padx=px(8), pady=px(4))
@@ -2213,7 +2233,7 @@ class App:
     def d_fill(self, d):
         """Put a design's values in the form (no change is made here)."""
         self.guard = True
-        on = self.d_editable() and not d.raw
+        on = self.d_editable() and not d.raw and not d.demo
         known = hd.parse_ring(d.ring) is not None
         self.d_title.configure(text=d.name)
         users = self.d_users(d.name)
@@ -2259,6 +2279,9 @@ class App:
         self.d_mhe.set(d.mhe_height if d.mhe_height is not None else h)
         self.d_mhe.set_enabled(on and d.mhe_height is not None)
         notes = []
+        if d.demo:
+            notes.append("Demo design: it comes with Portal Hub (Presets\\demo-designs.lua) and can't be changed here. DUPE makes your own "
+                         "copy to change.")
         if d.raw:
             notes.append("ERR - The P.H.C.T. is unable to parse the data on this design. Manual editing required in designs.lua!")
         if not known:
@@ -2313,7 +2336,7 @@ class App:
                                   f"portal base (For this portal: {round(usual - half)} cm)")
 
     def d_unique(self, base):
-        taken = {n.lower() for n in self.designs.names()}
+        taken = {n.lower() for n in self.designs.names() + list(self.demo)}
         name, k = base, 2
         while name.lower() in taken:
             name = f"{base} {k}"
@@ -2340,9 +2363,9 @@ class App:
 
     def d_rename(self):
         d = self.design()
-        if d is None or not self.d_editable():
+        if d is None or not self.d_editable() or d.demo:
             return
-        others = [n for n in self.designs.names() if n != d.name]
+        others = [n for n in self.designs.names() + list(self.demo) if n != d.name]
         new = ask_text(self.root, "Rename design", f"A new name for '{d.name}'. Portals that use it follow the new name.", d.name,
                        lambda t: hd.design_name_problem(t, others))
         if not new or new == d.name:
@@ -2360,7 +2383,7 @@ class App:
 
     def d_delete(self):
         d = self.design()
-        if d is None or not self.d_editable():
+        if d is None or not self.d_editable() or d.demo:
             return
         users = self.d_users(d.name)
         q = f"Delete the design '{d.name}'? This can't be undone once saved."
@@ -2385,7 +2408,7 @@ class App:
 
     def d_height_set(self, v):
         d = self.design()
-        if self.guard or d is None or d.raw:
+        if self.guard or d is None or d.raw or d.demo:
             return
         d.height = v
         self.d_height_auto.set_enabled(True)
@@ -2397,21 +2420,21 @@ class App:
 
     def d_height_reset(self):
         d = self.design()
-        if d is None or d.raw:
+        if d is None or d.raw or d.demo:
             return
         d.height = None
         self.d_changed()
 
     def d_mhe_toggle(self):
         d = self.design()
-        if d is None or d.raw:
+        if d is None or d.raw or d.demo:
             return
         d.mhe_height = None if d.mhe_height is not None else pv.design_height(d)
         self.d_changed()
 
     def d_mhe_set(self, v):
         d = self.design()
-        if self.guard or d is None or d.raw or d.mhe_height is None:
+        if self.guard or d is None or d.raw or d.demo or d.mhe_height is None:
             return
         d.mhe_height = v
         self.d_changed(refill=False)
@@ -2434,13 +2457,13 @@ class App:
     def d_pick_interior(self, t):
         d = self.design()
         r = hd.parse_ring(d.ring) if d is not None else None
-        if d is None or d.raw or not r or r[0] != "geo" or not t:
+        if d is None or d.raw or d.demo or not r or r[0] != "geo" or not t:
             return
         self.d_pick_ring(f"{r[1]}_{t}")
 
     def d_pick_ring(self, ring):
         d = self.design()
-        if d is None or d.raw or not ring:
+        if d is None or d.raw or d.demo or not ring:
             return
         if ring.startswith("Geo:"):          # a Geo shape from the RING list: its current interior if it already is a Geo ring
             cur = hd.parse_ring(d.ring)
@@ -2458,7 +2481,7 @@ class App:
 
     def d_size_set(self, i, v):
         d = self.design()
-        if self.guard or d is None or d.raw or hd.parse_ring(d.ring) is None:
+        if self.guard or d is None or d.raw or d.demo or hd.parse_ring(d.ring) is None:
             return
         size = list(pv.ring_dims(d))
         size[i] = v
@@ -2469,21 +2492,21 @@ class App:
 
     def d_size_reset(self):
         d = self.design()
-        if d is None or d.raw or hd.parse_ring(d.ring) is None:
+        if d is None or d.raw or d.demo or hd.parse_ring(d.ring) is None:
             return
         d.size = list(hd.ring_size(d.ring))
         self.d_changed()
 
     def d_pick_tint(self, hexv):
         d = self.design()
-        if d is None or d.raw or (hexv and not hd.ring_takes_colour(d.ring)):
+        if d is None or d.raw or d.demo or (hexv and not hd.ring_takes_colour(d.ring)):
             return
         d.tint_hex = hexv.upper()
         self.d_changed()
 
     def d_custom_tint(self):
         d = self.design()
-        if d is None or d.raw:
+        if d is None or d.raw or d.demo:
             return
         _, hexv = colorchooser.askcolor(color=d.tint_hex or None, parent=self.root, title="Base Color")
         if hexv:
@@ -2494,7 +2517,7 @@ class App:
 
     def d_pick_scene(self, scene):
         d = self.design()
-        if d is None or d.raw or not hd.ring_takes_scene(d.ring):
+        if d is None or d.raw or d.demo or not hd.ring_takes_scene(d.ring):
             return
         d.scene = scene
         self.d_changed()
