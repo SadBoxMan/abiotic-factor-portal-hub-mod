@@ -222,7 +222,7 @@ check(br.order_presets(["pack3-custom-portal-demo.lua", "pack1-demo.lua", "demo-
 check(br.order_presets(list(br.PRESET_NAMES)[::-1]) == (list(br.PRESET_NAMES), []), "all four presets")
 check(br.order_presets(["pack1-demo.lua", "notes.txt"]) == (["pack1-demo.lua"], ["notes.txt"]), "an unknown file is reported, not shipped")
 check(br.PRESETS_SRC == "tools/PortalHubConfig/presets", "the presets live in the config tool's folder (its Quick Presets)")
-check([p[1] for p in br.PACKS] == ["pack1", "pack2", "pack3", "pack4"] and br.PACKS[3][2] == "Preset 4 - Custom Worlds Demo",
+check([p[1] for p in br.PACKS] == ["pack1", "pack2", "pack3", "pack4"] and br.PACKS[3][2] == "P4 - Custom World Demo",
       "each preset has its FOMOD flag value and title")
 check('"presets") + ";presets"' in open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read(),
       "the release exe build bundles presets\\ for the PROFILES tab")
@@ -237,11 +237,15 @@ with tempfile.TemporaryDirectory() as d:
     br.put(d, br.UE4SS_DST + "Mods/PortalHub/enabled.txt", b"")
     check(any("never shipped" in p for p in br.run_checks(d, [], lambda rel: True)), "run_checks refuses an enabled.txt even if allowed")
 check(sorted(os.listdir(pdir)) == sorted(br.PRESET_FILES), "the presets folder holds exactly the four presets and demo-designs.lua")
-check("pack3-builder-worlds.lua" not in br.PRESET_NAMES and br.PACKS[2][2] == "Preset 3 - Custom Portal Demo",
-      "Preset 3 is Custom Portal Demo; Builder Worlds is gone (LuciDin, 28 Nov)")
+check("pack3-builder-worlds.lua" not in br.PRESET_NAMES and br.PACKS[2][2] == "P3 - Portal Designer Demo",
+      "Preset 3 is the Portal Designer Demo; Builder Worlds is gone (LuciDin, 28 Nov)")
+sys.path.insert(0, os.path.join(br.ROOT, "tools", "PortalHubConfig"))
+import profiles as _pf  # noqa: E402
+check([p[2] for p in br.PACKS] == [q[1] for q in _pf.QUICK] == ["P1 - Grab-Bag", "P2 - Plot-Centric", "P3 - Portal Designer Demo",
+      "P4 - Custom World Demo"], "the installer's preset names are the config tool's Quick Presets (LuciDin's names, 30 Nov)")
 for i, n in enumerate(br.PRESET_NAMES):
     t = open(os.path.join(pdir, n), "rb").read()
-    check(not t.startswith(b"\xef\xbb\xbf") and b"\r" not in t and t.startswith(b"-- Portal Hub preset: Preset %d, " % (i + 1)), n + ": no BOM, LF, its header")
+    check(not t.startswith(b"\xef\xbb\xbf") and b"\r" not in t and t.startswith(b"-- Portal Hub preset: P%d - " % (i + 1)), n + ": no BOM, LF, its header (LuciDin's names, 30 Nov)")
     check(b"made by the author" in t.lower() and b"PROFILES tab" in t, n + ": the header says the author made it and where to load it")
     check(b"this pack's AbioticFactor folder" not in t, n + ": no word of the old preset zips")
 check(b"Anteverse Creation Tutorial" in open(os.path.join(pdir, "pack4-custom-worlds.lua"), "rb").read(),
@@ -354,6 +358,13 @@ import shutil  # noqa: E402
 import xml.etree.ElementTree as ET  # noqa: E402
 check(raises(lambda: br.fill_fomod("x @NOPE@ y", "1.0.0", 1, 2)), "fill_fomod refuses an unknown placeholder")
 check(br.fill_fomod("@VERSION@ @VERSION_TAG@ @AI_COMMITS@/@ALL_COMMITS@", "1.0.0", 7, 9) == "1.0.0 V1 7/9", "fill_fomod fills the four values")
+check(br.fill_fomod("@ABOUT_P1@", "1.0.0", 1, 1, {"ABOUT_P1": 'a < b & "c"'}) == 'a &lt; b &amp; "c"', "fill_fomod XML-escapes a preset's text")
+check(raises(lambda: br.fill_fomod("@ABOUT_P9@", "1.0.0", 1, 1, {"ABOUT_P1": "x"})), "an unknown preset placeholder is refused")
+sys.path.insert(0, os.path.join(br.ROOT, "tools", "PortalHubConfig"))
+import profiles as _pf2  # noqa: E402
+for _n in br.PRESET_NAMES:
+    _txt = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", "presets", _n), encoding="utf-8").read()
+    check(br.preset_about(_txt) == _pf2.preset_about(_txt) and br.preset_about(_txt), "the builder reads %s's description as the tool does" % _n)
 ai, total = br.commit_counts()
 check(0 <= ai <= total and total > 0, "commit_counts: commits made with Claude, never more than all (%d of %d)" % (ai, total))
 check(br.PLAYER_CONFIG == "AbioticFactor/" + br.HUB_DST + "config.lua" and not br.allowed_install_destination(br.PLAYER_CONFIG),
@@ -409,7 +420,8 @@ try:
         check("No preset (blank)" not in [pl.get("name") for pl in steps["Presets"].iter("plugin")]
               and len(list(steps["Presets"].iter("plugin"))) == 4, "the presets page offers the four presets only (No is the page before)")
         plugins = {pl.get("name"): pl for pl in root.iter("plugin")}
-        p4 = plugins["Preset 4 - Custom Worlds Demo"].find("typeDescriptor/dependencyType")
+        p4 = plugins["P4 - Custom World Demo"].find("typeDescriptor/dependencyType")
+        check([pl.get("name") for pl in steps["Presets"].iter("plugin")] == [p[2] for p in br.PACKS], "the presets page uses the presets' names")
         check(p4 is not None and p4.find("defaultType").get("name") == "NotUsable"
               and [(f.get("flag"), f.get("value")) for f in p4.iter("flagDependency")] == [("cwd", "yes")]
               and p4.find("patterns/pattern/type").get("name") == "Optional",
@@ -439,6 +451,11 @@ try:
               "always installed: main, slots, manual_exits, config.example.lua (the blank guide), the four presets, the pak set; never config.lua")
         check(not any((f.get("destination") or "").replace("\\", "/").rsplit("/", 1)[-1] == "designs.lua" for f in root.iter("file")),
               "the installer never writes designs.lua (demo-designs.lua is its own file, in Presets)")
+        for i, (n, _, title) in enumerate(br.PACKS):     # LuciDin, 1 Dec: the installer shows each preset's own header text
+            about = br.preset_about(open(os.path.join(pdir, n), encoding="utf-8").read())
+            check(plugins[title].findtext("description").startswith(about + "\n\n"), "the installer's %s description is its header text" % title)
+        check("Written as config.lua, replacing any you have." in plugins["P1 - Grab-Bag"].findtext("description")
+              and "greyed out" in plugins["P4 - Custom World Demo"].findtext("description"), "the functional lines stay under the text")
         dis = plugins["AI use"].findtext("description")
         for s in ("Portal Hub was made with heavy use of AI.", "was written by Claude, Anthropic's AI, through Claude Code",
                   "%d of the project's %d commits so far were made with Claude." % (ai, total),

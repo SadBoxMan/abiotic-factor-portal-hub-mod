@@ -9,7 +9,7 @@ never have to touch a file by hand. It is **completely optional (but highly reco
 - Works with the game's own worlds. No game files are replaced: the hub is a UE4SS Lua mod.
 - Starts **blank**: only the game's own portals, until you add yours. Every portal world already has a Manual Hub Exit (section 5).
 - **The author's four presets are built in:** Vortex's installer can start you on one, so you see the hub at work on your first start,
-  and the config tool's **PROFILES** tab loads any of them later (offering to back up your own setup first). Preset 4 demos a 2.0
+  and the config tool's **PROFILES** tab loads any of them later (offering to back up your own setup first). P4 demos a 2.0
   teaser: four small custom worlds (World A-D), a download of their own. Custom worlds are unsupported in 1.0 (see section 7).
 
 **The downloads** (on the mod's Nexus page and its GitHub Release; the files are the same in both places). Every zip starts with the
@@ -54,8 +54,8 @@ program as downloaded, see section 3). Two ways to install; pick one.
    - **Install a preset?** "No, I don't want a preset (Or you already have a Portal Hub Assignment)" keeps your `config.lua` as it
      is (or starts blank) and skips the next two pages. "Yes, I want a Preset (this will overwrite any existing Portal Hub Assignment
      file)" goes on to them, and the preset you pick **replaces your `config.lua`**: back yours up first if you want to keep it.
-   - **Custom World Demo** (on Yes): is it installed? Only Preset 4 needs it.
-   - **Presets** (on Yes): Preset 1 Demo, 2 Story, 3 Custom Portal Demo, or 4 Custom Worlds Demo (greyed out unless you said the Custom
+   - **Custom World Demo** (on Yes): is it installed? Only P4 needs it.
+   - **Presets** (on Yes): P1 - Grab-Bag, P2 - Plot-Centric, P3 - Portal Designer Demo or P4 - Custom World Demo (greyed out unless you said the Custom
      World Demo is installed; a page warns that custom worlds are a preview). It is written as `config.lua`, so it shows on your next
      start. With Vortex that `config.lua` then belongs to the mod: uninstalling or disabling the mod removes it, and after you change it
      in the config tool, Vortex asks on its next deploy whether to keep the change (keep it). To change presets later without that,
@@ -117,24 +117,24 @@ UE4SS, the hub's files and the `mods.txt` line. If something is missing it says 
 is installed. It only ever writes the hub's `config.lua` and `designs.lua` (your saved designs), and your profiles and backups beside
 them (`Scripts\Profiles\`, `Scripts\Backups\`).
 
-- **Slots:** click an open slot to give it a world, a look, a light colour and brightness, and an exit mode (M.H.E., GAME, HUB or
+- **Portal Hub tab (the slots):** click an open slot to give it a world, a look, a light colour and brightness, and an exit mode (M.H.E., GAME, HUB or
   DYNAMIC; picking a world sets M.H.E.). A-1, A-2 and B-3 are the game's own Stone Garden, Torii and Cabin portals and are locked.
 - **Portal Designer tab:** build your own portal designs, save them under a name, and pick them for any slot (below).
-- **Hub Exits tab:** an on/off switch for each world's Manual Hub Exit.
+- **M.H.E. tab:** an on/off switch for each world's Manual Hub Exit.
 - **Custom Worlds tab:** connect a world that comes in its own pak (advanced, see section 7).
 - **Profiles tab:** load one of the author's presets, save your own setups, or go back to a backup (below).
-- **Save**, then restart the game to apply it. **Restart All Mods** in the UE4SS window works for a quick try (see Known issues).
+- **SAVE CHANGES**, then restart the game to apply it. **Restart All Mods** in the UE4SS window works for a quick try (see Known issues).
 
 ### Profiles
 
 A profile is a whole portal room setup: a `config.lua` kept as a file. The **PROFILES** tab lists them on the left, and the right side
 shows the selected one's portal assignments (each slot's world, look and exit mode) before you load it:
 
-- **Quick Presets:** the author's four presets (section 7), built into the tool. **Preset 4 - Custom Worlds Demo** can only be loaded
+- **Quick Presets:** the author's four presets (section 7), built into the tool. **P4 - Custom World Demo** can only be loaded
   when the Custom World Demo's twelve files are in `Content\Paks\~mods\` (the tool checks).
-- **Your profiles:** **SAVE AS PROFILE** keeps the setup as it is in the editor (unsaved changes too) as
+- **Your profiles:** **SAVE PROFILE** keeps the setup as it is in the editor (unsaved changes too) as
   `Scripts\Profiles\<name>.lua`.
-- **Backups:** **LOAD INTO CONFIG.LUA** writes the profile into `config.lua`. If your `config.lua` holds a setup of its own (anything
+- **Backups:** **LOAD PROFILE** writes the profile into `config.lua`. If your `config.lua` holds a setup of its own (anything
   other than the blank default), it first offers to back it up to `Scripts\Backups\config-before-<profile>-<date>-<time>.lua`. Backups
   are listed here too, so one click loads yours back.
 
@@ -164,10 +164,14 @@ can't be shown there: the preview stays grey), and a **scale preview**: the port
 height, to the same scale. A portal's Manual Hub Exit turns to face you as you walk around it (door and arch shapes stay put; hub portals
 never turn).
 
-**Duplicate**, **Rename** and **Delete** (it asks first) work on the selected design. Renaming updates every slot that uses it; deleting
-puts those slots back on the Default Portal look. Your designs appear at the bottom of every slot's **Portal look** list. **Save** writes
+**DUPE**, **RENAME** and **DELETE** (it asks first) work on the selected design. Renaming updates every slot that uses it; deleting
+puts those slots back on the Default Portal look. Your designs appear at the bottom of every slot's **Portal look** list. **SAVE CHANGES** writes
 them to `designs.lua` beside `config.lua`; a slot that uses one says `design = "Your name"` in `config.lua`. A portal's Manual Hub Exit
 always takes that portal's design.
+
+The author's nine demo designs (`DEMO: ...`, the ones P3 uses) are listed too, under **DEMO DESIGNS** and in every look list. They
+come with Portal Hub (`Mods\PortalHub\Presets\demo-designs.lua`) and can't be changed in the editor: **DUPE** makes your own copy to
+change. A design of your own with the same name takes its place.
 
 **The exe is not signed.** Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**. To stop it
 asking, right-click the downloaded zip **before extracting it** > Properties > tick **Unblock** > OK, then extract again. Some antivirus
@@ -224,7 +228,7 @@ not a hub portal leads there:
 - If a hub portal leads to that world, the MHE takes you back to it. For the game's homes, it takes you to their own portal in the hub room.
 - If no hub portal leads there, the MHE takes you to the **Failsafe Exit**: an invisible landing spot on the top tier of the portal room.
 
-Switch a world's MHE off on the editor's Hub Exits tab (`mhe = { train_start = false }` in `config.lua`). The spots are kept in
+Switch a world's MHE off on the editor's M.H.E. tab (`mhe = { train_start = false }` in `config.lua`). The spots are kept in
 `Mods\PortalHub\Scripts\manual_exits.lua`, one line per world (`[arrival pad id] = { x, y, z, yaw }`). You may edit it; press NUMPAD 1
 or restart the game to use the changes. A world set to **manual** with no MHE recorded falls back to **game**.
 
@@ -246,12 +250,12 @@ config tool:
 
 | Preset | File | What it is |
 |---|---|---|
-| 1, Demo | `pack1-demo.lua` | The flagship sample: nine varied optional worlds, no major story spoilers, every portal leading back through its world's Manual Hub Exit |
-| 2, Story | `pack2-story.lua` | Nine worlds from the story, in story order (Far Garden to Shadowgate); contains story spoilers |
-| 3, Custom Portal Demo | `pack3-custom-portal-demo.lua` | Nine worlds, each through one of the author's demo portal designs (Geo rings, a white hole, a lightning sphere, a rift, Tiny, the Mall door, a Friendly ring): Far Garden, Flathill, The Train, North Pole, Dunkeltaler Forest, The World in the Mirror, The Pool Room, Some Distant Shore, Furniture Store |
-| 4, Custom Worlds Demo | `pack4-custom-worlds.lua` | The four 2.0 teaser worlds (World A-D) on slots C-1 to C-4 (needs the Custom World Demo download; unsupported preview) |
+| P1 - Grab-Bag | `pack1-demo.lua` | The flagship sample: nine varied optional worlds, no major story spoilers, every portal leading back through its world's Manual Hub Exit |
+| P2 - Plot-Centric | `pack2-story.lua` | Nine worlds from the story, in story order (Far Garden to Shadowgate); contains story spoilers |
+| P3 - Portal Designer Demo | `pack3-custom-portal-demo.lua` | Nine worlds, each through one of the author's demo portal designs (Geo rings, a white hole, a lightning sphere, a rift, Tiny, the Mall door, a Friendly ring): Far Garden, Flathill, The Train, North Pole, Dunkeltaler Forest, The World in the Mirror, The Pool Room, Some Distant Shore, Furniture Store |
+| P4 - Custom World Demo | `pack4-custom-worlds.lua` | The four 2.0 teaser worlds (World A-D) on slots C-1 to C-4 (needs the Custom World Demo download; unsupported preview) |
 
-**The demo designs:** Preset 3's nine designs (all named `DEMO: ...`) come with the main download in `Mods\PortalHub\Presets\demo-designs.lua`. The hub reads that file beside your own `designs.lua`, so any portal may use a demo design by name; a design of your own with the same name wins. Nothing writes your `designs.lua` for them, and an update replaces `demo-designs.lua` (keep designs of your own in `designs.lua`).
+**The demo designs:** P3's nine designs (all named `DEMO: ...`) come with the main download in `Mods\PortalHub\Presets\demo-designs.lua`. The hub reads that file beside your own `designs.lua`, so any portal may use a demo design by name; a design of your own with the same name wins. Nothing writes your `designs.lua` for them, and an update replaces `demo-designs.lua` (keep designs of your own in `designs.lua`).
 
 **Three ways to use one:** pick it in Vortex's installer (section 2a); load it in the config tool's **PROFILES** tab (section 3,
 Profiles), which offers to back up your own setup first; or by hand: back up `Mods\PortalHub\Scripts\config.lua` (if you have one yet),
@@ -262,7 +266,7 @@ editor afterwards like any other config.
 is already in 1.0, and four small demo worlds (World A-D) come in `P.H.A.T. Custom World Demo V1.zip`, a download of its own (so you can look at them
 on their own too). **They are unsupported in 1.0:** expect rough edges, and please don't report them as bugs. Install it with Vortex or
 unzip it into `<game>\AbioticFactor\`: this puts four sets of three files (`WorldA_P.pak/.ucas/.utoc` ... `WorldD_P.*`) in
-`<game>\AbioticFactor\Content\Paks\~mods\`. Install them before you use Preset 4, or its portals lead nowhere.
+`<game>\AbioticFactor\Content\Paks\~mods\`. Install them before you use P4, or its portals lead nowhere.
 
 ## 8. Multiplayer (experimental)
 

@@ -1,4 +1,4 @@
--- Portal Hub: the author's demo portal designs (Preset 3 - Custom Portal Demo uses them). Made by LuciDin in the config editor's
+-- Portal Hub: the author's demo portal designs (P3 - Portal Designer Demo uses them). Made by LuciDin in the config editor's
 -- PORTAL DESIGNER tab (29 November 2026). Shipped with Portal Hub in Mods\PortalHub\Presets\ and read by the hub beside your own
 -- designs.lua: any portal may use them by name (design = "DEMO: Geo Arch"); a design of your own with the same name wins. Updates of
 -- Portal Hub replace this file, so keep designs of your own in designs.lua (the config tool writes that one, never this). Fields as in

@@ -8,18 +8,18 @@ Vortex's installer).
 
 | Preset | File | What it is |
 |---|---|---|
-| 1, Demo | `pack1-demo.lua` | The flagship sample: nine varied optional worlds (Dunkeltaler Forest, Flathill, Royal Range, Rise, The World in the Mirror, Furniture Store, The Pool Room, Some Distant Shore, The Train), no major story spoilers. Every portal leads back through its world's Manual Hub Exit |
-| 2, Story | `pack2-story.lua` | Nine worlds from the story, in story order: Far Garden, Flathill, The Train, Furniture Store, The Mycofields, Canaan, Voussoir, Village Den da'ko Yeer, Shadowgate. Contains story spoilers |
-| 3, Custom Portal Demo | `pack3-custom-portal-demo.lua` | Nine worlds, each through one of the author's demo portal designs (Geo rings, a white hole, a lightning sphere, a rift, Tiny, the Mall door, a Friendly ring): Far Garden, Flathill, The Train, North Pole, Dunkeltaler Forest, The World in the Mirror, The Pool Room, Some Distant Shore, Furniture Store |
-| 4, Custom Worlds Demo | `pack4-custom-worlds.lua` | Demos the 2.0 teaser worlds (World A-D), which come in the Custom World Demo download (below) |
+| P1 - Grab-Bag | `pack1-demo.lua` | The flagship sample: nine varied optional worlds (Dunkeltaler Forest, Flathill, Royal Range, Rise, The World in the Mirror, Furniture Store, The Pool Room, Some Distant Shore, The Train), no major story spoilers. Every portal leads back through its world's Manual Hub Exit |
+| P2 - Plot-Centric | `pack2-story.lua` | Nine worlds from the story, in story order: Far Garden, Flathill, The Train, Furniture Store, The Mycofields, Canaan, Voussoir, Village Den da'ko Yeer, Shadowgate. Contains story spoilers |
+| P3 - Portal Designer Demo | `pack3-custom-portal-demo.lua` | Nine worlds, each through one of the author's demo portal designs (Geo rings, a white hole, a lightning sphere, a rift, Tiny, the Mall door, a Friendly ring): Far Garden, Flathill, The Train, North Pole, Dunkeltaler Forest, The World in the Mirror, The Pool Room, Some Distant Shore, Furniture Store |
+| P4 - Custom World Demo | `pack4-custom-worlds.lua` | Demos the 2.0 teaser worlds (World A-D), which come in the Custom World Demo download (below) |
 
-**The demo designs:** Preset 3's nine designs (all named `DEMO: ...`) come with the main download in `Mods\PortalHub\Presets\demo-designs.lua`. The hub reads that file beside your own `designs.lua`, so any portal may use a demo design by name; a design of your own with the same name wins. Nothing writes your `designs.lua` for them, and an update replaces `demo-designs.lua` (keep designs of your own in `designs.lua`).
+**The demo designs:** P3's nine designs (all named `DEMO: ...`) come with the main download in `Mods\PortalHub\Presets\demo-designs.lua`. The hub reads that file beside your own `designs.lua`, so any portal may use a demo design by name; a design of your own with the same name wins. Nothing writes your `designs.lua` for them, and an update replaces `demo-designs.lua` (keep designs of your own in `designs.lua`).
 
 ## Use a preset
 
 - **In Vortex's installer:** answer "Yes, I want a Preset" on the "Install a preset?" page and pick one: it is written as `config.lua`,
   **replacing any `config.lua` you have** (back yours up first). "No" keeps your `config.lua` and skips the presets.
-- **In the config tool:** PROFILES tab > pick it > LOAD INTO CONFIG.LUA. If your `config.lua` holds a setup of your own, the tool first
+- **In the config tool:** PROFILES tab > pick it > LOAD PROFILE. If your `config.lua` holds a setup of your own, the tool first
   offers to back it up (`Scripts\Backups\`), and lists the backup so you can load it back.
 - **By hand:** back up `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.lua` if you have one, copy the preset
   from `Mods\PortalHub\Presets\` into that `Scripts` folder, rename it to `config.lua`, and restart the game.
@@ -30,8 +30,8 @@ You can change a preset in the config tool afterwards like any other config.
 
 `P.H.A.T. Custom World Demo V1.zip` holds the four teaser worlds, a download of their own (so you can look at them separately too).
 Installing it (Vortex, or unzipped into `<game>\AbioticFactor\`) puts twelve files (`WorldA_P.pak/.ucas/.utoc` ... `WorldD_P.*`) in
-`<game>\AbioticFactor\Content\Paks\~mods\`. Install it before you use Preset 4, or its custom-world portals lead nowhere: Vortex's
-installer greys Preset 4 out unless you say the demo is installed, and the config tool loads Preset 4 only when it finds the twelve files.
+`<game>\AbioticFactor\Content\Paks\~mods\`. Install it before you use P4, or its custom-world portals lead nowhere: Vortex's
+installer greys P4 out unless you say the demo is installed, and the config tool loads P4 only when it finds the twelve files.
 
 Custom worlds are what Portal Hub 2.0 is about. **In 1.0 they are an unsupported preview:** expect rough edges, and please don't report
 them as bugs. In multiplayer, every player needs the hub, these paks and the same preset. To remove them, delete those twelve files.

@@ -23,7 +23,7 @@ Names (LuciDin, 26 Nov): zip_names(); "V1" is version_tag(VERSION). Format: his 
         fomod\info.xml, fomod\ModuleConfig.xml   from tools\release\fomod\, with @VERSION@, @VERSION_TAG@, @AI_COMMITS@ and
                                 @ALL_COMMITS@ filled in here. The pages, in LuciDin's order: AI use, the hub (required), UE4SS (asked; a
                                 warning page on no), the config tool (asked; a warning page on no, the Vortex Tools steps on yes),
-                                "Install a preset?" (No skips the rest; Yes: the Custom World Demo (asked), the presets (Preset 4
+                                "Install a preset?" (No skips the rest; Yes: the Custom World Demo (asked), the presets (P4
                                 greyed out unless the demo was said to be installed; a warning page for it)), thank you. Vortex cannot
                                 check other mods' files in this game, so it asks. A picked preset is written as config.lua over any
                                 existing one (LuciDin, 28 Nov: "If they got this far they should know the risks"), from Presets\
@@ -121,13 +121,14 @@ WORLDS_DL = ("World-A-D", "World A-D")
 # shipped inside the package (no preset zips any more, LuciDin 28 Nov). All four are required.
 PRESETS_SRC = "tools/PortalHubConfig/presets"
 PACKS = [   # preset file, its FOMOD flag value, the title the installer and the header use
-    ("pack1-demo.lua", "pack1", "Preset 1 - Demo"),
-    ("pack2-story.lua", "pack2", "Preset 2 - Story"),
-    ("pack3-custom-portal-demo.lua", "pack3", "Preset 3 - Custom Portal Demo"),   # LuciDin, 28-29 Nov (replaced Builder Worlds)
-    ("pack4-custom-worlds.lua", "pack4", "Preset 4 - Custom Worlds Demo"),
+    # titles: LuciDin's names (30 Nov, CRD-054), the same as the config tool's Quick Presets (profiles.QUICK)
+    ("pack1-demo.lua", "pack1", "P1 - Grab-Bag"),
+    ("pack2-story.lua", "pack2", "P2 - Plot-Centric"),
+    ("pack3-custom-portal-demo.lua", "pack3", "P3 - Portal Designer Demo"),   # LuciDin, 28-29 Nov (replaced Builder Worlds)
+    ("pack4-custom-worlds.lua", "pack4", "P4 - Custom World Demo"),
 ]
 PRESET_NAMES = tuple(p[0] for p in PACKS)
-# The author's demo designs (CRD-053, LuciDin 28-29 Nov): Preset 3's portals use them; the package installs them always, beside the presets,
+# The author's demo designs (CRD-053, LuciDin 28-29 Nov): P3's portals use them; the package installs them always, beside the presets,
 # and the hub reads them beside the player's designs.lua (read only); the config tool bundles them with its Quick Presets.
 DEMO_DESIGNS = "demo-designs.lua"
 PRESET_FILES = PRESET_NAMES + (DEMO_DESIGNS,)       # what tools/PortalHubConfig/presets holds and the package's Presets folder gets
@@ -363,15 +364,36 @@ def commit_counts():
     return sum(1 for b in bodies if "Co-Authored-By: Claude" in b), total
 
 
-def fill_fomod(text, version, ai_commits, all_commits):
-    """The FOMOD's @...@ values filled in; refuses one it does not know (a typo would ship as text)."""
+def preset_about(text):
+    """A preset's description: its header comment up to "To use it" / "Portal Hub configuration.", one comment line per line, without
+    the "Portal Hub preset: <name>. Made by ... ." opening: the same rule as the config tool's profiles.preset_about (a test keeps them
+    equal), so the installer shows the words the PROFILES tab does (LuciDin, 1 Dec: "Use my header text")."""
+    out = []
+    for line in text.splitlines():
+        if not line.startswith("--"):
+            break
+        line = line[2:].strip()
+        if line.startswith("To use it") or line.startswith("Portal Hub configuration."):
+            break
+        out.append(line)
+    return re.sub(r"^Portal Hub preset: [^.]*\.\s*(Made by [^)]*\)\.\s*)?", "", "\n".join(out)).strip()
+
+
+def xml_text(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def fill_fomod(text, version, ai_commits, all_commits, abouts=None):
+    """The FOMOD's @...@ values filled in (abouts: {"ABOUT_P1": text, ...}, XML-escaped here); refuses one it does not know (a typo
+    would ship as text)."""
     values = {"VERSION": version, "VERSION_TAG": version_tag(version), "AI_COMMITS": str(ai_commits), "ALL_COMMITS": str(all_commits)}
+    values.update({k: xml_text(v) for k, v in (abouts or {}).items()})
 
     def sub(m):
         if m.group(1) not in values:
             raise ValueError("unknown FOMOD placeholder @%s@" % m.group(1))
         return values[m.group(1)]
-    return re.sub(r"@([A-Z_]+)@", sub, text)
+    return re.sub(r"@([A-Z0-9_]+)@", sub, text)
 
 
 # The installer's pages, in LuciDin's order (28 Nov): a page added, renamed or moved must be changed here too, on purpose.
@@ -414,7 +436,7 @@ def fomod_problems(stage):
             data = f.read()
         if any(b > 127 for b in data):
             p.append("fomod/%s is not plain ASCII" % fn)
-        if re.search(rb"@[A-Z_]+@", data):
+        if re.search(rb"@[A-Z0-9_]+@", data):
             p.append("fomod/%s still has a @...@ placeholder" % fn)
         try:
             docs[fn] = ET.fromstring(data)
@@ -604,13 +626,14 @@ def stage_package(stage):
         if forced_completion_on(data.decode("utf-8", errors="replace")):   # off unless a config turns it on (CRD-040): say so
             print("NOTE: %s turns forced completion on for a portal (players who pick it get it on)" % preset)
     if not is_committed(PRESETS_SRC + "/" + DEMO_DESIGNS):
-        sys.exit("BUILD REFUSED: %s/%s is not %s: Preset 3's portals need it" % (PRESETS_SRC, DEMO_DESIGNS, "in the working tree" if WORKTREE else "committed at HEAD"))
+        sys.exit("BUILD REFUSED: %s/%s is not %s: P3's portals need it" % (PRESETS_SRC, DEMO_DESIGNS, "in the working tree" if WORKTREE else "committed at HEAD"))
     put(stage, PRESETS_DST + DEMO_DESIGNS, committed(PRESETS_SRC + "/" + DEMO_DESIGNS))
     ai, total = commit_counts()
+    abouts = {"ABOUT_P%d" % (i + 1): preset_about(committed(PRESETS_SRC + "/" + p[0]).decode("utf-8")) for i, p in enumerate(PACKS)}
     for fn in FOMOD_FILES:
         data = committed(FOMOD_SRC + fn)
         if fn.endswith(".xml"):
-            data = fill_fomod(data.decode("utf-8"), VERSION, ai, total).encode("utf-8")
+            data = fill_fomod(data.decode("utf-8"), VERSION, ai, total, abouts).encode("utf-8")
         put(stage, FOMOD_DST + fn, data)
     put(stage, OVERRIDE, committed(OVERRIDE_SRC))
     print("installer: AI use page says %d of %d commits were made with Claude" % (ai, total))

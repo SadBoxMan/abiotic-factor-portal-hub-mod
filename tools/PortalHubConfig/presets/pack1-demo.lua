@@ -1,4 +1,4 @@
--- Portal Hub preset: Preset 1, Demo (the flagship sample). Made by the author, LuciDin, in the Portal Hub config editor (13 November 2026).
+-- Portal Hub preset: P1 - Grab-Bag (the flagship sample). Made by the author, LuciDin, in the Portal Hub config editor (13 November 2026).
 -- A full suite of carefully curated Anteverses that contain no major Plot Progression.
 -- The mode of exit in this preset is "M.H.E."
 -- To use it: load it in the config tool's PROFILES tab (it offers to back up your config.lua first), or back up

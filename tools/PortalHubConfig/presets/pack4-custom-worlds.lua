@@ -1,4 +1,4 @@
--- Portal Hub preset: Preset 4, Custom Worlds Demo. Made by the author, LuciDin, in the Portal Hub config editor (14 November 2026).
+-- Portal Hub preset: P4 - Custom World Demo. Made by the author, LuciDin, in the Portal Hub config editor (14 November 2026).
 -- WARNING - AUTHORIZED CLEARANCE ONLY!
 -- -=OVERRIDDEN=-
 -- This preset shows off the upcoming "Anteverse Creation Tutorial" with four brand new Anteverses for you to explore! This is meant to show off the "art of the possible" with each Anteverse demonstrating a different aspect it can carry!
