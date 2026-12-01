@@ -165,13 +165,14 @@ height, to the same scale. A portal's Manual Hub Exit turns to face you as you w
 never turn).
 
 **DUPE**, **RENAME** and **DELETE** (it asks first) work on the selected design. Renaming updates every slot that uses it; deleting
-puts those slots back on the Default Portal look. Your designs appear at the bottom of every slot's **Portal look** list. **SAVE CHANGES** writes
+puts those slots back on the Default Portal look. Your designs appear at the bottom of every slot's **PORTAL DESIGN** list. **SAVE CHANGES** writes
 them to `designs.lua` beside `config.lua`; a slot that uses one says `design = "Your name"` in `config.lua`. A portal's Manual Hub Exit
 always takes that portal's design.
 
 The author's nine demo designs (`DEMO: ...`, the ones P3 uses) are listed too, under **DEMO DESIGNS** and in every look list. They
 come with Portal Hub (`Mods\PortalHub\Presets\demo-designs.lua`) and can't be changed in the editor: **DUPE** makes your own copy to
-change. A design of your own with the same name takes its place.
+change. A design of your own with the same name takes its place. The **DEMO DESIGNS: SHOWN / HIDDEN** switch under the buttons hides
+them from the editor's lists once you no longer need them (a slot that uses one keeps it; the hub still draws it in game).
 
 **The exe is not signed.** Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**. To stop it
 asking, right-click the downloaded zip **before extracting it** > Properties > tick **Unblock** > OK, then extract again. Some antivirus
