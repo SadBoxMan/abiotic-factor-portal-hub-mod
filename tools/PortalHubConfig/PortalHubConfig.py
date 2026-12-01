@@ -739,6 +739,58 @@ def ask_text(parent, title, text, initial, check):
     return d.present()
 
 
+def ask_profile(parent, title, text, check):
+    """SAVE PROFILE's box (CRD-056): the profile's name, and who saves it (Personnel Name, role, a Defense Analyst's rank; all
+    optional). check(name) gives why the profile name can't be used. Returns (name, author, role, rank), or None (cancelled)."""
+    d = Dialog(parent, title)
+    tk.Label(d.body, text=text, bg=T["chassis"], fg=T["fg"], font=font(10), justify="left", wraplength=px(440)).pack(anchor="w")
+    var, who = tk.StringVar(), tk.StringVar()
+    box = Field(d.body, var, width=40)
+    box.pack(fill="x", pady=(px(8), 0))
+
+    def label(host, words):
+        tk.Label(host, text=words, bg=T["chassis"], fg=T["fg"], font=font(9, True), anchor="w").pack(fill="x", pady=(px(8), px(2)))
+
+    label(d.body, "Personnel Name (optional)")
+    who_box = Field(d.body, who, width=40)
+    who_box.pack(fill="x")
+    label(d.body, "Role (optional)")
+
+    def pick_role(v):
+        role.show(v, v)
+        if v == pf.RANK_ROLE:
+            ranks.pack(fill="x", after=role)
+        else:
+            ranks.pack_forget()
+
+    role = Drop(d.body, lambda: [("(none)", "", "")] + [(r, "", r) for r in pf.ROLES], pick_role)
+    role.pack(fill="x")
+    role.show("", "")
+    ranks = tk.Frame(d.body, bg=T["chassis"])            # shown for a Defense Analyst only
+    label(ranks, "Rank")
+    rank = Drop(ranks, lambda: [(r, "", r) for r in pf.RANKS], lambda v: rank.show(v, v))
+    rank.pack(fill="x")
+    rank.show(pf.RANKS[0], pf.RANKS[0])
+    msg = tk.Label(d.body, bg=T["chassis"], fg=T["bad"], font=font(9), anchor="w", justify="left", wraplength=px(440))
+    msg.pack(fill="x", pady=(px(4), 0))
+
+    def ok():
+        why = check(var.get()) or pf.author_problem(who.get())
+        if why:
+            msg.configure(text=why)
+            return
+        d.close((var.get().strip(), pf.clean_author(who.get()), role.value, rank.value if role.value == pf.RANK_ROLE else ""))
+
+    row = tk.Frame(d.body, bg=T["chassis"])
+    row.pack(anchor="e", pady=(px(10), 0))
+    Btn(row, "OK", ok, primary=True).pack(side="left", padx=(px(6), 0))
+    Btn(row, "CANCEL", lambda: d.close(None)).pack(side="left", padx=(px(6), 0))
+    for f in (box, who_box):
+        f.entry.bind("<Return>", lambda e: ok())
+    box.entry.focus_set()
+    return d.present()
+
+
 def read_png(path):
     """(width, height, pixels) of an 8-bit, non-interlaced PNG (grey, grey + alpha, RGB, RGBA or palette), pixels a flat list of
     (r, g, b, a) rows top to bottom; None for anything else. Standard library only: Tk 8.6 can't hand out a pixel's alpha, and the ring
@@ -1623,13 +1675,15 @@ class App:
         return ""
 
     def profile_kind(self, x):
-        """The small line under the profile's title: a preset's maker, your profile's name, or a backup's date (from its file name)."""
+        """The small line under the profile's title: a preset's maker, your profile's name and who saved it, or a backup's date (from its
+        file name)."""
         if x is None:
             return ""
         if x.kind == "quick":
-            return "QUICK PRESET // Cordona Corporations"
+            return f"QUICK PRESET // {pf.PRESET_BY}"
         if x.kind == "profile":
-            return x.title                      # "// Dr. {author}" comes with its own card
+            who = pf.byline(x.author, x.role, x.rank)
+            return f"{x.title} // {who}" if who else x.title
         m = re.search(r"(\d{4}-\d{2}-\d{2})-\d{4}(-\d+)?\.lua$", x.path)
         return f"BACKUP // {m.group(1) if m else os.path.basename(x.path)}"
 
@@ -1714,17 +1768,18 @@ class App:
         if probs:
             ask(self.root, "Save as profile", "Fix these first:\n\n" + "\n".join(probs), [("OK", 1)])
             return
-        name = ask_text(self.root, "Save as profile", "Name this profile. It is saved as Scripts\\Profiles\\<name>.lua with the setup as it is "
-                                                      "in the editor now (unsaved changes too; your designs stay in designs.lua).",
-                        "", pf.name_problem)
-        if not name:
+        got = ask_profile(self.root, "Save as profile", "Name this profile. It is saved as Scripts\\Profiles\\<name>.lua with the setup as it is "
+                                                        "in the editor now (unsaved changes too; your designs stay in designs.lua).",
+                          pf.name_problem)
+        if not got:
             return
+        name, author, role, rank = got
         path = pf.profile_path(self.path, name)
         if os.path.exists(path) and not ask(self.root, "Save as profile", f"A profile called {name} exists. Replace it?",
                                             [("REPLACE", 1), ("CANCEL", 0)]):
             return
         try:
-            pf.save_profile(self.path, name, self.cfg.render())
+            pf.save_profile(self.path, name, self.cfg.render(), author, role, rank)
         except (OSError, ValueError, LuaError) as err:
             self.status.configure(fg=T["status_bad"], text=f"Could not save the profile: {err}")
             return

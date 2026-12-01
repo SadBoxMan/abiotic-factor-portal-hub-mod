@@ -6,6 +6,8 @@ A profile is a whole config.lua kept as a file. Three kinds, in the tab's order:
   Your profiles   SAVE AS PROFILE writes the current setup to Scripts\\Profiles\\<name>.lua.
   Backups         loading a profile over a config.lua that holds a setup of its own (it differs from the blank default) first offers
                   a backup: Scripts\\Backups\\config-before-<profile>-<date>-<time>.lua, never overwritten.
+SAVE PROFILE also records who saved it (CRD-056, LuciDin 1 Dec): Personnel Name, role and a Defense Analyst's rank, as comment
+lines at the top of the file ("-- Personnel Name: ...", "-- Personnel Role: ...", "-- Personnel Rank: ..."), which the hub's Lua skips.
 Loading a profile writes config.lua (never config.example.lua) with the profile's bytes; designs.lua is never touched (a profile is
 config.lua only: LuciDin). Scripts is the folder that holds config.lua.
 
@@ -36,6 +38,15 @@ QUICK = [
 NAME_MAX = 40
 NAME_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 _\-().']*$")
 WINDOWS_RESERVED = {"con", "prn", "aux", "nul"} | {"com%d" % i for i in range(1, 10)} | {"lpt%d" % i for i in range(1, 10)}
+# Who saved a profile (CRD-056). The roles are the game's jobs (no Iron Mode: LuciDin); the Defense Analyst has a rank.
+ROLES = ("Lab Assistant", "Epimedical Bionomicist", "Trans-Kinematic Researcher", "Archotechnic Consultant", "Phytogenetic Botanist",
+         "Somatic Gastrologist", "Paratheoretical Physicist", "Defense Analyst", "Summer Intern")
+RANK_ROLE = "Defense Analyst"
+RANKS = ("Ofc.", "Sgt.", "Lt.", "Cpt.", "Chief")                            # the first is the one preselected
+NO_DR_ROLES = ("Lab Assistant", "Summer Intern", "Defense Analyst")        # no "Dr." before their name
+AUTHOR_MAX = 40
+PRESET_BY = "J.C. Cordona, Chairman & CEO of Cordona Corporations"
+BYLINE_TAGS = (("name", "-- Personnel Name:"), ("role", "-- Personnel Role:"), ("rank", "-- Personnel Rank:"))
 
 
 @dataclass
@@ -45,6 +56,9 @@ class Profile:
     path: str              # the file
     needs: tuple = ()      # pak files (in Content\Paks\~mods) it needs: the Quick Presets' Custom Worlds Demo
     about: str = ""        # the description (a Quick Preset's header comment)
+    author: str = ""       # a saved profile's Personnel Name, role and rank ('' = not given)
+    role: str = ""
+    rank: str = ""
 
 
 def scripts_dir(config_path):
@@ -95,7 +109,15 @@ def saved_profiles(config_path):
     if not os.path.isdir(d):
         return []
     names = sorted((f for f in os.listdir(d) if f.lower().endswith(".lua") and os.path.isfile(os.path.join(d, f))), key=str.lower)
-    return [Profile("profile", f[:-4], os.path.join(d, f)) for f in names]
+    out = []
+    for f in names:
+        path = os.path.join(d, f)
+        try:
+            who = read_byline(_strip_bom(_read(path)).decode("utf-8"))
+        except (OSError, UnicodeDecodeError):
+            who = ("", "", "")
+        out.append(Profile("profile", f[:-4], path, author=who[0], role=who[1], rank=who[2]))
+    return out
 
 
 def backups(config_path):
@@ -221,16 +243,73 @@ def name_problem(name, config_path=None):
     return ""
 
 
+def clean_author(name):
+    """A Personnel Name as it is kept: one line of printable text, without a typed leading "Dr." (the tool adds it where it fits)."""
+    s = "".join(c for c in " ".join(str(name).split()) if c.isprintable())
+    return re.sub(r"^(?:dr(?:\.\s*|\s+|$))+", "", s, flags=re.IGNORECASE).strip()
+
+
+def author_problem(name):
+    """Why a Personnel Name can't be used ('' = fine; it may be left empty)."""
+    return "At most %d characters." % AUTHOR_MAX if len(clean_author(name)) > AUTHOR_MAX else ""
+
+
+def _header_length(lines):
+    """How many of a file's first lines are comments or blank: where the byline lines live."""
+    n = 0
+    while n < len(lines) and (not lines[n].strip() or lines[n].lstrip().startswith("--")):
+        n += 1
+    return n
+
+
+def read_byline(text):
+    """(Personnel Name, role, rank) from a profile's header lines; '' for what is not there or not known."""
+    lines = text.split("\n")                        # not splitlines(): Lua only ends a line at a newline
+    got = {}
+    for line in lines[:_header_length(lines)]:
+        for key, tag in BYLINE_TAGS:
+            if line.startswith(tag) and key not in got:
+                got[key] = line[len(tag):].strip()
+    name = clean_author(got.get("name", ""))[:AUTHOR_MAX].strip()
+    role = got.get("role", "") if got.get("role") in ROLES else ""
+    rank = got.get("rank", "") if role == RANK_ROLE and got.get("rank") in RANKS else ""
+    return name, role, rank
+
+
+def set_byline(text, name="", role="", rank=""):
+    """The config text with these byline lines at the top, in place of any it had (a loaded profile carries its own into config.lua)."""
+    eol = "\r\n" if "\r\n" in text else "\n"
+    lines = text.split("\n")
+    head = _header_length(lines)
+    tags = tuple(tag for _, tag in BYLINE_TAGS)
+    rest = [x for x in lines[:head] if not x.startswith(tags)] + lines[head:]
+    values = {"name": clean_author(name)[:AUTHOR_MAX].strip(), "role": role if role in ROLES else "",
+              "rank": rank if role == RANK_ROLE and rank in RANKS else ""}
+    new = ["%s %s%s" % (tag, values[key], eol) for key, tag in BYLINE_TAGS if values[key]]
+    return "".join(new) + "\n".join(rest)
+
+
+def byline(name, role="", rank=""):
+    """The preview's words for who saved a profile: "Dr. X, Role", "X, Summer Intern", "Lt. X, Defense Analyst", the role alone
+    without a name, '' with neither."""
+    if not name:
+        return role
+    title = rank if role == RANK_ROLE else ("" if role in NO_DR_ROLES else "Dr.")
+    who = ("%s %s" % (title, name)).strip()
+    return "%s, %s" % (who, role) if role else who
+
+
 def profile_path(config_path, name):
     return os.path.join(scripts_dir(config_path), PROFILES, name.strip() + ".lua")
 
 
-def save_profile(config_path, name, text):
-    """Writes text (a whole config.lua) as Scripts\\Profiles\\<name>.lua, UTF-8 without a BOM; returns its path. The caller asks before
-    replacing one of the same name."""
+def save_profile(config_path, name, text, author="", role="", rank=""):
+    """Writes text (a whole config.lua) as Scripts\\Profiles\\<name>.lua, UTF-8 without a BOM, with who saved it in header lines;
+    returns its path. The caller asks before replacing one of the same name."""
     why = name_problem(name)
     if why:
         raise ValueError(why)
+    text = set_byline(text, author, role, rank)
     HubConfig(path=None, text=text)               # never keep a profile that won't load back
     path = profile_path(config_path, name)
     _write(path, text.encode("utf-8"))

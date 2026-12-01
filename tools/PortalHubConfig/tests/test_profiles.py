@@ -135,6 +135,127 @@ with tempfile.TemporaryDirectory() as d:
     except Exception:
         check(rb(cl) == keep, "an unreadable profile is refused and config.lua is left as it was")
 
+# ------------------------------------------------------------------ who saved a profile (CRD-056)
+check(pf.ROLES == ("Lab Assistant", "Epimedical Bionomicist", "Trans-Kinematic Researcher", "Archotechnic Consultant",
+                   "Phytogenetic Botanist", "Somatic Gastrologist", "Paratheoretical Physicist", "Defense Analyst", "Summer Intern"),
+      "the nine jobs, no Iron Mode")
+check(pf.RANKS == ("Ofc.", "Sgt.", "Lt.", "Cpt.", "Chief"), "the five ranks, lowest first")
+for args, want in ((("Smith",), "Dr. Smith"), (("Smith", "Somatic Gastrologist"), "Dr. Smith, Somatic Gastrologist"),
+                   (("Smith", "Summer Intern"), "Smith, Summer Intern"), (("Smith", "Lab Assistant"), "Smith, Lab Assistant"),
+                   (("Smith", "Defense Analyst", "Cpt."), "Cpt. Smith, Defense Analyst"),
+                   (("Smith", "Defense Analyst"), "Smith, Defense Analyst"), (("", "Summer Intern"), "Summer Intern"),
+                   (("", "Defense Analyst", "Lt."), "Defense Analyst"), (("",), "")):
+    check(pf.byline(*args) == want, "byline %r reads %r" % (args, want))
+for typed, kept in (("Dr. Smith", "Smith"), ("dr smith", "smith"), ("Dr.Dr. Smith", "Smith"), ("Dr", ""), ("Drew", "Drew"),
+                    ("  A\n\tB\x00 ", "A B"), ("a\u2028return {}", "a return {}")):
+    check(pf.clean_author(typed) == kept, "a typed name %r is kept as %r" % (typed, kept))
+check(pf.author_problem("") == "" and pf.author_problem("x" * 40) == "" and pf.author_problem("x" * 41) != "", "empty is fine, 40 at most")
+
+with tempfile.TemporaryDirectory() as d:
+    cl = game(d)
+    odd = "Zo\u00eb \"O'Neil\" ]] --[[ \\ // \u4e2d"
+    for eol in ("\n", "\r\n"):
+        text = ("-- a header of my own\n\n" + ONE).replace("\n", eol)
+        p = pf.save_profile(cl, "Who", text, odd, "Defense Analyst", "Sgt.")
+        data = rb(p)
+        head = ("-- Personnel Name: %s\n-- Personnel Role: Defense Analyst\n-- Personnel Rank: Sgt.\n" % odd).replace("\n", eol)
+        check(data == (head + text).encode("utf-8"), "the byline goes on top, the rest unchanged, the file's own line endings (%r)" % eol)
+        got = pf.saved_profiles(cl)[0]
+        check((got.author, got.role, got.rank) == (odd, "Defense Analyst", "Sgt."), "an odd name reads back as typed")
+        hub = HubConfig(path=None, text=data.decode("utf-8"))
+        check(hub.portals["A-3"].destination == "fog_start", "the portals are read as before")
+        pf.load_profile(got, cl)
+        check(rb(cl) == data and pf.read_byline(HubConfig(cl).render())[0] == odd, "loaded into config.lua, and a tool save keeps the lines")
+        again = pf.save_profile(cl, "Who", HubConfig(cl).render(), "Jones", "Summer Intern", "Sgt.")
+        check(rb(again).count(b"Personnel Name") == 1 and pf.read_byline(rb(again).decode("utf-8")) == ("Jones", "Summer Intern", ""),
+              "saving again replaces the lines; no rank outside Defense Analyst")
+        none = pf.save_profile(cl, "Who", HubConfig(cl).render())
+        check(rb(none) == text.encode("utf-8"), "saved without an author: no lines left over from the loaded profile")
+    old = pf.save_profile(cl, "Old", ONE)
+    check(rb(old) == ONE.encode() and pf.read_byline(ONE) == ("", "", ""), "an old file without the lines: no author")
+    check(pf.read_byline("return {\n-- Personnel Name: inside\n}\n") == ("", "", ""), "only the header lines count")
+    check(pf.read_byline("-- Personnel Role: Wizard\n-- Personnel Rank: Lt.\nreturn {}\n") == ("", "", ""),
+          "an unknown role, and a rank without its role, are ignored")
+
+# the hub loads a profile with the lines, copied to config.lua, exactly as one without them (the real main.lua on the hub mock)
+sys.path.insert(0, os.path.join(os.environ.get("TEMP", ""), "pylib"))     # lupa fallback
+sys.path.insert(0, os.path.join(REPO, "..", "Cordona pylib"))              # lupa: <repo parent>\Cordona pylib first
+import lupa  # noqa: E402
+
+
+def hub_log(config_bytes):
+    """The log of a game start with these bytes as config.lua."""
+    tmp = tempfile.mkdtemp(prefix="crd056-hub-")
+    try:
+        mod = os.path.join(REPO, "mod", "PortalHub", "Scripts")
+        shutil.copy(os.path.join(mod, "slots.lua"), tmp)
+        with open(os.path.join(tmp, "config.lua"), "wb") as f:
+            f.write(config_bytes)
+        none = os.path.join(tmp, "none.lua")
+        L = lupa.LuaRuntime(unpack_returned_tuples=True)
+        L.execute("package.path = [[%s\\?.lua;]]" % tmp)
+        L.execute(open(os.path.join(REPO, "tools", "dev", "tests", "hub_mock.lua"), encoding="utf-8").read())
+        L.execute('package.preload["config"] = nil; package.preload["designs"] = nil')
+        L.execute("PORTALHUB_CONFIG_PATH = [[%s]]; PORTALHUB_MHE_PATH = [[%s]]; PORTALHUB_DESIGNS_PATH = [[%s]]; "
+                  "PORTALHUB_DEMO_DESIGNS_PATH = [[%s]]" % (os.path.join(tmp, "config.lua"), none, none, none))
+        L.execute('package.preload["manual_exits"] = function() return {} end')
+        L.execute("function RegisterKeyBind() end")
+        L.execute(open(os.path.join(mod, "main.lua"), encoding="utf-8").read())
+        return [line.replace(tmp, "<scripts>") for line in L.globals().LOGS.values()]
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+with tempfile.TemporaryDirectory() as d:
+    cl = game(d)
+    plain = rb(pf.quick_presets()[0].path).decode("utf-8")
+    signed = rb(pf.save_profile(cl, "Signed", plain, "Zoë ]] --[[ 中", "Defense Analyst", "Cpt."))
+    check(signed != plain.encode("utf-8") and signed.endswith(plain.encode("utf-8")), "the signed profile is the preset plus its lines")
+    before, after = hub_log(plain.encode("utf-8")), hub_log(signed)
+    check(any("Flathill" in x or "fog_start" in x for x in before), "the hub log names the preset's portals: " + repr(before[:6]))
+    check(before == after, "the hub loads a profile with the lines exactly as one without them")
+
+# the SAVE PROFILE box itself: its answer, with the window driven
+root = tk.Tk()
+root.withdraw()
+
+
+def drive(role_pick=None, rank_pick=None, name="Mine", author="Dr. Smith"):
+    seen = {}
+
+    def walk(w):
+        yield w
+        for c in w.winfo_children():
+            yield from walk(c)
+
+    def act():
+        dlg = next(w for w in root.winfo_children() if isinstance(w, gui.Dialog))
+        fields = [w for w in walk(dlg) if isinstance(w, gui.Field)]
+        drops = [w for w in walk(dlg) if isinstance(w, gui.Drop)]
+        fields[0].var.set(name)
+        fields[1].var.set(author)
+        seen["first"] = (drops[0].value, drops[1].value, drops[1].master.winfo_manager())
+        if role_pick is not None:
+            drops[0].on_pick(role_pick)
+        seen["ranks"] = drops[1].master.winfo_manager()
+        if rank_pick:
+            drops[1].on_pick(rank_pick)
+        next(w for w in walk(dlg) if isinstance(w, gui.Btn) and w.cget("text") == "OK").command()
+    root.after(50, act)
+    return gui.ask_profile(root, "Save as profile", "text", pf.name_problem), seen
+
+
+got, seen = drive()
+check(got == ("Mine", "Smith", "", "") and seen["first"] == ("", "Ofc.", "") and seen["ranks"] == "",
+      "role starts blank and the rank is hidden")
+got, seen = drive("Defense Analyst")
+check(got == ("Mine", "Smith", "Defense Analyst", "Ofc.") and seen["ranks"] == "pack", "a Defense Analyst starts at the lowest rank")
+got, seen = drive("Defense Analyst", "Chief", author="")
+check(got == ("Mine", "", "Defense Analyst", "Chief"), "the picked rank is returned; the name may be empty")
+got, seen = drive("Summer Intern")
+check(got == ("Mine", "Smith", "Summer Intern", "") and seen["ranks"] == "", "another role: no rank")
+root.destroy()
+
 # ------------------------------------------------------------------ the real editor, window hidden
 with tempfile.TemporaryDirectory() as d:
     cl = game(d)
@@ -149,7 +270,12 @@ with tempfile.TemporaryDirectory() as d:
         return answers.pop(0)
     gui.ask = fake_ask
     texts = []
-    gui.ask_text = lambda parent, title, msg, initial, chk: (lambda t: t if t is not None and not chk(t) else None)(texts.pop(0))
+
+    def fake_ask_profile(parent, title, msg, chk):
+        t = texts.pop(0)
+        t = (t, "", "", "") if isinstance(t, str) else t
+        return t if not chk(t[0]) else None
+    gui.ask_profile = fake_ask_profile
     app = gui.App(root, cl)
     check("profiles" in app.tab_btns and app.tab_btns["profiles"].cget("text") == "PROFILES", "the PROFILES tab is there")
     check(list(app.tab_btns)[-1] == "profiles", "PROFILES is the last tab")
@@ -232,6 +358,16 @@ with tempfile.TemporaryDirectory() as d:
     texts[:] = ["bad/name"]
     app.save_as_profile()
     check(len(pf.saved_profiles(cl)) == 1, "a refused name saves nothing")
+
+    # who saved it (CRD-056): the preview's second line; the dialog's answer reaches the file
+    check(app.pr_kind.cget("text") == "My room", "a profile without an author shows its name alone")
+    texts[:] = [("My room", "Smith", "Defense Analyst", "Lt.")]
+    answers[:] = [1]
+    app.save_as_profile()
+    check(app.pr_kind.cget("text") == "My room // Lt. Smith, Defense Analyst", "the preview shows who saved it")
+    check(rb(mine).startswith(b"-- Personnel Name: Smith"), "the author is in the saved file")
+    app.pick_profile(q[0].path)
+    check(app.pr_kind.cget("text") == "QUICK PRESET // J.C. Cordona, Chairman & CEO of Cordona Corporations", "a Quick Preset's author line")
     root.destroy()
 
 # no config.lua yet (a fresh install, maybe with a preset as config.example.lua): loading asks only to confirm
