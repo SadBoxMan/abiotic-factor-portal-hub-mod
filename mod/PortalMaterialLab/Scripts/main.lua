@@ -23,6 +23,8 @@
 --   /  SCROLL LOCK  U  .  ,  L   portal looks (CRD-039), on the pad nearest the player: / look survey (read-only); SCROLL LOCK makes a
 --                   dynamic material instance of the ring (U puts it on non-window looks), . cycles its colour, , cycles its picture (cube map), L cycles an overlay look with
 --                   only some parts on (O / P move it up / down, M / N scale it). Visual only, on this machine, nothing saved (hub NUMPAD 1 respawns hub pads; a reload resets the game's)
+--                   [ effects mode (CRD-055): L / Shift + L put one effect of a game look (vines, ivy, petals, sparks, smoke ...) on the
+--                   nearest pad, a Designer portal: the overlay calls above, nothing new
 --   ;               look heights (CRD-041): the next of the 32 looks on the nearest pad, at that look's height; O / P then set the current
 --                   look's height by 10 cm, Shift + O / P by 1 cm (kept per look; starting heights from portal-heights.csv next to
 --                   the lab if present). Logs one LOOK HEIGHT line per change for tools/dev/portal_heights_from_log.py
@@ -2262,6 +2264,7 @@ LK.next_overlay = function()
     LK.overlay = LK.overlay % (#LK.OVERLAYS + 1) + 1
     if LK.overlay > #LK.OVERLAYS then log("---- OVERLAY (L): off") say("Overlay off") return end
     local o = LK.OVERLAYS[LK.overlay]
+    LK.fx_label = o.look
     local pad, pl, look = LK.target("overlay")
     if not pad then return end
     local sys = LK.obj("/Game/Particles/" .. o.look .. "." .. o.look)
@@ -2300,7 +2303,7 @@ end
 LK.place = function(tag)
     LK.untried("SceneComponent:K2_SetRelativeLocation")
     local ok, err = pcall(function() LK.fx:K2_SetRelativeLocation({ X = LK.ox, Y = LK.oy, Z = LK.oz }, false, {}, true) end)
-    log("---- OVERLAY FIT (" .. tag .. "): " .. LK.OVERLAYS[LK.overlay].look .. ": " .. LK.fit_text() .. (ok and "" or (" FAILED: " .. one_line(err))))
+    log("---- OVERLAY FIT (" .. tag .. "): " .. tostring(LK.fx_label) .. ": " .. LK.fit_text() .. (ok and "" or (" FAILED: " .. one_line(err))))
     say("Overlay " .. LK.fit_text())
 end
 -- With no overlay out, O / P move the nearest pad's own effect (its look) instead (LuciDin, 14 Nov: hub portals sit too high; the
@@ -2454,7 +2457,7 @@ LK.rescale = function(f)
     if a == "all" or a == "Z" then LK.sz = LK.sz * f end
     LK.untried("SceneComponent:SetRelativeScale3D")
     local ok, err = pcall(function() LK.fx:SetRelativeScale3D({ X = LK.sx, Y = LK.sy, Z = LK.sz }) end)
-    log("---- OVERLAY FIT (M/N): " .. LK.OVERLAYS[LK.overlay].look .. ": " .. LK.fit_text() .. (ok and "" or (" FAILED: " .. one_line(err))))
+    log("---- OVERLAY FIT (M/N): " .. tostring(LK.fx_label) .. ": " .. LK.fit_text() .. (ok and "" or (" FAILED: " .. one_line(err))))
     say("Overlay " .. LK.fit_text())
 end
 -- Look scale, facing and grey tint (CRD-042, LuciDin 14 Nov: "research altering the scale (X/Y and both) as well as the billboarding",
@@ -2471,7 +2474,7 @@ end
 -- Enum values (UE 5.4): mesh FacingMode 0 Default, 1 Velocity, 2 CameraPosition, 3 CameraPlane; sprite FacingMode 0 FaceCamera,
 -- 1 FaceCameraPlane, 2 CustomFacingVector, 3 FaceCameraPosition, 4 FaceCameraDistanceBlend; sprite Alignment 0 Unaligned,
 -- 1 VelocityAligned, 2 CustomAlignment, 3 Automatic.
-LK.MODES = { "overlay", "own", "tint", "mesh", "stills", "rings", "colours", "variants", "sizes" }   -- stills: CRD-046; rings: its grey rings-only pass, CRD-047; colours and variants: CRD-048 (below the mode switch)
+LK.MODES = { "overlay", "own", "tint", "mesh", "stills", "rings", "colours", "variants", "sizes", "effects" }   -- stills: CRD-046; rings: its grey rings-only pass, CRD-047; colours and variants: CRD-048 (below the mode switch); effects: CRD-055
 LK.mode = 1
 LK.mode_name = function() return LK.MODES[LK.mode] end
 LK.next_mode = function()
@@ -2486,6 +2489,7 @@ LK.next_mode = function()
         rings = "as stills, but only the 34 rings (24 Geo + 10 game rings), each grey (its colours at their own grey levels, as the hub draws a design with no colour), camera starting at 439 cm / -20 cm (CRD-047)",
         colours = "as rings, but each ring shot 8 times: grey, then the editor's 7 preset colours (Red Orange Yellow Green Blue Indigo Violet) by the hub's formula (grey level x colour); then the 4 portal types (Black Hole, Lightning Sphere, Tiny, Rift in their default and the 7 colours): 304 shots, about 16 min (CRD-048); Shift + SCROLL LOCK after the test shot: only Rift's 8 (CRD-050)",
         sizes = "as stills, but only the 9 game looks whose ring the Designer offers, each with every part but its ring off, then that ring on our plane at 1.8 m: 19 shots on black for make_previews.py to measure the game portals' own width and height (CRD-048)",
+        effects = "L next effect, Shift + L the one before; U its facing (U again restarts it), Shift + U its alignment (sprites): one effect of a game look (vines, ivy, petals, sparks, smoke, lightning, snow ...) on the nearest pad (a Designer portal), every other part of that look off; O/P height, LEFT/RIGHT sideways, M/N scale (I = axis); after the last, off (CRD-055)",
         variants = "Black Hole / Rift / Tiny survey on the nearest pad: SCROLL LOCK next candidate (9; Rift D = our own colourable crack, CRD-050), . next colour, , Tiny A's window material / Tiny C's or Rift D's setting, LEFT/RIGHT that setting, / measure our mesh, M/N size, O/P height, U our mesh inside out, I turn to face me, PAUSE ends and puts the pad back (CRD-048)",
     }
     log("---- LOOK KEYS MODE ([): " .. m .. ": " .. help[m])
@@ -4212,6 +4216,239 @@ LK.in_variants("next_axis", LK.va_face_toggle)
 LK.in_variants("side", function(d) LK.va_tune(d) end)
 LK.in_variants("survey", LK.va_measure)
 
+-- Effects on Designer portals (CRD-055; LuciDin, 1 Dec: "explore turning on and off any extra portal effects for Designer Portals, like
+-- garden ivy, fog, etc."). [ -> effects mode. A hub portal with a design has its own look hidden behind the ring (the hub's
+-- SetVisibility(false, false) on ParticleLoop; Rift keeps its look with only its rift part off). Here one effect at a time goes on the
+-- nearest pad: a game look attached to that pad's effect component, every part of the look but the effect's own switched off. The calls
+-- are CRD-039's overlay calls, proven in game on 14 Nov (NiagaraFunctionLibrary:SpawnSystemAttached, NiagaraComponent:SetEmitterEnable,
+-- K2_DestroyComponent; the fit keys' K2_SetRelativeLocation / SetRelativeScale3D); new here is only where they run: on a Designer pad,
+-- whose effect component is hidden (the question: does an effect attached to it still show?). Visual only, on this machine, nothing saved.
+--   L        next effect (after the last: off, then from the first again);  Shift + L  the one before
+--   U / Shift + U   the effect's facing / alignment (below; LuciDin after run 1: try them "in place")
+--   O / P, LEFT / RIGHT, M / N, I   fit the effect, as in overlay mode (back to 0 cm, x1.0 on every L)
+-- Each step logs one EFFECT line: the pad, the look its effect component holds, whether that component is hidden (bVisible, read only),
+-- the effect, and the parts switched off.
+LK.LOOK_PARTS = {       -- every part of each look used here, as hubdata.DESIGN_PARTS has them (a test keeps both the same)
+    Niagara_Portal = { "lightning1", "lightning2", "portalmap", "smoke", "smoke2" },
+    Niagara_Portal_Fog = { "lightning1", "lightning2", "portalmap", "smoke", "smoke2" },
+    Niagara_Portal_Dark = { "lightning1", "lightning2", "portalmap", "smoke" },
+    Niagara_Portal_Garden = { "portal", "sparks", "Vine1", "Vine2", "Vine3", "Vine4", "Vine5", "Vine6", "Vine7", "Vine8" },
+    Niagara_Portal_Botanical_Green = { "Ivy", "portal" },
+    Niagara_Portal_Botanical_Red = { "Ivy", "portal" },
+    Niagara_Portal_Torii = { "HangingParticulates", "portal" },
+    Niagara_Portal_NightRDoor_2 = { "leaves001", "portal", "sparks" },
+    Niagara_Portal_Door = { "portal", "smoke", "sparks" },
+    Niagara_Portal_Friendly = { "portal", "sparks" },
+    Niagara_Portal_Salem = { "portal", "sparks" },
+    Niagara_Portal_Shadowgate2 = { "portal", "sparks" },
+    Niagara_Portal_Tiny = { "lightning2", "smoke", "smoke2" },
+    Niagara_Portal_Rift = { "distortion", "rift", "smoke", "sparks" },
+    Niagara_Portal_SnowFlurry = { "Blackhole", "smoke", "snowflakes", "SnowParticle01", "SnowParticle02", "Swirl" },
+    Niagara_Portal_SunDisk = { "Blackhole", "smoke", "snowflakes", "SnowParticle01", "SnowParticle02", "Swirl" },
+}
+LK.EFFECTS = {          -- every part of a game look that is not its ring (portal, portalmap, rift, Blackhole), grouped as a player would pick them
+    { name = "Garden vines", look = "Niagara_Portal_Garden", keep = LK.VINES },
+    { name = "Garden sparks", look = "Niagara_Portal_Garden", keep = { "sparks" } },
+    { name = "Botanical ivy (green)", look = "Niagara_Portal_Botanical_Green", keep = { "Ivy" } },
+    { name = "Botanical ivy (red)", look = "Niagara_Portal_Botanical_Red", keep = { "Ivy" } },
+    { name = "Torii petals", look = "Niagara_Portal_Torii", keep = { "HangingParticulates" } },
+    { name = "Night Realm leaves", look = "Niagara_Portal_NightRDoor_2", keep = { "leaves001" } },
+    { name = "Night Realm sparks", look = "Niagara_Portal_NightRDoor_2", keep = { "sparks" } },
+    { name = "Door smoke", look = "Niagara_Portal_Door", keep = { "smoke" } },
+    { name = "Door sparks", look = "Niagara_Portal_Door", keep = { "sparks" } },
+    { name = "Friendly sparks", look = "Niagara_Portal_Friendly", keep = { "sparks" } },
+    { name = "Salem sparks", look = "Niagara_Portal_Salem", keep = { "sparks" } },
+    { name = "Shadowgate sparks", look = "Niagara_Portal_Shadowgate2", keep = { "sparks" } },
+    { name = "Lightning", look = "Niagara_Portal", keep = { "lightning1", "lightning2" } },
+    { name = "Mist", look = "Niagara_Portal", keep = { "smoke", "smoke2" } },
+    { name = "Fog look's lightning", look = "Niagara_Portal_Fog", keep = { "lightning1", "lightning2" } },
+    { name = "Fog look's mist", look = "Niagara_Portal_Fog", keep = { "smoke", "smoke2" } },
+    { name = "Dark lightning", look = "Niagara_Portal_Dark", keep = { "lightning1", "lightning2" } },
+    { name = "Dark smoke", look = "Niagara_Portal_Dark", keep = { "smoke" } },
+    { name = "Tiny lightning", look = "Niagara_Portal_Tiny", keep = { "lightning2" } },
+    { name = "Tiny smoke", look = "Niagara_Portal_Tiny", keep = { "smoke", "smoke2" } },
+    { name = "Rift distortion", look = "Niagara_Portal_Rift", keep = { "distortion" } },
+    { name = "Rift smoke", look = "Niagara_Portal_Rift", keep = { "smoke" } },
+    { name = "Rift sparks", look = "Niagara_Portal_Rift", keep = { "sparks" } },
+    { name = "Snow swirl", look = "Niagara_Portal_SnowFlurry", keep = { "Swirl" } },
+    { name = "Snowflakes", look = "Niagara_Portal_SnowFlurry", keep = { "snowflakes" } },
+    { name = "Snow particles", look = "Niagara_Portal_SnowFlurry", keep = { "SnowParticle01", "SnowParticle02" } },
+    { name = "Snow smoke", look = "Niagara_Portal_SnowFlurry", keep = { "smoke" } },
+    { name = "Sun Disk swirl", look = "Niagara_Portal_SunDisk", keep = { "Swirl" } },
+    { name = "Sun Disk flakes", look = "Niagara_Portal_SunDisk", keep = { "snowflakes" } },
+    { name = "Sun Disk particles", look = "Niagara_Portal_SunDisk", keep = { "SnowParticle01", "SnowParticle02" } },
+    { name = "Sun Disk smoke", look = "Niagara_Portal_SunDisk", keep = { "smoke" } },
+}
+LK.effect = 0           -- 0 = off; 1 .. #LK.EFFECTS = the one on
+LK.effect_off = function(e)
+    local keep, off = {}, {}
+    for _, k in ipairs(e.keep) do keep[k] = true end
+    for _, part in ipairs(LK.LOOK_PARTS[e.look] or {}) do if not keep[part] then off[#off + 1] = part end end
+    return off
+end
+LK.show_effect = function(dir)
+    if valid(LK.fx) then
+        local ok = pcall(function() LK.fx:K2_DestroyComponent(LK.fx) end)
+        log("---- EFFECT (L): previous one removed: " .. tostring(ok))
+    end
+    LK.fx = nil
+    LK.fit_reset()
+    local n = #LK.EFFECTS
+    LK.effect = (LK.effect + dir) % (n + 1)
+    if LK.effect == 0 then log("---- EFFECT (L): off") say("Effect off") return end
+    local e = LK.EFFECTS[LK.effect]
+    LK.fx_label = e.name
+    local pad, pl, look = LK.target("effect")
+    if not pad then return end
+    local okV, vis = pcall(function() return pl.bVisible end)
+    local off = LK.effect_off(e)
+    log(string.format("---- EFFECT (L) %d/%d: %s (%s: %s) on %s; its effect component holds %s, %s", LK.effect, n, e.name, e.look,
+        table.concat(e.keep, ", "), tostring(pad_id(pad)), look, (okV and vis == false) and "hidden (a Designer portal)"
+        or ((okV and vis == true) and "visible (not a Designer ring, or Rift)" or "visibility unreadable")))
+    local sys = LK.obj("/Game/Particles/" .. e.look .. "." .. e.look)
+    local lib = StaticFindObject("/Script/Niagara.Default__NiagaraFunctionLibrary")
+    if not (sys and valid(lib)) then log("  effect look or NiagaraFunctionLibrary not found") return end
+    LK.untried("NiagaraFunctionLibrary:SpawnSystemAttached (proven in CRD-039; first time on a Designer pad's hidden effect)")
+    local ok, comp = pcall(function()
+        return lib:SpawnSystemAttached(sys, pl, FName("None"), { X = 0, Y = 0, Z = 0 }, { Pitch = 0, Yaw = 0, Roll = 0 }, 0, false, true, 0, false)
+    end)
+    if not (ok and valid(comp)) then log("  no effect (" .. one_line(comp) .. ")") return end
+    LK.fx = comp
+    local failed = {}
+    for _, part in ipairs(off) do
+        if not pcall(function() comp:SetEmitterEnable(FName(part), false) end) then failed[#failed + 1] = part end
+    end
+    log("  attached; parts off: " .. table.concat(off, ", ") .. (#failed > 0 and (" (could not switch off: " .. table.concat(failed, ", ") .. ")") or "")
+        .. ". Watch the pad: does the effect show, where, and how does it sit with the ring?")
+    say(string.format("Effect %d/%d: %s", LK.effect, n, e.name))
+end
+-- L and Shift + L both fire on Shift + L (UE4SS), so a press waits one short window and Shift wins (as O / P do, CRD-041)
+LK.effect_press = function(dir)
+    if LK.effect_pending then
+        if dir < 0 then LK.effect_pending = dir end
+        return
+    end
+    LK.effect_pending = dir
+    later(LK.STEP_WINDOW_MS, function()
+        local d = LK.effect_pending
+        LK.effect_pending = nil
+        if d then LK.show_effect(d) end
+    end)
+end
+do
+    local base = LK.next_overlay
+    LK.next_overlay = function(...)
+        if LK.mode_name() == "effects" then return LK.effect_press(1) end
+        return base(...)
+    end
+end
+LK.shift_l = function()
+    if LK.mode_name() ~= "effects" then log("Shift + L: effects mode only (the effect before; [ switches mode)") return end
+    LK.effect_press(-1)
+end
+
+-- Effect facing (CRD-055; LuciDin, 3 Dec, after run 1: effects that turn to face the camera, such as the Botanical ivy, should be tried
+-- "in place", facing out of the portal like the ring). In effects mode, with an effect on (L):
+--   U          the effect's own parts (its kept renderers in the look asset) to their next FacingMode; the next U restarts the effect
+--              (NiagaraComponent:ReinitializeSystem) so the renderers are rebuilt, then switches its other parts off again (a restart
+--              may bring them back). CRD-042's calls, proven on Friendly's mesh ring (FindAllOf on Niagara renderer properties,
+--              writing FacingMode, ReinitializeSystem); on a sprite they did not stop Default's window turning, hence Shift + U.
+--   Shift + U  the sprite parts' next Alignment (Unaligned, VelocityAligned, CustomAlignment, Automatic); untried write, on its own key,
+--              named in the log just before it runs; then U restarts as above. Mesh parts have no alignment (skipped, said).
+-- Both are run-time edits of the look's asset: every pad and effect with that look changes until the game restarts (the game's own
+-- portals with that look too). Nothing is saved.
+LK.eff_face = { written = nil, start = {} }      -- written = the effect component waiting for its restart; start[look:part:kind] = first value
+LK.effect_renderers = function(e)
+    local keep, out = {}, {}
+    for _, k in ipairs(e.keep) do keep[k:lower()] = true end
+    for _, r in ipairs(LK.renderers(e.look)) do if keep[r.part:lower()] then out[#out + 1] = r end end
+    return out
+end
+LK.effect_restart = function(e)
+    LK.eff_face.written = nil
+    LK.untried("NiagaraComponent:ReinitializeSystem on the effect (proven in CRD-042)")
+    local okR, errR = pcall(function() LK.fx:ReinitializeSystem() end)
+    local off, failed = LK.effect_off(e), {}
+    for _, part in ipairs(off) do
+        if not pcall(function() LK.fx:SetEmitterEnable(FName(part), false) end) then failed[#failed + 1] = part end
+    end
+    log("---- EFFECT FACING (U): " .. e.name .. " restarted: " .. (okR and "ok" or one_line(errR)) .. "; parts off again: " .. table.concat(off, ", ")
+        .. (#failed > 0 and (" (could not: " .. table.concat(failed, ", ") .. ")") or "") .. ". Walk around the portal: does it still turn to you? U = next facing, Shift + U = next alignment")
+    say("Effect restarted: walk around it")
+end
+LK.effect_facing = function(kind)
+    local e = LK.EFFECTS[LK.effect]
+    if LK.effect == 0 or not e or not valid(LK.fx) then log("effect facing: no effect on (press L first)") say("Press L first", 2) return end
+    if kind == "facing" and LK.eff_face.written and LK.addr(LK.eff_face.written) == LK.addr(LK.fx) then LK.effect_restart(e) return end
+    LK.untried("FindAllOf on Niagara renderer properties (proven in CRD-042)")
+    local list = LK.effect_renderers(e)
+    if #list == 0 then log("effect facing: no renderer found for " .. e.name .. " (" .. e.look .. ")") say("No renderer found", 2) return end
+    local field = kind == "facing" and "FacingMode" or "Alignment"
+    log("---- EFFECT " .. (kind == "facing" and "FACING (U)" or "ALIGNMENT (Shift + U)") .. ": " .. e.name .. " (" .. e.look .. "), " .. #list
+        .. " renderer(s). A run-time edit of the look's asset: EVERY pad and effect with this look changes until the game restarts")
+    if kind == "facing" then LK.untried("writing FacingMode (enum byte) on a renderer properties object (proven in CRD-042)")
+    else LK.untried("writing Alignment (enum byte) on a sprite renderer properties object: FIRST TIME") end
+    local wrote = 0
+    for _, r in ipairs(list) do
+        local names = kind == "facing" and (r.mesh and LK.MESH_FACING or LK.SPRITE_FACING) or LK.SPRITE_ALIGN
+        local count = kind == "facing" and (r.mesh and 4 or 5) or 4
+        if kind == "align" and r.mesh then
+            log("  " .. r.part .. ": mesh, no alignment (skipped)")
+        else
+            local okC, cur = pcall(function() return r.r[field] end)
+            if not okC or type(cur) ~= "number" then
+                log("  " .. r.part .. ": " .. field .. " can't be read (skipped)")
+            else
+                local key = e.look .. ":" .. r.part .. ":" .. kind
+                if LK.eff_face.start[key] == nil then LK.eff_face.start[key] = cur end
+                local nxt = (cur + 1) % count
+                local okW, err = pcall(function() r.r[field] = nxt end)
+                local okB, back = pcall(function() return r.r[field] end)
+                log(string.format("  %s (%s): %s -> %s (the look's own: %s); %s", r.part, r.mesh and "mesh" or "sprite", tostring(names[cur] or cur),
+                    tostring(names[nxt] or nxt), tostring(names[LK.eff_face.start[key]] or LK.eff_face.start[key]),
+                    okW and ("reads back " .. tostring(okB and (names[back] or back) or "unreadable")) or ("write failed: " .. one_line(err))))
+                if okW then wrote = wrote + 1 end
+            end
+        end
+    end
+    if wrote == 0 then say("Nothing written (see the log)", 2) return end
+    LK.eff_face.written = LK.fx
+    log("  press U to restart the effect so the change shows")
+    say(field .. " written on " .. e.name .. " (U = restart)")
+end
+-- U and Shift + U both fire on Shift + U (UE4SS): one short window, Shift wins (as L / Shift + L)
+LK.face_press = function(kind)
+    if LK.face_pending then
+        if kind == "align" then LK.face_pending = kind end
+        return
+    end
+    LK.face_pending = kind
+    later(LK.STEP_WINDOW_MS, function()
+        local k = LK.face_pending
+        LK.face_pending = nil
+        if k then LK.effect_facing(k) end
+    end)
+end
+do
+    local base_u, base_su = LK.apply, LK.shift_u
+    LK.apply = function(...)
+        if LK.mode_name() == "effects" then return LK.face_press("facing") end
+        return base_u(...)
+    end
+    LK.shift_u = function(...)
+        if LK.mode_name() == "effects" then return LK.face_press("align") end
+        return base_su(...)
+    end
+end
+-- a new effect (L) forgets a pending restart: the written look stays changed, said in the log line of the next U
+do
+    local base_show = LK.show_effect
+    LK.show_effect = function(...)
+        LK.eff_face.written = nil
+        return base_show(...)
+    end
+end
+
 if not pcall(function() RegisterKeyBind(Key.O, function() ExecuteInGameThread(function() LK.step_press(10) end) end) end) then log("O could not be bound") end
 if not pcall(function() RegisterKeyBind(Key.P, function() ExecuteInGameThread(function() LK.step_press(-10) end) end) end) then log("P could not be bound") end
 if not pcall(function() RegisterKeyBind(Key.O, { ModifierKey.SHIFT }, function() ExecuteInGameThread(function() LK.step_press(1) end) end) end) then log("Shift + O could not be bound") end
@@ -4244,6 +4481,7 @@ if not pcall(function() RegisterKeyBind(Key.PAUSE, function() ExecuteInGameThrea
 if not pcall(function() RegisterKeyBind(Key.OEM_PERIOD, function() ExecuteInGameThread(LK.next_colour) end) end) then log(". could not be bound") end
 if not pcall(function() RegisterKeyBind(Key.OEM_COMMA, function() ExecuteInGameThread(LK.next_picture) end) end) then log(", could not be bound") end
 if not pcall(function() RegisterKeyBind(Key.L, function() ExecuteInGameThread(LK.next_overlay) end) end) then log("L could not be bound") end
+if not pcall(function() RegisterKeyBind(Key.L, { ModifierKey.SHIFT }, function() ExecuteInGameThread(LK.shift_l) end) end) then log("Shift + L could not be bound") end
 if not pcall(function() RegisterKeyBind(Key.U, function() ExecuteInGameThread(LK.apply) end) end) then log("U could not be bound") end
 if not pcall(function() RegisterKeyBind(Key.U, { ModifierKey.SHIFT }, function() ExecuteInGameThread(LK.shift_u) end) end) then log("Shift + U could not be bound") end
 if not pcall(function() RegisterKeyBind(Key.OEM_ONE, function() ExecuteInGameThread(LK.next_look) end) end) then log("; could not be bound") end

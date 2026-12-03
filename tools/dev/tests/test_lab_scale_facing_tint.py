@@ -161,6 +161,8 @@ check("[ -> variants (CRD-048)", has(L, "LOOK KEYS MODE ([): variants"))
 press(L, "OEM_FOUR")
 check("[ -> sizes (CRD-048)", has(L, "LOOK KEYS MODE ([): sizes"))
 press(L, "OEM_FOUR")
+check("[ -> effects (CRD-055)", has(L, "LOOK KEYS MODE ([): effects"))
+press(L, "OEM_FOUR")
 check("[ -> back to overlay", any("LOOK KEYS MODE ([): overlay" in l for l in logs(L)[-2:]), logs(L)[-2:])
 check("mode switch alone makes no call", calls(L) == [], calls(L))
 
