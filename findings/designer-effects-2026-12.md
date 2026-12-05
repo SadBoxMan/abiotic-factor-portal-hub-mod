@@ -3,9 +3,7 @@
 LuciDin (30 Nov, to the dispatcher): "For card 55, I'd like to also explore turning on and off any extra portal effects for Designer
 Portals, like garden ivy, fog, etc." Explore first, report, then he decides what gets built and whether it is in 1.0.
 
-Status: desk part done 1 Dec 2026 (sections 1-6); lab run 1 on 3 Dec (section 7: every effect attaches and shows on a Designer pad); run 2
-(effects facing out, on matching ring shapes, section 8) waits on a hub-only stutter check. What gets built, and whether in 1.0, is
-LuciDin's call after run 2.
+Status: **parked for 1.5** (LuciDin's version plan, 5 Dec: "For 1.5, I'll expand the customization to include effect mixing and matching and custom portal windows"; after run 2: "a good chunk of them still face the player and don't lock. We'll shelve the effects for now and introduce it in a future version when we get it looking right"). Desk part 1 Dec (sections 1-6), run 1 on 3 Dec (section 7: every effect attaches and shows on a Designer pad), run 2 on 5 Dec (section 9: the game's own facing settings can't lock most of them).
 
 ## 1. What a Designer portal is made of today
 
@@ -100,9 +98,8 @@ folder). The lab was installed for the run only and taken out again at 16:24 (`m
 - **Not settled:** which effects suit which rings. LuciDin: many effects were made for one portal shape (the Botanical ivy for a round
   ring), and the ones that turn to face the camera can't be judged on a ring that doesn't turn; he wants them tried "in place" first
   (run 2). NUMPAD 2 / 1 with an effect on was not tried.
-- **Stutter:** LuciDin saw a regular hitch, new in this run, that stayed with every effect off; he stopped the run. Read-only checks found
-  no timer in the lab (F7 was off), the hub (only its 500 ms MHE-facing check, since CRD-048) or the private admin-tools mod, and no mod
-  logging on a repeat. Not traced further (his rule: ask first). Next: a short load with the hub only (lab out), before run 2.
+- **Stutter:** LuciDin saw a regular hitch in this run that stayed with every effect off, and also with the lab out. It was not the lab:
+  CRD-057 found it was the hub's own flag watch looking for missing custom-world paks every 2 s (fixed in 43c6907).
 - **His call (3 Dec):** 1.0 or later is open, leaning later, after more testing.
 
 ## 8. Effect facing (for run 2)
@@ -113,3 +110,19 @@ with that look, until the game restarts) and restarting the effect (`Reinitializ
 sprite: Default's window faced the camera in all five modes. So the lab now has, in effects mode: **U** = the current effect's own
 renderers to their next `FacingMode`, then the next U restarts the effect and switches its other parts off again; **Shift + U** = the sprite
 parts' next `Alignment` (untried write, on its own key). If neither stops a sprite effect turning, it can only be used as the game made it.
+
+## 9. Run 2 and the decision
+
+**Run 2, Sat 5 Dec 2026, 01:15-01:25** (LuciDin; portal room, round portals; log `crd055-run2-UE4SS-0126.log` in the card's notes folder;
+lab installed for the run with DISP-09's OK and removed again afterwards). 27 FacingMode writes (U), 28 restarts (`ReinitializeSystem`)
+and 11 Alignment writes (Shift + U, its first time in game) on Botanical ivy (green and red), Garden vines, Mist, Rift distortion, Tiny
+smoke and Sun Disk swirl, among others: every write read back as written, every restart worked and switched the other parts off again, no
+error, no crash. But **a good chunk of the effects still face the player and don't lock** (LuciDin): for most sprite effects the facing
+does not come from these renderer settings (as with Default's window in CRD-042), and the mesh vines only cycle between the camera-based
+modes.
+
+**Decision (LuciDin, 5 Dec): effects are shelved for now and come in a future version "when we get it looking right": 1.5, as effect
+mixing and matching (his version plan).** Not in 1.0. What the 1.5 card starts from: the overlay route works (run 1); a look's own facing can't be locked from Lua for most effects (run 2), so
+effects that sit right on a ring would most likely need our own effect systems cooked in the PortalHubLooks pak (copies of the game's
+emitters with a fixed facing), the same way CRD-043 / CRD-050 gave us our own ring materials. The lab's effects mode (d23ee11) stays for
+that work.
