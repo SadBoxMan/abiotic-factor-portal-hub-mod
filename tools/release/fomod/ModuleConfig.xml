@@ -183,7 +183,7 @@ On Vortex's Dashboard, in the Tools panel, click Add Tool (or the ... menu, then
 - Run in shell: off. Run detached: on.
 (&lt;game&gt; is the game's folder, usually ...\Steam\steamapps\common\AbioticFactor.)
 
-Or start it from its own folder: Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig.bat.</description>
+Or start it from its own folder: Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\PortalHubConfig.exe.</description>
                             <conditionFlags><flag name="vortex_tools">seen</flag></conditionFlags>
                             <typeDescriptor><type name="Required"/></typeDescriptor>
                         </plugin>

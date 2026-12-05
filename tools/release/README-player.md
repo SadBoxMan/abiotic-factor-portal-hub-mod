@@ -5,7 +5,8 @@ slots, and each one can lead to any of the game's portal worlds. The Portal Hub 
 never have to touch a file by hand. It is **completely optional (but highly recommended)**: you can also set the portals up in a file
 (section 3b).
 
-- Made for **Abiotic Factor v1.5.0**, with **UE4SS for Abiotic Factor 1.25.0** or later.
+- Made for **Abiotic Factor v1.5.0**, with **UE4SS for Abiotic Factor 1.25.0** or later. The config tool needs Windows 10 or later,
+  as the game does.
 - Works with the game's own worlds. No game files are replaced: the hub is a UE4SS Lua mod.
 - Starts **blank**: only the game's own portals, until you add yours. Every portal world already has a Manual Hub Exit (section 5).
 - **The author's four presets are built in:** Vortex's installer can start you on one, so you see the hub at work on your first start,
@@ -19,7 +20,7 @@ never have to touch a file by hand. It is **completely optional (but highly reco
 | Download | What is in it, inside `<game>\AbioticFactor\` |
 |---|---|
 | `P.H.A.T. - Portal Hub Assignment Tool V1.zip` (**main file, required**) | The hub in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\` (with `config.example.lua`, for setting portals up by hand), the author's four presets in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, and the content pak, the three `PortalHubLooks_P` files (the Geo and custom portal rings) in `Content\Paks\~mods\`. Plus Vortex's installer questionnaire (the `fomod` folder and `vortex_override_instructions.json`: for mod managers only) |
-| `P.H.C.T. - Portal Hub Config Tool V1.1.zip` (optional, highly recommended) | The config tool (editor), all in one folder: `Binaries\Win64\ue4ss\PortalHubConfig\` (`PortalHubConfig.bat`, the program, its Python source and the presets) |
+| `P.H.C.T. - Portal Hub Config Tool V1.11.zip` (optional, highly recommended) | The config tool (editor), all in one folder: `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\` (the program `PortalHubConfig.exe` and what it needs, the presets included; its Python source is on the project's GitHub page) |
 | `P.H.A.T. Custom World Demo V1.zip` (optional) | The four 2.0 teaser worlds, twelve `World?_P` files in `Content\Paks\~mods\` (section 7) |
 
 ## 1. Install UE4SS first (not included)
@@ -65,12 +66,11 @@ program as downloaded, see section 3). Two ways to install; pick one.
    Enable it and deploy. Vortex puts the hub in `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\` and the content pak in
    `<game>\AbioticFactor\Content\Paks\~mods\`, and it **adds `PortalHub : 1` to `mods.txt` itself**: no step 2 of the manual route. To
    answer the questions again later, use Reinstall on the mod in Vortex.
-2. Install the others you want the same way: `P.H.C.T. - Portal Hub Config Tool V1.1.zip` and the Custom World Demo.
+2. Install the others you want the same way: `P.H.C.T. - Portal Hub Config Tool V1.11.zip` and the Custom World Demo.
 3. **The config tool in Vortex's Tools menu (optional):** a mod cannot add itself to Vortex's Tools, so this is a one-time step by
    hand. On Vortex's Dashboard, in the Tools panel, click **Add Tool** (or the `...` menu > Add) and fill in:
    - **Name:** `Portal Hub Config Tool`
-   - **Target:** `<game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\PortalHubConfig.exe` (the program itself, not
-     the `.bat`: Vortex starts the target as a program, and the `.bat` only starts the same program)
+   - **Target:** `<game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\PortalHubConfig.exe` (the program itself)
    - **Command Line:** leave empty. **Start In:** `<game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\`
    - **Environment Variables:** none. **Icon:** leave it, or pick the program (`PortalHubConfig.exe`) to use its icon.
    - **On Start:** Nothing (or Hide Vortex, restore when closed). **Run in shell:** off (that is for console programs; the tool has a
@@ -94,9 +94,9 @@ program as downloaded, see section 3). Two ways to install; pick one.
        PortalHub : 1
 
    (No zip carries a `mods.txt` or `enabled.txt`, so your own list of mods is never overwritten.)
-3. **The config tool:** unzip `P.H.C.T. - Portal Hub Config Tool V1.1.zip` into `<game>\AbioticFactor\` the same way. It puts one folder,
-   `<game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\`, with `PortalHubConfig.bat` in it. Double-click that (a desktop
-   shortcut to it is handy).
+3. **The config tool:** unzip `P.H.C.T. - Portal Hub Config Tool V1.11.zip` into `<game>\AbioticFactor\` the same way. It puts one folder,
+   `<game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\`, with the program in it: double-click
+   `PortalHubConfig.exe` there (a desktop shortcut to it is handy).
 
 ### (c) First start
 
@@ -112,8 +112,9 @@ recorded or edited any, then put it back. With Vortex, answer "No" on the instal
 
 ## 3. The config tool
 
-Double-click `PortalHubConfig.bat`. The editor finds the game through Steam (or asks you for the folder) and checks the install first:
-UE4SS, the hub's files and the `mods.txt` line. If something is missing it says what to do, and it won't edit anything until the hub
+Double-click `PortalHubConfig.exe` in `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\` (with Vortex, start it from the Tools
+panel, section 2a). The editor finds the game through Steam (or asks you for the folder) and checks the install first: UE4SS, the
+hub's files and the `mods.txt` line. If something is missing it says what to do, and it won't edit anything until the hub
 is installed. It only ever writes the hub's `config.lua` and `designs.lua` (your saved designs), and your profiles and backups beside
 them (`Scripts\Profiles\`, `Scripts\Backups\`).
 
@@ -179,9 +180,9 @@ them from the editor's lists once you no longer need them (a slot that uses one 
 
 **The exe is not signed.** Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**. To stop it
 asking, right-click the downloaded zip **before extracting it** > Properties > tick **Unblock** > OK, then extract again. Some antivirus
-tools flag unsigned programs made with PyInstaller. The editor's full Python source is in its folder, under `tools\PortalHubConfig\`. If you have Python
-with Tkinter, the `.bat` runs that source when the exe is missing (without the Designer's preview stills, which are inside the exe only;
-the project's GitHub page has them).
+tools flag unsigned programs made with PyInstaller. The editor's full Python source is on the project's GitHub page
+(`tools/PortalHubConfig/`): if you have Python with Tkinter, you can run it from a copy of the repository instead
+(`pyw PortalHubConfig.py` in that folder).
 
 ### 3b. Setting portals up by hand (no config tool)
 

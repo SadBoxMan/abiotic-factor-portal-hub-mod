@@ -34,6 +34,7 @@ slots, and each one can lead to any of the game's portal worlds, with its own lo
 **Requirements**
 - Abiotic Factor v1.5.0
 - [UE4SS for Abiotic Factor](https://www.nexusmods.com/abioticfactor/mods/35), 1.25.0 or later
+- The config tool: Windows 10 or later (as the game)
 
 **Install:** install UE4SS first. Then either
 - **Vortex:** install the main file with Vortex: its installer asks a few questions (UE4SS, the config tool, the Custom World Demo, a
@@ -43,7 +44,7 @@ slots, and each one can lead to any of the game's portal worlds, with its own lo
 - **By hand:** unzip the main file into `<game>\AbioticFactor\` (every zip starts with its `Binaries` / `Content` folders; its `fomod`
   folder and `vortex_override_instructions.json` are for mod managers only), then add `PortalHub : 1` to
   `Binaries\Win64\ue4ss\Mods\mods.txt` above `Keybinds : 1` (UE4SS starts only the mods listed there). Unzip the config tool the same
-  way and start `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig.bat`.
+  way and start `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\PortalHubConfig.exe`.
 
 The README on the project's GitHub page has every step, the by-hand config, the exit modes and the known issues.
 
@@ -53,7 +54,7 @@ The README on the project's GitHub page has every step, the by-hand config, the 
 worlds. Tested in two two-player sessions so far, so please report what you see.
 
 **The config tool is an unsigned exe**, so it is its own file, not part of the main file (a virus scanner's false alarm on it never
-holds up the mod). Windows may warn about it (More info > Run anyway). Its full Python source is included in the same zip, and it never
+holds up the mod). Windows may warn about it (More info > Run anyway). Its full Python source is on the project's GitHub page, and it never
 goes online by itself.
 
 **Known issues:** see the README. In short: the **hub** exit mode and the true-exit buffs option are not tried in game yet; on very rare
@@ -86,7 +87,7 @@ welcome, not required. The project is on GitHub: https://github.com/SadBoxMan/ab
 
 **File descriptions (Files tab):** Main file, `P.H.A.T. - Portal Hub Assignment Tool V1.zip` "Portal Hub Assignment Tool 1.0.0": the
 hub mod with Vortex's installer questionnaire, its content pak (the Geo and custom portal rings), the author's four presets and
-`config.example.lua` (no exe). Optional files: `P.H.C.T. - Portal Hub Config Tool V1.1.zip` "Portal Hub Config Tool 1.1" (the Windows
-editor, unsigned exe, with its Python source and the presets); `P.H.A.T. Custom World Demo V1.zip` "Custom World Demo" (World A-D, 2.0
+`config.example.lua` (no exe). Optional files: `P.H.C.T. - Portal Hub Config Tool V1.11.zip` "Portal Hub Config Tool 1.11" (the Windows
+editor, unsigned exe, with the presets; its source is on GitHub); `P.H.A.T. Custom World Demo V1.zip` "Custom World Demo" (World A-D, 2.0
 preview, unsupported; P4 uses it). The four separate preset zips of the earlier builds are gone (the presets are inside the main
 file and the config tool). The GitHub Release carries the same three files.

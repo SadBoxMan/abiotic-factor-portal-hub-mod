@@ -23,7 +23,8 @@ the same files as Nexus. UE4SS is never bundled (its Nexus page, mods/35, is lin
 unzipped mod on by itself). No README, LICENSE or FILES.txt inside (they live on GitHub; the files lists stay in `Release\`). Never a
 `mods.txt`, `mods.json` or `enabled.txt`, and never `config.lua` or `designs.lua` (they would overwrite the player's own).
 **Names (LuciDin, 26 Nov):** the three below (the package keeps the main zip's name, LuciDin 28 Nov); "V1" follows the version (LuciDin, 27 Nov: majors drop the trailing digits, subversions
-one decimal place: 1.0.0 V1, 1.1.0 V1.1, 2.0.0 V2; the builder refuses a third digit). **Format:** his hand-made main zip's: a folder
+one decimal place: 1.0.0 V1, 1.1.0 V1.1, 2.0.0 V2; the builder refuses a third digit; the config tool has its own version, now 1.11.0
+V1.11: CRD-059, LuciDin 5 Dec). **Format:** his hand-made main zip's: a folder
 entry (0x10, stored) for every folder, folder by folder (each folder's files, then its subfolders), made-by version 6.3, files 0x80.
 **By-hand config (LuciDin, 26 Nov):** the main zip ships `config.example.lua`, every portal commented out; the hub reads it while there is
 no `config.lua`, and the config tool (completely optional, but highly recommended) starts from it and writes `config.lua`.
@@ -35,7 +36,7 @@ no `config.lua`, and the config tool (completely optional, but highly recommende
 | Zip in `Releases\1.0.0\` | Allowlist, from the zip's root (the builder refuses anything else) |
 |---|---|
 | `P.H.A.T. - Portal Hub Assignment Tool V1.zip` (the package) | `main.lua`, `slots.lua`, `manual_exits.lua` and `config.example.lua` (no `config.lua`, no `designs.lua`: LuciDin, 26 Nov) in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\`, the four presets and `demo-designs.lua` (P3's designs, read by the hub beside the player's `designs.lua`) in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, `PortalHubLooks_P.pak/.ucas/.utoc` in `Content\Paks\~mods\`; the installer: `fomod\info.xml`, `fomod\ModuleConfig.xml`, `fomod\How to add the config tool to Vortex.txt`, and `vortex_override_instructions.json` at the root (Vortex's UE4SS-combo mod type for the install) |
-| `P.H.C.T. - Portal Hub Config Tool V1.1.zip` | one folder `Binaries\Win64\ue4ss\PortalHubConfig\`: `PortalHubConfig.bat`, `PortalHubConfig\` (the exe folder, with the stills, the scientist picture and the presets), `tools\PortalHubConfig\` (source and presets, no tests, no second copy of the stills: LuciDin, 26 Nov) |
+| `P.H.C.T. - Portal Hub Config Tool V1.11.zip` | the exe folder only, `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\`: the exe, the stills the tool can show, the scientist picture and the presets (LuciDin, 5 Dec: no `.bat`, no source copy, no unused stills, no C runtime) |
 | `P.H.A.T. Custom World Demo V1.zip` | `World[A-D]_P.pak/.ucas/.utoc` (four sets) in `Content\Paks\~mods\` |
 
 **The installer's pages (LuciDin's order, 28 Nov):** AI Use Disclaimer; Main Hub Mod (required); UE4SS (asked; a warning page on "No,
@@ -71,8 +72,8 @@ destinations (`fomod_problems`); the AI use page's commit count is filled in at 
     python tools\release\build_release.py --final
 
 - `--final` refuses to build while the Nexus URL is empty. Without it you get a test build with a warning.
-- It builds the config editor exe from HEAD's sources (PyInstaller, about a minute) and checks that every committed still
-  (`previews\`), `assets\scientist.png` and the four presets are inside it, checks the package's installer (`fomod_problems`), strips the dev keys from the packaged `main.lua` (the repo file keeps them),
+- It builds the config editor exe from HEAD's sources (PyInstaller, about a minute) and checks that every still the tool can show
+  (from `previews\`), `assets\scientist.png` and the four presets are inside it, checks the package's installer (`fomod_problems`), strips the dev keys from the packaged `main.lua` (the repo file keeps them),
   names any preset that turns forced completion on (a note), runs the syntax check and `test_hub_client_mode.py` +
   `test_hub_reload.py` on the packaged copy, checks each download's own allowlist, scans every file for third-party and private names,
   and prints the key binds that ship.
@@ -105,8 +106,8 @@ hub. A session installs only on his yes, and says what it changed.
    `Release\P.H.A.T. Custom World Demo V1-files.txt`.
 5. Check the installed hub files against `Release\P.H.A.T. - Portal Hub Assignment Tool V1-files.txt` (SHA-1) and that `mods.txt` has `PortalHub : 1`. Switch
    the probe off (`CordonaProbe : 0`) for a release-like run.
-6. Install the config tool zip the same way (it lands in `Binaries\Win64\ue4ss\PortalHubConfig\`), double-click
-   `PortalHubConfig.bat` there (with Vortex: add it to Vortex's Tools as the README's section 2a says and start it there), check that the install line says INSTALLED, that the Portal Designer shows its stills and the scale preview's scientist, and look at the SmartScreen prompt
+6. Install the config tool zip the same way (it lands in `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\`), double-click
+   `PortalHubConfig.exe` there (no `.bat` since 1.11: LuciDin, 5 Dec; with Vortex: add it to Vortex's Tools as the README's section 2a says and start it there), check that the install line says INSTALLED, that the Portal Designer shows its stills and the scale preview's scientist, and look at the SmartScreen prompt
    (More info > Run anyway), so the README's words match what players see.
 
 ## 5. Smoke test (LuciDin runs the game; a session reads `UE4SS.log`)
@@ -134,8 +135,8 @@ Afterwards: put the probe back on if the next two-player test needs it (`Cordona
 
 1. Nexus page > Manage > Files: upload `Releases\1.0.0\P.H.A.T. - Portal Hub Assignment Tool V1.zip`. Name "Portal Hub Assignment
    Tool 1.0.0", version `1.0.0`, category Main Files. Description: one line, e.g. "The hub mod, its content pak and config.example.lua
-   (blank: no portals of its own)." Then, as **Optional** files: `P.H.C.T. - Portal Hub Config Tool V1.1.zip` (the unsigned exe with its
-   source) and `P.H.A.T. Custom World Demo V1.zip` (World A-D). No preset zips any more (CRD-053). The descriptions are at the end of
+   (blank: no portals of its own)." Then, as **Optional** files: `P.H.C.T. - Portal Hub Config Tool V1.11.zip` (the unsigned exe; its
+   source is on GitHub) and `P.H.A.T. Custom World Demo V1.zip` (World A-D). No preset zips any more (CRD-053). The descriptions are at the end of
    `tools/release/nexus-description.md`. The upload form's generative-AI tag (Nexus rules from 2 January 2027): the AI use text in
    the description and the GitHub history are the evidence it asks for.
 2. Requirements tab: UE4SS for Abiotic Factor (mod 35), "Lua mod loader, 1.25.0 or later".
