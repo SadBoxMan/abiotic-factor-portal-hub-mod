@@ -34,6 +34,9 @@ APP = "Cordona Corporations Portal Hub Assistant Tool"
 BASE_DIR = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 TOOL_DIR = os.path.dirname(sys.executable) if getattr(sys, "frozen", False) else BASE_DIR
 ICON_DIR = os.path.join(BASE_DIR, "icons")
+# The window icon: LuciDin's portal (his own art, CC0; CRD-059, 5 Dec: "Yes, title bar too"), the same file as the exe's icon. Beside this
+# script in a source run; the exe build bundles it in _internal\ (tools\release\exe_build.py).
+APP_ICON = os.path.join(BASE_DIR, "PortalHubConfig.ico")
 # The scale preview's player: LuciDin's picture of the game's scientist (CRD-048, 16 Nov: "use this for the scientist reference"; game art,
 # shipped with his OK), head to toe filling the picture. Missing = our own drawn silhouette (CC0) instead.
 SCIENTIST_FILES = [os.path.join(TOOL_DIR, "assets", "scientist.png"), os.path.join(BASE_DIR, "assets", "scientist.png")]
@@ -639,8 +642,20 @@ def no_symbol_image(root, size):
     return tk.PhotoImage(master=root, data=png, format="png")
 
 
-def window_icon(root):
-    """A small portal ring, drawn here so no image file is needed."""
+def window_icon(root, ico=None):
+    """The icon of the main window and every dialog opened after it (Tk's -default): LuciDin's portal from PortalHubConfig.ico
+    (CRD-059). If the file is missing or Tk can't use it, a small portal ring drawn here, as before; never an error."""
+    ico = APP_ICON if ico is None else ico
+    try:
+        with open(ico, "rb") as f:
+            head = f.read(6)
+        # an .ico starts 00 00 01 00 and its image count; Tk on Windows takes a broken file without an error, so look first
+        if head[:4] == b"\x00\x00\x01\x00" and struct.unpack("<H", head[4:6])[0] > 0:
+            root.iconbitmap(default=ico)
+            root.window_icon = ico
+            return
+    except (OSError, tk.TclError, struct.error):
+        pass
     n = 32
     img = tk.PhotoImage(master=root, width=n, height=n)
     rows = []

@@ -60,6 +60,20 @@ def main():
     app = gui.App(root, path)
     root.update()
 
+    # the window icon (CRD-059, LuciDin: "Yes, title bar too"): his portal from PortalHubConfig.ico, else the drawn ring, never an error
+    check(os.path.isfile(gui.APP_ICON) and os.path.basename(gui.APP_ICON) == "PortalHubConfig.ico",
+          "the window icon file sits beside the script (the exe bundles it in _internal)")
+    gui.window_icon(root)
+    check(root.window_icon == gui.APP_ICON, "window icon: LuciDin's PortalHubConfig.ico")
+    gui.window_icon(root, ico=os.path.join(d, "missing.ico"))
+    check(isinstance(root.window_icon, tk.PhotoImage), "window icon: a missing .ico falls back to the drawn ring")
+    bad = os.path.join(d, "broken.ico")
+    with open(bad, "w") as f:
+        f.write("not an icon")
+    gui.window_icon(root, ico=bad)
+    check(isinstance(root.window_icon, tk.PhotoImage), "window icon: an .ico Tk can't read falls back to the drawn ring, no error")
+    gui.window_icon(root)
+
     # nothing touched
     check(app.save_btn.enabled and not app.cfg.is_dirty(), "starts clean")
     app.save()

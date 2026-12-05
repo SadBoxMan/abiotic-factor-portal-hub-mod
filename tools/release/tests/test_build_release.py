@@ -185,6 +185,8 @@ with tempfile.TemporaryDirectory() as d:
     os.makedirs(os.path.join(dist, "licenses"))
     for n in br.exe_build.LICENSE_FILES:
         open(os.path.join(dist, "licenses", n), "w").close()
+    check(any("window icon" in p for p in br.editor_bundle_problems(dist, src)), "bundle: no window icon in _internal is a problem (CRD-059)")
+    open(os.path.join(dist, "_internal", br.exe_build.ICON), "wb").close()
     check(br.editor_bundle_problems(dist, src) == [], "bundle: complete (the previews README need not be bundled)")
     check(any("no committed stills" in p for p in br.editor_bundle_problems(dist, os.path.join(d, "none"))), "bundle: no stills at all refused")
 
@@ -672,7 +674,9 @@ with tempfile.TemporaryDirectory() as d:
     check(all(("--exclude-module " + m) in joined for m in eb.EXCLUDES), "exe_build: every left-out module is passed to PyInstaller")
     check("--icon" not in cmd, "exe_build: no --icon until tools/PortalHubConfig/PortalHubConfig.ico exists")
     open(os.path.join(gui, eb.ICON), "wb").close()
-    check("--icon" in eb.pyinstaller_cmd(gui, os.path.join(d, "work")), "exe_build: the icon is used once it is there")
+    cmd_i = eb.pyinstaller_cmd(gui, os.path.join(d, "work"))
+    check("--icon" in cmd_i and ("--add-data " + os.path.join(gui, eb.ICON) + os.pathsep + ".") in " ".join(cmd_i),
+          "exe_build: the icon is the exe's icon and is bundled in _internal for the window (CRD-059)")
     ico = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", eb.ICON), "rb").read()
     n_ico = int.from_bytes(ico[4:6], "little")
     sizes = sorted((ico[6 + 16 * k] or 256) for k in range(n_ico)) if ico[:4] == b"\x00\x00\x01\x00" else []
@@ -696,6 +700,7 @@ with tempfile.TemporaryDirectory() as d:
     os.makedirs(os.path.join(internal, "_tcl_data"))
     open(os.path.join(internal, "_tk_data", "license.terms"), "w").write("tk terms")
     open(os.path.join(dist, "PortalHubConfig.exe"), "wb").write(b"MZ\x90\x00")
+    open(os.path.join(internal, eb.ICON), "wb").write(b"\x00\x00\x01\x00\x01\x00")
     with zipfile.ZipFile(os.path.join(internal, "base_library.zip"), "w") as z:
         for n in ("os.pyc", "encodings/__init__.pyc", "encodings/utf_8.pyc", "encodings/cp1252.pyc", "encodings/gbk.pyc",
                   "encodings/koi8_r.pyc", "encodings/mac_roman.pyc", "encodings/idna.pyc"):

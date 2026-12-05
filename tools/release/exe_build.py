@@ -80,8 +80,8 @@ def pyinstaller_cmd(gui_dir, work, python=None):
     for m in EXCLUDES:
         cmd += ["--exclude-module", m]
     cmd += ["--version-file", vfile]
-    if os.path.isfile(os.path.join(gui_dir, ICON)):
-        cmd += ["--icon", os.path.join(gui_dir, ICON)]
+    if os.path.isfile(os.path.join(gui_dir, ICON)):        # the exe file's icon, and (in _internal\) the window icon the tool loads
+        cmd += ["--icon", os.path.join(gui_dir, ICON), "--add-data", os.path.join(gui_dir, ICON) + os.pathsep + "."]
     cmd += ["--distpath", os.path.join(work, "dist"), "--workpath", os.path.join(work, "build"), "--specpath", work,
             os.path.join(gui_dir, NAME + ".py")]
     return cmd
@@ -152,7 +152,8 @@ def archives_in(dist):
 
 
 def problems(dist):
-    """What keeps a built folder from going to Nexus: an archive inside, a left-out module back in, an untrimmed codec, no licences."""
+    """What keeps a built folder from going to Nexus: an archive inside, a left-out module back in, an untrimmed codec, no licences;
+    and the window icon the tool loads (CRD-059)."""
     p = []
     arc = archives_in(dist)
     if arc:
@@ -166,6 +167,8 @@ def problems(dist):
     gone = [f for f in LICENSE_FILES if not os.path.isfile(os.path.join(dist, LICENSES, f))]
     if gone:
         p.append("the exe folder has no %s/%s (the bundled software's licence texts)" % (LICENSES, gone[0]))
+    if not os.path.isfile(os.path.join(dist, "_internal", ICON)):
+        p.append("the exe folder has no _internal/%s (the tool's window icon, CRD-059)" % ICON)
     return p
 
 
