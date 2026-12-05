@@ -1080,6 +1080,12 @@ class EffectsDialog(Dialog):
 
 
 # ------------------------------------------------------------------ custom worlds: checks
+def locked_note(slot):
+    """The note under a locked slot's name (LuciDin, 5 Dec): the Cabin (B-3) is a "Home Portal"; Stone Garden and Torii (A-1, A-2) are
+    "[REDACTED]". The slot tiles show it in capitals, the PROFILES preview as written."""
+    return "Home Portal" if slot == "B-3" else "[REDACTED]"
+
+
 def world_problems(worlds):
     """(errors, warnings) for each world. Errors block saving; warnings (origins that may overlap) are shown but allowed."""
     out = []
@@ -1700,7 +1706,7 @@ class App:
             bg = T["slot_off"] if locked or not on else T["crt"]
             cell.configure(bg=bg)
             if locked:
-                texts = (slot, hd.LOCKED_SLOTS[slot][0], "Home Portal" if slot == "B-3" else "[REDACTED]")
+                texts = (slot, hd.LOCKED_SLOTS[slot][0], locked_note(slot))
                 cols = (T["crt_dim"],) * 3
             elif not on:
                 texts = (slot, "null", "")
@@ -1855,7 +1861,7 @@ class App:
                 c.create_image(W / 2, px(66), image=self.images["no-symbol"])
             c.create_rectangle(px(10), px(104), W - px(10), px(138), fill=T["slot_off"], outline="")
             c.create_text(W / 2, px(113), text=hd.LOCKED_SLOTS[slot][0], fill=T["dim"], font=font(10, True))
-            c.create_text(W / 2, px(128), text="HOME PORTAL", fill=T["dim"], font=font(8))
+            c.create_text(W / 2, px(128), text=locked_note(slot).upper(), fill=T["dim"], font=font(8))
             return
         p = self.portal(slot)
         if p is None:
