@@ -122,12 +122,16 @@ for p in main_ok:
 for p in main_bad:
     check(not br.allowed_main_path(p), "main refuses: " + p)
 
-editor_ok = [E + p for p in ["PortalHubConfig.bat", "PortalHubConfig/PortalHubConfig.exe",
-             "PortalHubConfig/_internal/icons/rise.png", "PortalHubConfig/_internal/previews/Niagara_Portal.png",
-             "PortalHubConfig/_internal/assets/scientist.png", "tools/PortalHubConfig/PortalHubConfig.py", "tools/PortalHubConfig/preview.py",
-             "tools/PortalHubConfig/icons/rise.png", "tools/PortalHubConfig/assets/scientist.png"]]
+editor_ok = [E + p for p in ["PortalHubConfig/PortalHubConfig.exe", "PortalHubConfig/licenses/Python-LICENSE.txt",
+             "PortalHubConfig/_internal/icons/rise.png", "PortalHubConfig/_internal/previews/Geo_Arch_Col.png",
+             "PortalHubConfig/_internal/assets/scientist.png", "PortalHubConfig/_internal/PortalHubConfig.ico"]]
 check(br.EDITOR_DST == "Binaries/Win64/ue4ss/PortalHubConfig/", "the editor's one folder sits in ue4ss (LuciDin, 26 Nov), rooted at Binaries")
-editor_bad = [E + p for p in ["tools/PortalHubConfig/tests/test_gui.py", "tools/PortalHubConfig/tests/test_designer.py",
+editor_bad = [E + p for p in [
+              # CRD-059 (LuciDin, 5 Dec): the exe folder only: no launcher .bat, no copy of the Python source
+              "PortalHubConfig.bat", "tools/PortalHubConfig/PortalHubConfig.py", "tools/PortalHubConfig/preview.py",
+              "tools/PortalHubConfig/icons/rise.png", "tools/PortalHubConfig/assets/scientist.png", "tools/PortalHubConfig/build_exe.bat",
+              "tools/PortalHubConfig/PortalHubConfig.ico",
+              "tools/PortalHubConfig/tests/test_gui.py", "tools/PortalHubConfig/tests/test_designer.py",
               "tools/PortalHubConfig/PortalHubConfig.ps1", "tools/PortalHubConfig/PortalHubConfig.spec", "tools/PortalHubConfig/__pycache__/x.pyc",
               "tools/PortalHubConfig/dist/PortalHubConfig/PortalHubConfig.exe", "README.md", "LICENSE.txt", "FILES.txt", "mods.txt"]] + [
               br.HUB_DST + "main.lua", br.HUB_DST + "config.lua", "PortalHubConfig.bat", "PortalHubConfig/PortalHubConfig.exe",
@@ -293,11 +297,11 @@ check(br.zip_names("1.1.0")["main"] == "P.H.A.T. - Portal Hub Assignment Tool V1
 zn11 = br.zip_names("1.0.0", "1.1.0")
 check(zn11 == {"main": "P.H.A.T. - Portal Hub Assignment Tool V1", "editor": "P.H.C.T. - Portal Hub Config Tool V1.1",
                "worlds": "P.H.A.T. Custom World Demo V1"}, "the config tool's own version names only its zip")
-check(br.EDITOR_VERSION == "%d.%d.%d" % br.exe_build.PHCT_VERSION[:3] == "1.1.0" and br.exe_build.PHCT_VERSION[3] == 0,
-      "EDITOR_VERSION is the exe's version info (1.1.0.0)")
-check(br.zip_names(br.VERSION, br.EDITOR_VERSION)["editor"] == "P.H.C.T. - Portal Hub Config Tool V1.1"
+check(br.EDITOR_VERSION == "%d.%d.%d" % br.exe_build.PHCT_VERSION[:3] == "1.11.0" and br.exe_build.PHCT_VERSION[3] == 0,
+      "EDITOR_VERSION is the exe's version info (1.11.0.0; LuciDin, 5 Dec: 'Label the trimmed version 1.11')")
+check(br.zip_names(br.VERSION, br.EDITOR_VERSION)["editor"] == "P.H.C.T. - Portal Hub Config Tool V1.11"
       and br.zip_names(br.VERSION, br.EDITOR_VERSION)["main"] == "P.H.A.T. - Portal Hub Assignment Tool V1",
-      "this build names the config tool V1.1 and the package V1")
+      "this build names the config tool V1.11 and the package V1")
 bsrc0 = open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read()
 check("zip_names(VERSION)" not in bsrc0 and bsrc0.count("zip_names(VERSION, EDITOR_VERSION)") == 4,
       "every build step names its zip with the config tool's own version passed in")
@@ -658,8 +662,8 @@ with tempfile.TemporaryDirectory() as d:
 # --- CRD-059: the exe build (tools/release/exe_build.py): no archive inside (Nexus, article 117), left-out modules, codecs, licences
 import zipfile  # noqa: E402
 eb = br.exe_build
-check({"PIL", "ssl", "_ssl", "_hashlib"} <= set(eb.EXCLUDES) and "decimal" not in eb.EXCLUDES and "socket" not in eb.EXCLUDES,
-      "exe_build leaves out Pillow (LuciDin: 'Drop Pillow') and OpenSSL; never decimal or socket (needed / imported at top level)")
+check({"PIL", "ssl", "_ssl", "_hashlib", "decimal", "_decimal"} <= set(eb.EXCLUDES) and "socket" not in eb.EXCLUDES,
+      "exe_build leaves out Pillow (LuciDin: 'Drop Pillow'), OpenSSL and decimal (only Pillow needed it); never socket (imported at top level)")
 with tempfile.TemporaryDirectory() as d:
     gui = os.path.join(d, "gui")
     for sub in ("icons", "previews", "presets"):
@@ -682,15 +686,15 @@ with tempfile.TemporaryDirectory() as d:
     sizes = sorted((ico[6 + 16 * k] or 256) for k in range(n_ico)) if ico[:4] == b"\x00\x00\x01\x00" else []
     check(sizes == [16, 24, 32, 48, 64, 128, 256], "the committed icon (LuciDin's art, CC0) is an .ico with every size from 16 to 256: %s" % sizes)
     vtext = open(cmd[cmd.index("--version-file") + 1], encoding="utf-8").read()
-    check("filevers=(1, 1, 0, 0)" in vtext and "'ProductVersion', 'Ver 1.1'" in vtext and "'FileVersion', '1.1.0.0'" in vtext,
-          "exe_build: version info reads 1.1.0.0 / Ver 1.1 (LuciDin, 5 Dec)")
+    check("filevers=(1, 11, 0, 0)" in vtext and "'ProductVersion', 'Ver 1.11'" in vtext and "'FileVersion', '1.11.0.0'" in vtext,
+          "exe_build: version info reads 1.11.0.0 / Ver 1.11 (LuciDin, 5 Dec)")
     check(all(repr(v) in vtext for v in ("Abiotic Factor P.H.C.T.", "Portal Hub Config Tool", "Cordona Corporations", "CC0 1.0 Universal",
                                          "Companion tool for the Portal Hub Assignment Tool Mod for Abiotic Factor.", "PortalHubConfig.exe"))
           and "[1033, 1200]" in vtext, "exe_build: version info in LuciDin's wording, US English")
     try:
         from PyInstaller.utils.win32 import versioninfo
         vi = eval(vtext, vars(versioninfo))                     # how PyInstaller reads --version-file
-        check(vi.ffi.fileVersionMS == (1 << 16) | 1, "exe_build: PyInstaller reads the version file (1.1)")
+        check(vi.ffi.fileVersionMS == (1 << 16) | 11, "exe_build: PyInstaller reads the version file (1.11)")
     except ImportError:
         print("  (PyInstaller not installed: version file not parsed)")
 
@@ -711,8 +715,15 @@ with tempfile.TemporaryDirectory() as d:
     home = os.path.join(d, "python")
     os.makedirs(home)
     open(os.path.join(home, "LICENSE.txt"), "w").write("PSF")
+    for n in ("ucrtbase.dll", "api-ms-win-crt-runtime-l1-1-0.dll", "api-ms-win-core-file-l1-1-0.dll"):
+        open(os.path.join(internal, n), "wb").write(b"MZ")
+    open(os.path.join(internal, "VCRUNTIME140.dll"), "wb").write(b"MZ")
+    check(any("Windows' own C runtime" in x for x in eb.problems(dist)), "exe_build.problems: Windows' own C runtime in the folder is refused")
     summary = eb.tidy(dist, python_home=home)
-    check("base_library.zip unpacked (8 files)" in summary and "3 unused Python encodings removed" in summary, "exe_build.tidy: " + summary)
+    check("base_library.zip unpacked (8 files)" in summary and "3 unused Python encodings" in summary and "3 Windows C runtime files" in summary,
+          "exe_build.tidy: " + summary)
+    check(eb.ucrt_files(dist) == [] and os.path.isfile(os.path.join(internal, "VCRUNTIME140.dll")),
+          "exe_build.tidy: ucrtbase.dll and the api-ms-win forwarders go (built into Windows 10/11); VCRUNTIME140.dll stays")
     have = lambda *p: os.path.isfile(os.path.join(internal, *p))
     check(not have("base_library.zip") and have("os.pyc") and have("encodings", "utf_8.pyc") and have("encodings", "cp1252.pyc")
           and have("encodings", "gbk.pyc") and not have("encodings", "koi8_r.pyc") and not have("encodings", "idna.pyc"),
@@ -735,6 +746,41 @@ with tempfile.TemporaryDirectory() as d:
         check(False, "exe_build: unpacking over an existing file must stop")
     except RuntimeError:
         check(have("base_library.zip"), "exe_build: unpacking stops rather than overwrite a file PyInstaller put in _internal")
+
+# --- CRD-059 (LuciDin, 5 Dec: "Remove any unused screenshots as well"): only the stills the tool can show are shipped
+gui_src = os.path.join(br.ROOT, "tools", "PortalHubConfig")
+shown = eb.wanted_stills(gui_src)
+committed_stills = set(os.listdir(os.path.join(gui_src, "previews")))
+check(shown is not None and len(shown) > 200 and shown <= committed_stills,
+      "wanted_stills: every still the Designer can name is committed (%d)" % (len(shown) if shown else 0))
+check({"Geo_Arch_Col.png", "Geo_Arch_Col--Red.png", "M_Portal_Torii--Violet.png", "BlackHole--Green.png", "Rift.png"} <= shown
+      and not any(n.startswith("Niagara_Portal") for n in shown) and "index.json" not in shown and "README.md" not in shown,
+      "wanted_stills: Geo, game and type rings in grey and each preset colour; not the game looks' own stills, index.json or the README")
+check(eb.wanted_stills(os.path.join(br.ROOT, "tools", "release")) is None, "wanted_stills: None without the tool's hubdata.py")
+with tempfile.TemporaryDirectory() as d:
+    dist = os.path.join(d, "PortalHubConfig")
+    prev = os.path.join(dist, "_internal", "previews")
+    os.makedirs(prev)
+    for n in ("Geo_Arch_Col.png", "Niagara_Portal_Fog.png", "index.json", "README.md"):
+        open(os.path.join(prev, n), "wb").close()
+    check(eb.unused_stills(dist, gui_src) == ["_internal/previews/" + n for n in ("Niagara_Portal_Fog.png", "README.md", "index.json")],
+          "unused_stills: the game looks' stills, the README and index.json")
+    check(any("stills the tool can never show" in x for x in eb.problems(dist, gui_src)), "exe_build.problems: an unused still is refused")
+    src_prev = os.path.join(gui_src, "previews")
+    check(any("stills" in x and "missing" in x for x in br.editor_bundle_problems(dist, src_prev)),
+          "the bundle check names the shown stills the exe is missing")
+
+# --- CRD-059: Tk's demo pictures are not shipped
+with tempfile.TemporaryDirectory() as d:
+    dist = os.path.join(d, "PortalHubConfig")
+    img = os.path.join(dist, "_internal", "_tk_data", "images")
+    os.makedirs(img)
+    os.makedirs(os.path.join(dist, "_internal", "_tcl_data"))
+    for n in ("logo100.gif", "pwrdLogo.eps", "README"):
+        open(os.path.join(img, n), "wb").write(b"i")
+    open(os.path.join(dist, "_internal", "_tk_data", "tk.tcl"), "wb").write(b"t")
+    check(tk_prune.prune(dist) == (3, 3) and not os.path.exists(img) and os.path.isfile(os.path.join(dist, "_internal", "_tk_data", "tk.tcl")),
+          "tk_prune: _tk_data/images goes (Tk's demo pictures), tk.tcl stays")
 
 # --- output folders (LuciDin, 26 Nov): the zips only, per version; test builds apart in testing; the work files stay in Release
 check(br.releases_dir(False) == os.path.join(br.ROOT, "Releases", br.VERSION), "a build from HEAD goes to Releases/<VERSION>")

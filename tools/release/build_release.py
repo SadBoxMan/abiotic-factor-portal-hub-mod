@@ -18,7 +18,7 @@ file); the Custom World Demo stays its own download (28 Nov: so players can exam
 gone (28 Nov: the presets are inside the package and the config tool). UE4SS is never bundled (its Nexus page, mods/35, is linked).
 Layout (LuciDin, 26 November, CRD-051): every zip's root holds Binaries\ and / or Content\, the level inside <game>\AbioticFactor\, so a
 manual install is one unzip into <game>\AbioticFactor\; no README, LICENSE or FILES.txt inside; never a mods.txt, mods.json or enabled.txt.
-Names (LuciDin, 26 Nov): zip_names(); "V1" is version_tag(VERSION), the config tool's "V1.1" version_tag(EDITOR_VERSION) (CRD-059).
+Names (LuciDin, 26 Nov): zip_names(); "V1" is version_tag(VERSION), the config tool's "V1.11" version_tag(EDITOR_VERSION) (CRD-059).
 Format: his hand-made main zip's (write_zip).
   (a) P.H.A.T. - Portal Hub Assignment Tool V1.zip, the package, with Vortex's installer questionnaire (FOMOD, CRD-053):
         fomod\info.xml, fomod\ModuleConfig.xml   from tools\release\fomod\, with @VERSION@, @VERSION_TAG@, @AI_COMMITS@ and
@@ -46,14 +46,13 @@ Format: his hand-made main zip's (write_zip).
         Content\Paks\~mods\PortalHubLooks_P.pak/.ucas/.utoc   the Portal Hub's own content pak set (all three, always together),
                                 from World Projects\Builds at HEAD.  No .exe.
         A manual install unzips it all into <game>\AbioticFactor\: the fomod folder and the override file are for mod managers only.
-  (b) P.H.C.T. - Portal Hub Config Tool V1.1.zip, one folder Binaries\Win64\ue4ss\PortalHubConfig\:
-        PortalHubConfig.bat     starts it
+  (b) P.H.C.T. - Portal Hub Config Tool V1.11.zip, one folder Binaries\Win64\ue4ss\PortalHubConfig\:
         PortalHubConfig\        the config editor (one-folder exe, unsigned), built here by PyInstaller from HEAD's sources, with the
                                 stills (previews\), the scientist picture (assets\) and the Quick Presets (presets\) bundled: the build
                                 checks all three are in. Built by tools\release\exe_build.py (CRD-059, the same build as
                                 build_exe.bat): no archive inside (Nexus), unused modules left out, version info, licenses\
-        tools\PortalHubConfig\  the editor's Python source, icons and presets (no tests, no second copy of previews\: LuciDin, 26 Nov),
-                                the .bat's fallback
+                                Nothing else (LuciDin, 5 Dec: no PortalHubConfig.bat, "I'd rather remove it if it's not needed for app
+                                function"; no copy of the Python source either, which the exe never reads: it is on GitHub)
   (c) P.H.A.T. Custom World Demo V1.zip: the four 2.0 teaser worlds, four separate pak sets,
         Content\Paks\~mods\World[A-D]_P.pak/.ucas/.utoc
 Never shipped: the lab, CordonaProbe, PortalLogger, PortalPoC, the test mods, the cheat / item-spawner mods, UE4SS, anything private
@@ -87,7 +86,8 @@ import tk_prune      # tools/release/tk_prune.py: trims the Tcl/Tk data the exe 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "Release")                        # the work area: staging folders and the *-files.txt lists
 VERSION = "1.0.0"
-# The config tool's own version (CRD-059; LuciDin, 5 Dec: the compliant exe is P.H.C.T. 1.1, its zip "P.H.C.T. ... V1.1", while the
+# The config tool's own version (CRD-059; LuciDin, 5 Dec: the compliant exe is P.H.C.T. 1.1, its zip "P.H.C.T. ... V1.1", and the
+# trimmed one 1.11, "Label the trimmed version 1.11", while the
 # P.H.A.T. and the Custom World Demo stay V1): taken from the exe's version info, so the zip name and the exe always agree.
 EDITOR_VERSION = "%d.%d.%d" % exe_build.PHCT_VERSION[:3]
 # The finished downloads and nothing else (LuciDin, 26 Nov), git-ignored like Release\: a build from HEAD goes to Releases\<VERSION>\,
@@ -333,16 +333,10 @@ def allowed_install_destination(dest):
 
 
 def allowed_editor_path(rel):
-    """(b) the config editor, all in EDITOR_DST: the .bat, the PyInstaller folder, the editor's source (no tests, scripts, specs, build
-    output or second copy of the stills)."""
+    """(b) the config editor: only the PyInstaller folder, EDITOR_DST + PortalHubConfig/ (CRD-059, LuciDin 5 Dec: no .bat, no source
+    copy)."""
     rel = _rel(rel)
-    if not rel.startswith(EDITOR_DST):
-        return False
-    rel = rel[len(EDITOR_DST):]
-    if rel == "PortalHubConfig.bat" or rel.startswith("PortalHubConfig/"):
-        return True
-    return rel.startswith("tools/PortalHubConfig/") and "/tests/" not in rel and not rel.endswith((".ps1", ".spec", ".exe")) \
-        and "/dist/" not in rel and "/build/" not in rel and "__pycache__" not in rel and not rel.startswith("tools/PortalHubConfig/previews/")
+    return rel.startswith(EDITOR_DST + "PortalHubConfig/")
 
 
 def allowed_worlds_path(rel):
@@ -351,13 +345,17 @@ def allowed_worlds_path(rel):
 
 
 def editor_bundle_problems(dist, previews_src):
-    """What the PyInstaller folder is missing: the exe, every committed still (previews\\*.png and index.json) and the scientist picture.
+    """What the PyInstaller folder is missing: the exe, every committed still the tool can show (exe_build.wanted_stills; every
+    previews\\*.png and index.json when the sources have no hubdata.py) and the scientist picture; and exe_build.problems (CRD-059).
     PyInstaller 6 puts data files under _internal\\; older builds put them beside the exe."""
     p = []
     if not os.path.isfile(os.path.join(dist, "PortalHubConfig.exe")):
         p.append("the editor folder has no PortalHubConfig.exe")
     base = os.path.join(dist, "_internal") if os.path.isdir(os.path.join(dist, "_internal")) else dist
-    want = sorted(f for f in os.listdir(previews_src) if f.endswith((".png", ".json"))) if os.path.isdir(previews_src) else []
+    gui_dir = os.path.dirname(os.path.abspath(previews_src))
+    shown = exe_build.wanted_stills(gui_dir)
+    want = sorted(f for f in os.listdir(previews_src) if (f in shown if shown is not None else f.endswith((".png", ".json")))) \
+        if os.path.isdir(previews_src) else []
     have_dir = os.path.join(base, "previews")
     have = set(os.listdir(have_dir)) if os.path.isdir(have_dir) else set()
     missing = [f for f in want if f not in have]
@@ -373,7 +371,7 @@ def editor_bundle_problems(dist, previews_src):
     gone = [f for f in PRESET_FILES if not os.path.isfile(os.path.join(base, "presets", f))]
     if gone:
         p.append("the exe is missing %d of %d Quick Presets / demo designs (first: presets/%s)" % (len(gone), len(PRESET_FILES), gone[0]))
-    p += exe_build.problems(dist)            # CRD-059: no archive inside (Nexus), nothing left out back in, codecs trimmed, licences
+    p += exe_build.problems(dist, gui_dir if shown is not None else None)   # CRD-059: no archive inside (Nexus), nothing left out
     return p
 
 
@@ -751,19 +749,10 @@ def build_editor(names, head, final, reuse_gui):
             dist = build_gui(gui_dir, tmp)
         problems = editor_bundle_problems(dist, os.path.join(gui_dir, "previews"))
         refuse("config editor", problems)
+        # the exe folder and nothing else (CRD-059, LuciDin 5 Dec: no .bat, no source copy; the exe never reads the source)
         shutil.copytree(dist, os.path.join(stage, EDITOR_DST, "PortalHubConfig"))
-        for d, dirs, files in os.walk(gui_dir):
-            # previews\ is left out of the source copy: the exe has it already (LuciDin, 26 Nov: no second 32 MB copy; the source
-            # fallback then shows no stills, which it handles)
-            dirs[:] = [x for x in dirs if x not in ("tests", "dist", "build", "__pycache__") and not (d == gui_dir and x == "previews")]
-            for fn in files:
-                rel = os.path.relpath(os.path.join(d, fn), gui_dir).replace(os.sep, "/")
-                if not fn.endswith((".ps1", ".spec")) and fn != ".gitignore":
-                    with open(os.path.join(d, fn), "rb") as f:
-                        put(stage, EDITOR_DST + "tools/PortalHubConfig/" + rel, f.read())
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-    put(stage, EDITOR_DST + "PortalHubConfig.bat", committed("PortalHubConfig.bat"))
     refuse("config editor", run_checks(stage, names, allowed_editor_path))
     return write_package(root, stage, zip_names(VERSION, EDITOR_VERSION)["editor"], "Portal Hub %s, %s %s" % (VERSION, EDITOR[1], EDITOR_VERSION), names, head)
 
@@ -787,7 +776,7 @@ def main():
     WORKTREE = a.worktree
 
     head = git("rev-parse", "--short", "HEAD") + (" + WORKING TREE (test build, not for upload)" if WORKTREE else "")
-    shipped = ["mod/PortalHub/Scripts", "tools/PortalHubConfig", "tools/release", "PortalHubConfig.bat", "LICENSE", "World Projects/Builds"]
+    shipped = ["mod/PortalHub/Scripts", "tools/PortalHubConfig", "tools/release", "LICENSE", "World Projects/Builds"]
     if not WORKTREE:
         warn_if_working_tree_differs(shipped)
     presets, others = order_presets(preset_names())

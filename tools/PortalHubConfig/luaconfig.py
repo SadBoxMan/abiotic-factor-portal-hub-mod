@@ -22,7 +22,7 @@ NAME_RX = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 NUMBER_RX = re.compile(r"-?(?:0[xX][0-9a-fA-F]+|\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+(?:[eE][+-]?\d+)?)")
 EXAMPLE_NAME = "config.example.lua"     # shipped beside main.lua for setting portals up by hand (CRD-051); never written here
 DEMO_DESIGNS_NAME = "demo-designs.lua"  # the author's demo designs in Mods\PortalHub\Presets\ (CRD-053); read only, never written here
-HEADER = "-- Portal Hub configuration. Edit this file, or use PortalHubConfig.bat. Restart the game to apply (Restart All Mods: a quick try only).\n\nreturn {\n}\n"
+HEADER = "-- Portal Hub configuration. Edit this file, or use the P.H.C.T. (PortalHubConfig.exe). Restart the game to apply (Restart All Mods: a quick try only).\n\nreturn {\n}\n"
 
 
 class LuaError(Exception):
@@ -911,7 +911,7 @@ def read_manual_exits(path):
 
 # ------------------------------------------------------------------ designs.lua (saved portal designs, CRD-044)
 DESIGNS_HEADER = (
-    "-- Portal Hub: saved portal designs. Made in the config editor's PORTAL DESIGNER tab (PortalHubConfig.bat); you may edit them here too.\n"
+    "-- Portal Hub: saved portal designs. Made in the P.H.C.T.'s PORTAL DESIGNER tab (PortalHubConfig.exe); you may edit them here too.\n"
     "-- A portal in config.lua uses one by its name:  design = \"My design\".  A design value starting with / is one of the game's own looks.\n"
     "-- A design is a ring drawn on the pad (the pad's own look is hidden behind it). Fields: ring (\"<Shape>_<Type>\" Geo ring or a game\n"
     "-- ring material), size { w, h } in metres as seen, tint { r, g, b } 0-1 (left out: grey), scene (a cube map), height and mheHeight in cm.\n"

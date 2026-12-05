@@ -1,6 +1,7 @@
 """Portal Hub Config: pick a world and a look for each open slot of the portal room, then Save.
 
-Run it with PortalHubConfig.bat, with the packaged PortalHubConfig.exe, or with  python PortalHubConfig.py .
+Run it with the packaged PortalHubConfig.exe (the P.H.C.T.), or with  python PortalHubConfig.py  (in the repo, PortalHubConfig.bat
+starts either).
 Python standard library only (Tkinter). Optional switches for testing:
   --config <file>      edit this file instead of looking for the installed mod (the install check is shown, not enforced)
   --game <folder>      check this game folder instead of looking through the Steam libraries

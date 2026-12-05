@@ -7,7 +7,8 @@ trim that ASAP"). PyInstaller copies Tcl/Tk's whole library: 145 language catalo
     _tcl_data\encoding  ascii and iso8859-1, plus Windows' "ANSI" code pages (cp874, cp932, cp936, cp949, cp950, cp1250-cp1258): Tcl
                       loads the system's one at start-up, and a player's Windows may be set to any of them (utf-8 and unicode are built in)
 Everything else in those four folders is removed. Also removed (CRD-059, LuciDin 5 Dec: trim Tcl's web and test files): Tcl's own web
-client and test packages, which Tk never loads (UNUSED: _tcl_data\http1.0, _tcl_data\opt0.4, tcl8\8.6\http-*.tm, tcl8\8.5\tcltest-*.tm).
+client and test packages, which Tk never loads (UNUSED: _tcl_data\http1.0, _tcl_data\opt0.4, tcl8\8.6\http-*.tm, tcl8\8.5\tcltest-*.tm),
+and Tk's demo pictures (_tk_data\images: Tcl logos for Tk's demos, which no Tk script loads; LuciDin, 5 Dec: the file-count trim).
 Nothing else is touched.
 
 Run by tools\release\exe_build.py after PyInstaller (both build_release.py and build_exe.bat build through it), or by hand:
@@ -25,8 +26,10 @@ KEEP = {
                                | {"cp125%d.enc" % i for i in range(9)},
 }
 KEEP_PREFIX = {("_tcl_data", "msgs"): "en"}
-# Whole Tcl packages Tk never loads (CRD-059): (folder under the data root, file pattern); every file below a matching folder goes too.
-UNUSED = (("_tcl_data/http1.0", "*"), ("_tcl_data/opt0.4", "*"), ("tcl8/8.6", "http-*.tm"), ("tcl8/8.5", "tcltest-*.tm"))
+# Whole Tcl packages Tk never loads, and Tk's demo pictures (CRD-059): (folder under the data root, file pattern); every file below a
+# matching folder goes too.
+UNUSED = (("_tcl_data/http1.0", "*"), ("_tcl_data/opt0.4", "*"), ("tcl8/8.6", "http-*.tm"), ("tcl8/8.5", "tcltest-*.tm"),
+          ("_tk_data/images", "*"))
 
 
 def data_root(dist):
