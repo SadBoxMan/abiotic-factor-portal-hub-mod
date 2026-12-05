@@ -163,6 +163,17 @@ def run(base):
     check(r.state == "warn" and r.looks_missing == ["PortalHubLooks_P.ucas"], "one pak file missing: that file named (all three are needed)")
     r = ic.check_install(game)
     check(r.looks_missing == [] and r.state == "ok", "all three pak files: no warning")
+    _, g = make_install(base, "looksinsub", looks=())          # CRD-053: a mod manager's load-order subfolder of ~mods counts too
+    sub = os.path.join(g, ic.REL_MODS_PAKS, "AAA-P.H.A.T. - Portal Hub Assignment Tool V1")
+    os.makedirs(sub)
+    for f in ic.LOOKS_PAK:
+        open(os.path.join(sub, f.lower()), "wb").close()
+    r = ic.check_install(g)
+    check(r.looks_missing == [] and r.state == "ok", "the pak set in a subfolder of ~mods (any case): no warning")
+    os.remove(os.path.join(sub, "portalhublooks_p.utoc"))
+    r = ic.check_install(g)
+    check(r.looks_missing == ["PortalHubLooks_P.utoc"] and r.state == "warn", "one file short in the subfolder: that one named")
+    r = ic.check_install(game)                                  # the complete install again, for the checks below
     check(r.optional_missing == ["designs.lua"] and r.state == "ok", "no designs.lua: noted, not a problem (the editor makes it)")
     _, g = make_install(base, "withdesigns", scripts=ic.HUB_SCRIPTS + ic.HUB_OPTIONAL)
     check(ic.check_install(g).optional_missing == [], "designs.lua there: nothing noted")

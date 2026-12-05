@@ -315,9 +315,12 @@ def check_install(game):
     else:
         missing.append("the PortalHub mod")
 
-    # the content pak set (CRD-044)
-    paks = os.path.join(game, REL_MODS_PAKS)
-    r.looks_missing = [f for f in LOOKS_PAK if not os.path.isfile(os.path.join(paks, f))]
+    # the content pak set (CRD-044), in ~mods or a folder inside it: a mod manager may deploy paks into a load-order subfolder, which the
+    # game loads from too (CRD-053, LuciDin 5 Dec: "Yes, same fix" as P4's check)
+    found = set()
+    for _, _, files in os.walk(os.path.join(game, REL_MODS_PAKS)):
+        found.update(f.lower() for f in files)
+    r.looks_missing = [f for f in LOOKS_PAK if f.lower() not in found]
 
     # mods.txt (an enabled.txt in the mod's folder switches it on too)
     if mods:
