@@ -131,9 +131,15 @@ def backups(config_path):
 
 
 def missing_paks(profile, config_path):
-    """The pak files this profile needs that are not in the game's ~mods folder (a real check, unlike the installer's question)."""
-    d = paks_dir(config_path)
-    return [f for f in profile.needs if not os.path.isfile(os.path.join(d, f))]
+    """The pak files this profile needs that are not in the game's ~mods folder or a folder inside it (a real check, unlike the
+    installer's question). Vortex deploys a pak mod into a load-order subfolder, e.g. ~mods\\AAA-P.H.A.T. Custom World Demo V1\\, and the
+    game loads paks from there too (LuciDin's install, 5 Dec)."""
+    if not profile.needs:
+        return []
+    found = set()
+    for _, _, files in os.walk(paks_dir(config_path)):
+        found.update(f.lower() for f in files)
+    return [f for f in profile.needs if f.lower() not in found]
 
 
 def is_blank(cfg):

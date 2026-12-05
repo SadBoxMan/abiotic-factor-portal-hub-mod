@@ -70,6 +70,18 @@ with tempfile.TemporaryDirectory() as d:
     check(pf.missing_paks(q[3], cl) == ["WorldD_P.utoc"], "one file short: that one is named")
     open(os.path.join(pf.paks_dir(cl), "WorldD_P.utoc"), "wb").close()
     check(pf.missing_paks(q[3], cl) == [] and pf.missing_paks(q[0], cl) == [], "all twelve there: nothing missing")
+    # Vortex deploys a pak mod into a load-order subfolder of ~mods (LuciDin's install, 5 Dec): those count too
+    with tempfile.TemporaryDirectory() as d2:
+        cl2 = game(d2)
+        sub = os.path.join(pf.paks_dir(cl2), "AAA-P.H.A.T. Custom World Demo V1")
+        os.makedirs(sub)
+        for f in pf.WORLD_PAKS:
+            open(os.path.join(sub, f), "wb").close()
+        check(pf.missing_paks(q[3], cl2) == [], "the twelve in a Vortex load-order subfolder of ~mods: nothing missing")
+        os.remove(os.path.join(sub, "WorldB_P.ucas"))
+        check(pf.missing_paks(q[3], cl2) == ["WorldB_P.ucas"], "one short in the subfolder: that one is named")
+        open(os.path.join(pf.paks_dir(cl2), "worldb_p.ucas"), "wb").close()
+        check(pf.missing_paks(q[3], cl2) == [], "the files may be split between ~mods and a subfolder, in any case")
 
     check(pf.needs_backup(cl) == "", "no config.lua yet: nothing to back up")
     check(pf.is_blank(HubConfig(cl)), "the shipped example (no config.lua yet) is blank")
