@@ -10,7 +10,8 @@ So, after PyInstaller's one-folder, windowed build:
     OpenSSL (ssl, hashlib's OpenSSL part: libcrypto-3.dll, libssl-3.dll), bz2, lzma
   - the Tcl/Tk data is trimmed to English (tools\release\tk_prune.py) and Python's text encodings to the ones a Windows PC can need
     (PY_ENCODINGS_KEEP: UTF-8/16/32, ASCII, Latin-1, mbcs/oem and every Windows ANSI code page)
-  - the exe carries version info (VERSION_STRINGS, LuciDin's wording) and, once tools\PortalHubConfig\PortalHubConfig.ico exists, an icon
+  - the exe carries version info (VERSION_STRINGS, LuciDin's wording) and the icon tools\PortalHubConfig\PortalHubConfig.ico when it is
+    there (LuciDin's own art, his portal design, CC0: 5 Dec; 256 down to 16 pixels, made from his 256 x 256 PNG)
   - licenses\ beside the exe holds the licence texts of what is bundled: Python's LICENSE.txt (also covers the Windows build's own
     libraries) and Tcl/Tk's license.terms, copied from the build machine's own installs so they always match
 

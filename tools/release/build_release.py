@@ -46,7 +46,7 @@ Format: his hand-made main zip's (write_zip).
         Content\Paks\~mods\PortalHubLooks_P.pak/.ucas/.utoc   the Portal Hub's own content pak set (all three, always together),
                                 from World Projects\Builds at HEAD.  No .exe.
         A manual install unzips it all into <game>\AbioticFactor\: the fomod folder and the override file are for mod managers only.
-  (b) P.H.C.T. - Portal Hub Config Tool V1.zip, one folder Binaries\Win64\ue4ss\PortalHubConfig\:
+  (b) P.H.C.T. - Portal Hub Config Tool V1.1.zip, one folder Binaries\Win64\ue4ss\PortalHubConfig\:
         PortalHubConfig.bat     starts it
         PortalHubConfig\        the config editor (one-folder exe, unsigned), built here by PyInstaller from HEAD's sources, with the
                                 stills (previews\), the scientist picture (assets\) and the Quick Presets (presets\) bundled: the build

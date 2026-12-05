@@ -673,6 +673,10 @@ with tempfile.TemporaryDirectory() as d:
     check("--icon" not in cmd, "exe_build: no --icon until tools/PortalHubConfig/PortalHubConfig.ico exists")
     open(os.path.join(gui, eb.ICON), "wb").close()
     check("--icon" in eb.pyinstaller_cmd(gui, os.path.join(d, "work")), "exe_build: the icon is used once it is there")
+    ico = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", eb.ICON), "rb").read()
+    n_ico = int.from_bytes(ico[4:6], "little")
+    sizes = sorted((ico[6 + 16 * k] or 256) for k in range(n_ico)) if ico[:4] == b"\x00\x00\x01\x00" else []
+    check(sizes == [16, 24, 32, 48, 64, 128, 256], "the committed icon (LuciDin's art, CC0) is an .ico with every size from 16 to 256: %s" % sizes)
     vtext = open(cmd[cmd.index("--version-file") + 1], encoding="utf-8").read()
     check("filevers=(1, 1, 0, 0)" in vtext and "'ProductVersion', 'Ver 1.1'" in vtext and "'FileVersion', '1.1.0.0'" in vtext,
           "exe_build: version info reads 1.1.0.0 / Ver 1.1 (LuciDin, 5 Dec)")
