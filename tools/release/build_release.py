@@ -77,6 +77,8 @@ import time
 import xml.etree.ElementTree as ET
 import zipfile
 
+import tk_prune      # tools/release/tk_prune.py: trims the Tcl/Tk data the exe does not need (CRD-053)
+
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "Release")                        # the work area: staging folders and the *-files.txt lists
 VERSION = "1.0.0"
@@ -334,6 +336,9 @@ def editor_bundle_problems(dist, previews_src):
         p.append("the exe is missing %d of %d stills (first: %s)" % (len(missing), len(want), missing[0]))
     if not os.path.isfile(os.path.join(base, "assets", "scientist.png")):
         p.append("the exe is missing assets/scientist.png (the scale preview's scientist)")
+    extra = tk_prune.leftovers(dist)
+    if extra:
+        p.append("the exe still holds %d Tcl/Tk files the trim removes (first: %s): run tools/release/tk_prune.py on it" % (len(extra), extra[0]))
     gone = [f for f in PRESET_FILES if not os.path.isfile(os.path.join(base, "presets", f))]
     if gone:
         p.append("the exe is missing %d of %d Quick Presets / demo designs (first: presets/%s)" % (len(gone), len(PRESET_FILES), gone[0]))
@@ -556,7 +561,10 @@ def build_gui(gui_dir, tmp):
     r = subprocess.run(cmd, cwd=gui_dir, capture_output=True, text=True)
     if r.returncode:
         sys.exit("PyInstaller failed:\n" + r.stderr[-3000:])
-    return os.path.join(work, "dist", "PortalHubConfig")
+    dist = os.path.join(work, "dist", "PortalHubConfig")
+    n, size = tk_prune.prune(dist)            # LuciDin, 5 Dec: English only; the same trim as build_exe.bat
+    print("Tcl/Tk data trimmed: %d files, %.1f MB removed" % (n, size / 1e6))
+    return dist
 
 
 def warn_if_working_tree_differs(paths):

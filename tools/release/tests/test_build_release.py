@@ -523,6 +523,48 @@ src_mc = open(os.path.join(br.ROOT, "tools", "release", "fomod", "ModuleConfig.x
 check(b"\r" not in src_mc and not src_mc.startswith(b"\xef\xbb\xbf") and all(b < 128 for b in src_mc), "ModuleConfig.xml source: LF, no BOM, ASCII")
 check(b"qconsulting.ca/fo3/ModConfig5.0.xsd" in src_mc, "ModuleConfig.xml names the FOMOD 5.0 schema (Vortex validates against it)")
 
+# --- CRD-053: the Tcl/Tk data trim (LuciDin, 5 Dec: "This is english only ... we need to trim that ASAP")
+import tk_prune  # noqa: E402
+with tempfile.TemporaryDirectory() as d:
+    dist = os.path.join(d, "PortalHubConfig")
+    tcl, tk = os.path.join(dist, "_internal", "_tcl_data"), os.path.join(dist, "_internal", "_tk_data")
+    files = {os.path.join(tk, "msgs", n): b"m" for n in ("en.msg", "en_gb.msg", "de.msg", "zh_cn.msg")}
+    files.update({os.path.join(tcl, "msgs", n): b"m" for n in ("en.msg", "en_au.msg", "af.msg", "fr_ca.msg")})
+    files.update({os.path.join(tcl, "tzdata", *n.split("/")): b"z" * 10 for n in ("UTC", "America/New_York", "Europe/Paris")})
+    files.update({os.path.join(tcl, "encoding", n): b"e" for n in ("ascii.enc", "cp1252.enc", "cp936.enc", "cp437.enc", "koi8-r.enc", "macRoman.enc")})
+    files.update({os.path.join(tcl, "init.tcl"): b"i", os.path.join(tk, "tk.tcl"): b"t", os.path.join(tk, "ttk", "ttk.tcl"): b"t",
+                  os.path.join(dist, "PortalHubConfig.exe"): b"x"})
+    for path, data in files.items():
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, "wb").write(data)
+    before = tk_prune.leftovers(dist)
+    check(len(before) == 2 + 2 + 3 + 3, "tk_prune: the foreign catalogs, every tzdata file and the other encodings are leftovers (%d)" % len(before))
+    n, size = tk_prune.prune(dist)
+    check(n == 10 and size == 2 + 2 + 30 + 3 and tk_prune.leftovers(dist) == [], "tk_prune removes exactly those (10 files)")
+    have = lambda *p: os.path.isfile(os.path.join(dist, "_internal", *p))
+    check(have("_tk_data", "msgs", "en.msg") and have("_tk_data", "msgs", "en_gb.msg") and not have("_tk_data", "msgs", "de.msg"),
+          "Tk's English catalogs stay, the others go")
+    check(have("_tcl_data", "msgs", "en.msg") and have("_tcl_data", "msgs", "en_au.msg") and not have("_tcl_data", "msgs", "af.msg"),
+          "Tcl's English catalogs stay, the others go")
+    check(not os.path.exists(os.path.join(tcl, "tzdata", "America")) and os.listdir(os.path.join(tcl, "tzdata")) == [],
+          "no time-zone file is left, nor its subfolders")
+    check(sorted(os.listdir(os.path.join(tcl, "encoding"))) == ["ascii.enc", "cp1252.enc", "cp936.enc"],
+          "the start-up encodings stay (ascii, Windows' ANSI code pages); cp437, koi8-r, macRoman go")
+    check(have("_tcl_data", "init.tcl") and have("_tk_data", "tk.tcl") and have("_tk_data", "ttk", "ttk.tcl")
+          and os.path.isfile(os.path.join(dist, "PortalHubConfig.exe")), "nothing outside the four trimmed folders is touched")
+    check(tk_prune.prune(dist) == (0, 0), "a second trim finds nothing")
+    check(all(("cp125%d.enc" % i) in tk_prune.KEEP[("_tcl_data", "encoding")] for i in range(9))
+          and {"cp874.enc", "cp932.enc", "cp936.enc", "cp949.enc", "cp950.enc", "iso8859-1.enc"} <= tk_prune.KEEP[("_tcl_data", "encoding")],
+          "the kept encodings cover every Windows ANSI code page")
+    os.makedirs(os.path.join(dist, "_internal", "previews"))
+    open(os.path.join(tk, "msgs", "ru.msg"), "wb").close()
+    check(any("Tcl/Tk files the trim removes" in x for x in br.editor_bundle_problems(dist, os.path.join(d, "none"))),
+          "the bundle check refuses an exe that was not trimmed")
+bsrc2 = open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read()
+check("tk_prune.prune(dist)" in bsrc2, "the release build trims the exe it builds")
+bat2 = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", "build_exe.bat"), encoding="utf-8").read()
+check("tk_prune.py dist\\PortalHubConfig" in bat2, "build_exe.bat trims the exe it builds, the same way")
+
 # --- output folders (LuciDin, 26 Nov): the zips only, per version; test builds apart in testing; the work files stay in Release
 check(br.releases_dir(False) == os.path.join(br.ROOT, "Releases", br.VERSION), "a build from HEAD goes to Releases/<VERSION>")
 check(br.releases_dir(True) == os.path.join(br.ROOT, "Releases", "testing"), "a --worktree test build goes to Releases/testing")

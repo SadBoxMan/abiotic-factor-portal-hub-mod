@@ -12,3 +12,6 @@ rem The PROFILES tab's Quick Presets (presets\, CRD-053) go in too.
 set PRESETS=
 if exist presets\ set PRESETS=--add-data "presets;presets"
 python -m PyInstaller --noconfirm --clean --onedir --windowed --name PortalHubConfig --add-data "icons;icons" %PREVIEWS% %ASSETS% %PRESETS% PortalHubConfig.py
+if errorlevel 1 exit /b 1
+rem Trim the Tcl/Tk data it does not need (CRD-053, LuciDin 5 Dec: English only), the same trim as tools\release\build_release.py.
+python ..\release\tk_prune.py dist\PortalHubConfig
