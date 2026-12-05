@@ -49,7 +49,8 @@ Names (LuciDin, 26 Nov): zip_names(); "V1" is version_tag(VERSION). Format: his 
         PortalHubConfig.bat     starts it
         PortalHubConfig\        the config editor (one-folder exe, unsigned), built here by PyInstaller from HEAD's sources, with the
                                 stills (previews\), the scientist picture (assets\) and the Quick Presets (presets\) bundled: the build
-                                checks all three are in
+                                checks all three are in. Built by tools\release\exe_build.py (CRD-059, the same build as
+                                build_exe.bat): no archive inside (Nexus), unused modules left out, version info, licenses\
         tools\PortalHubConfig\  the editor's Python source, icons and presets (no tests, no second copy of previews\: LuciDin, 26 Nov),
                                 the .bat's fallback
   (c) P.H.A.T. Custom World Demo V1.zip: the four 2.0 teaser worlds, four separate pak sets,
@@ -79,6 +80,7 @@ import time
 import xml.etree.ElementTree as ET
 import zipfile
 
+import exe_build     # tools/release/exe_build.py: the config tool's exe build, shared with build_exe.bat (CRD-059)
 import tk_prune      # tools/release/tk_prune.py: trims the Tcl/Tk data the exe does not need (CRD-053)
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -365,6 +367,7 @@ def editor_bundle_problems(dist, previews_src):
     gone = [f for f in PRESET_FILES if not os.path.isfile(os.path.join(base, "presets", f))]
     if gone:
         p.append("the exe is missing %d of %d Quick Presets / demo designs (first: presets/%s)" % (len(gone), len(PRESET_FILES), gone[0]))
+    p += exe_build.problems(dist)            # CRD-059: no archive inside (Nexus), nothing left out back in, codecs trimmed, licences
     return p
 
 
@@ -590,25 +593,12 @@ def read_nexus_url(gui_dir):
 
 
 def build_gui(gui_dir, tmp):
-    """PyInstaller one-folder build from the exported sources (the same command as build_exe.bat)."""
-    work = os.path.join(tmp, "pyi")
-    data = ["--add-data", os.path.join(gui_dir, "icons") + ";icons"]
-    if os.path.isdir(os.path.join(gui_dir, "previews")):          # the stills (CRD-046), when committed
-        data += ["--add-data", os.path.join(gui_dir, "previews") + ";previews"]
-    if os.path.isdir(os.path.join(gui_dir, "assets")):            # the scale preview's scientist picture (CRD-048)
-        data += ["--add-data", os.path.join(gui_dir, "assets") + ";assets"]
-    if os.path.isdir(os.path.join(gui_dir, "presets")):           # the PROFILES tab's Quick Presets (CRD-053)
-        data += ["--add-data", os.path.join(gui_dir, "presets") + ";presets"]
-    cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onedir", "--windowed", "--name", "PortalHubConfig"] + data
-    cmd += ["--distpath", os.path.join(work, "dist"), "--workpath", os.path.join(work, "build"), "--specpath", work, os.path.join(gui_dir, "PortalHubConfig.py")]
+    """PyInstaller one-folder build from the exported sources, through tools/release/exe_build.py (the same build as build_exe.bat)."""
     print("building the config editor exe from %s (PyInstaller, about a minute)..." % ("the WORKING TREE" if WORKTREE else "HEAD"))
-    r = subprocess.run(cmd, cwd=gui_dir, capture_output=True, text=True)
-    if r.returncode:
-        sys.exit("PyInstaller failed:\n" + r.stderr[-3000:])
-    dist = os.path.join(work, "dist", "PortalHubConfig")
-    n, size = tk_prune.prune(dist)            # LuciDin, 5 Dec: English only; the same trim as build_exe.bat
-    print("Tcl/Tk data trimmed: %d files, %.1f MB removed" % (n, size / 1e6))
-    return dist
+    try:
+        return exe_build.build(gui_dir, os.path.join(tmp, "pyi"))
+    except RuntimeError as e:
+        sys.exit(str(e))
 
 
 def warn_if_working_tree_differs(paths):

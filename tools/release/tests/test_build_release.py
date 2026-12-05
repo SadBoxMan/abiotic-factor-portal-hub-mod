@@ -181,14 +181,19 @@ with tempfile.TemporaryDirectory() as d:
     os.makedirs(os.path.join(dist, "_internal", "presets"))
     for n in br.PRESET_FILES:
         open(os.path.join(dist, "_internal", "presets", n), "w").close()
+    check(any("licenses/" in p for p in br.editor_bundle_problems(dist, src)), "bundle: no licence texts is a problem (CRD-059)")
+    os.makedirs(os.path.join(dist, "licenses"))
+    for n in br.exe_build.LICENSE_FILES:
+        open(os.path.join(dist, "licenses", n), "w").close()
     check(br.editor_bundle_problems(dist, src) == [], "bundle: complete (the previews README need not be bundled)")
     check(any("no committed stills" in p for p in br.editor_bundle_problems(dist, os.path.join(d, "none"))), "bundle: no stills at all refused")
 
 # --- CRD-044 / CRD-048: the content pak in the main mod (designs.lua no longer ships); the scientist picture in the editor's exe and source
 bsrc = open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read()
-check('os.path.join(gui_dir, "assets") + ";assets"' in bsrc, "the release exe build adds assets\\ (the scientist picture) like previews\\")
+check({"icons", "previews", "assets", "presets"} <= set(br.exe_build.DATA_DIRS),
+      "the exe build bundles icons\\, previews\\, assets\\ (the scientist picture) and presets\\ (CRD-059: one list for both build places)")
 bat = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", "build_exe.bat"), encoding="utf-8").read()
-check('set ASSETS=--add-data "assets;assets"' in bat and "%ASSETS%" in bat, "build_exe.bat adds assets\\ too")
+check("..\\release\\exe_build.py" in bat and "PyInstaller --" not in bat, "build_exe.bat builds through exe_build.py, like the release build")
 check(os.path.isfile(os.path.join(br.ROOT, "tools", "PortalHubConfig", "assets", "scientist.png")), "the scientist picture is in the editor's folder")
 check(br.HUB_FILES == ("main.lua", "slots.lua", "manual_exits.lua", "config.example.lua"),
       "the main zip ships main, slots, manual_exits and config.example.lua (no config.lua, no designs.lua)")
@@ -224,8 +229,7 @@ check(br.order_presets(["pack1-demo.lua", "notes.txt"]) == (["pack1-demo.lua"], 
 check(br.PRESETS_SRC == "tools/PortalHubConfig/presets", "the presets live in the config tool's folder (its Quick Presets)")
 check([p[1] for p in br.PACKS] == ["pack1", "pack2", "pack3", "pack4"] and br.PACKS[3][2] == "P4 - Custom World Demo",
       "each preset has its FOMOD flag value and title")
-check('"presets") + ";presets"' in open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read(),
-      "the release exe build bundles presets\\ for the PROFILES tab")
+check("presets" in br.exe_build.DATA_DIRS, "the release exe build bundles presets\\ for the PROFILES tab (exe_build.DATA_DIRS, CRD-059)")
 check('presets != list(PRESET_NAMES)' in open(os.path.join(br.ROOT, "tools", "release", "build_release.py"),
       encoding="utf-8").read(), "a build without all four presets is refused")
 pdir = os.path.join(br.ROOT, "tools", "PortalHubConfig", "presets")
@@ -615,9 +619,101 @@ with tempfile.TemporaryDirectory() as d:
     check(any("Tcl/Tk files the trim removes" in x for x in br.editor_bundle_problems(dist, os.path.join(d, "none"))),
           "the bundle check refuses an exe that was not trimmed")
 bsrc2 = open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read()
-check("tk_prune.prune(dist)" in bsrc2, "the release build trims the exe it builds")
-bat2 = open(os.path.join(br.ROOT, "tools", "PortalHubConfig", "build_exe.bat"), encoding="utf-8").read()
-check("tk_prune.py dist\\PortalHubConfig" in bat2, "build_exe.bat trims the exe it builds, the same way")
+check("exe_build.build(gui_dir" in bsrc2, "the release build builds the exe through exe_build.py")
+esrc = open(os.path.join(br.ROOT, "tools", "release", "exe_build.py"), encoding="utf-8").read()
+check("tk_prune.prune(dist)" in esrc, "exe_build.py trims the exe it builds (so both build places do)")
+
+# --- CRD-059: Tcl's web and test packages go too (LuciDin, 5 Dec)
+with tempfile.TemporaryDirectory() as d:
+    dist = os.path.join(d, "PortalHubConfig")
+    i = os.path.join(dist, "_internal")
+    keep = [("_tcl_data", "init.tcl"), ("_tcl_data", "msgs", "en.msg"), ("tcl8", "8.5", "msgcat-1.6.1.tm"),
+            ("tcl8", "8.4", "platform-1.0.19.tm"), ("tcl8", "8.4", "platform", "shell-1.1.4.tm")]
+    drop = [("_tcl_data", "http1.0", "http.tcl"), ("_tcl_data", "http1.0", "pkgIndex.tcl"), ("_tcl_data", "opt0.4", "optparse.tcl"),
+            ("tcl8", "8.6", "http-2.9.8.tm"), ("tcl8", "8.5", "tcltest-2.5.8.tm")]
+    for p in keep + drop:
+        os.makedirs(os.path.join(i, *p[:-1]), exist_ok=True)
+        open(os.path.join(i, *p), "wb").write(b"t")
+    check(sorted(tk_prune.leftovers(dist)) == sorted("_internal/" + "/".join(p) for p in drop),
+          "tk_prune: Tcl's http and opt packages, http-*.tm and tcltest-*.tm are leftovers, nothing else")
+    check(tk_prune.prune(dist) == (5, 5), "tk_prune removes those five")
+    check(all(os.path.isfile(os.path.join(i, *p)) for p in keep) and not os.path.exists(os.path.join(i, "_tcl_data", "http1.0"))
+          and not os.path.exists(os.path.join(i, "_tcl_data", "opt0.4")) and not os.path.exists(os.path.join(i, "tcl8", "8.6")),
+          "msgcat, platform and Tcl's init stay; the emptied package folders go")
+
+# --- CRD-059: the exe build (tools/release/exe_build.py): no archive inside (Nexus, article 117), left-out modules, codecs, licences
+import zipfile  # noqa: E402
+eb = br.exe_build
+check({"PIL", "ssl", "_ssl", "_hashlib"} <= set(eb.EXCLUDES) and "decimal" not in eb.EXCLUDES and "socket" not in eb.EXCLUDES,
+      "exe_build leaves out Pillow (LuciDin: 'Drop Pillow') and OpenSSL; never decimal or socket (needed / imported at top level)")
+with tempfile.TemporaryDirectory() as d:
+    gui = os.path.join(d, "gui")
+    for sub in ("icons", "previews", "presets"):
+        os.makedirs(os.path.join(gui, sub))
+    open(os.path.join(gui, "PortalHubConfig.py"), "w").close()
+    cmd = eb.pyinstaller_cmd(gui, os.path.join(d, "work"), python="py")
+    joined = " ".join(cmd)
+    check(cmd[:3] == ["py", "-m", "PyInstaller"] and "--onedir" in cmd and "--windowed" in cmd and "--onefile" not in cmd,
+          "exe_build: one-folder, windowed PyInstaller build, never one-file")
+    check(all(("--add-data " + os.path.join(gui, s) + os.pathsep + s) in joined for s in ("icons", "previews", "presets"))
+          and "assets" + os.pathsep not in joined, "exe_build: bundles each data folder that is there, and only those")
+    check(all(("--exclude-module " + m) in joined for m in eb.EXCLUDES), "exe_build: every left-out module is passed to PyInstaller")
+    check("--icon" not in cmd, "exe_build: no --icon until tools/PortalHubConfig/PortalHubConfig.ico exists")
+    open(os.path.join(gui, eb.ICON), "wb").close()
+    check("--icon" in eb.pyinstaller_cmd(gui, os.path.join(d, "work")), "exe_build: the icon is used once it is there")
+    vtext = open(cmd[cmd.index("--version-file") + 1], encoding="utf-8").read()
+    check("filevers=(1, 1, 0, 0)" in vtext and "'ProductVersion', 'Ver 1.1'" in vtext and "'FileVersion', '1.1.0.0'" in vtext,
+          "exe_build: version info reads 1.1.0.0 / Ver 1.1 (LuciDin, 5 Dec)")
+    check(all(repr(v) in vtext for v in ("Abiotic Factor P.H.C.T.", "Portal Hub Config Tool", "Cordona Corporations", "CC0 1.0 Universal",
+                                         "Companion tool for the Portal Hub Assignment Tool Mod for Abiotic Factor.", "PortalHubConfig.exe"))
+          and "[1033, 1200]" in vtext, "exe_build: version info in LuciDin's wording, US English")
+    try:
+        from PyInstaller.utils.win32 import versioninfo
+        vi = eval(vtext, vars(versioninfo))                     # how PyInstaller reads --version-file
+        check(vi.ffi.fileVersionMS == (1 << 16) | 1, "exe_build: PyInstaller reads the version file (1.1)")
+    except ImportError:
+        print("  (PyInstaller not installed: version file not parsed)")
+
+    dist = os.path.join(d, "dist")
+    internal = os.path.join(dist, "_internal")
+    os.makedirs(os.path.join(internal, "_tk_data"))
+    os.makedirs(os.path.join(internal, "_tcl_data"))
+    open(os.path.join(internal, "_tk_data", "license.terms"), "w").write("tk terms")
+    open(os.path.join(dist, "PortalHubConfig.exe"), "wb").write(b"MZ\x90\x00")
+    with zipfile.ZipFile(os.path.join(internal, "base_library.zip"), "w") as z:
+        for n in ("os.pyc", "encodings/__init__.pyc", "encodings/utf_8.pyc", "encodings/cp1252.pyc", "encodings/gbk.pyc",
+                  "encodings/koi8_r.pyc", "encodings/mac_roman.pyc", "encodings/idna.pyc"):
+            z.writestr(n, b"pyc")
+    p0 = eb.problems(dist)
+    check(any("archive" in x and "base_library.zip (zip)" in x for x in p0) and any("leaves out" in x for x in p0) and any("licenses/" in x for x in p0),
+          "exe_build.problems: a folder with base_library.zip and no licences is refused")
+    home = os.path.join(d, "python")
+    os.makedirs(home)
+    open(os.path.join(home, "LICENSE.txt"), "w").write("PSF")
+    summary = eb.tidy(dist, python_home=home)
+    check("base_library.zip unpacked (8 files)" in summary and "3 unused Python encodings removed" in summary, "exe_build.tidy: " + summary)
+    have = lambda *p: os.path.isfile(os.path.join(internal, *p))
+    check(not have("base_library.zip") and have("os.pyc") and have("encodings", "utf_8.pyc") and have("encodings", "cp1252.pyc")
+          and have("encodings", "gbk.pyc") and not have("encodings", "koi8_r.pyc") and not have("encodings", "idna.pyc"),
+          "exe_build.tidy: the zip's files sit in _internal; Windows code pages (cp936 = gbk) stay, koi8-r / mac-roman / idna go")
+    check(open(os.path.join(dist, "licenses", "Python-LICENSE.txt")).read() == "PSF"
+          and open(os.path.join(dist, "licenses", "Tcl-Tk-license.terms")).read() == "tk terms",
+          "exe_build.tidy: licenses\\ holds the build Python's LICENSE.txt and the bundled Tk's license.terms")
+    check(eb.problems(dist) == [], "exe_build.problems: the tidied folder passes")
+    check(eb.unpack_base_library(dist) == 0, "exe_build: unpacking twice finds nothing to do")
+    open(os.path.join(internal, "previews.7z"), "wb").write(b"7z\xbc\xaf\x27\x1c rest")
+    os.makedirs(os.path.join(internal, "PIL"))
+    p1 = eb.problems(dist)
+    check(any("previews.7z (7z)" in x for x in p1) and any("_internal/PIL" in x for x in p1),
+          "exe_build.problems: any archive by its first bytes, and Pillow back in, are refused")
+    with zipfile.ZipFile(os.path.join(d, "clash.zip"), "w") as z:
+        z.writestr("os.pyc", b"x")
+    os.replace(os.path.join(d, "clash.zip"), os.path.join(internal, "base_library.zip"))
+    try:
+        eb.unpack_base_library(dist)
+        check(False, "exe_build: unpacking over an existing file must stop")
+    except RuntimeError:
+        check(have("base_library.zip"), "exe_build: unpacking stops rather than overwrite a file PyInstaller put in _internal")
 
 # --- output folders (LuciDin, 26 Nov): the zips only, per version; test builds apart in testing; the work files stay in Release
 check(br.releases_dir(False) == os.path.join(br.ROOT, "Releases", br.VERSION), "a build from HEAD goes to Releases/<VERSION>")
