@@ -512,6 +512,55 @@ try:
             pr = broken(fn, change)
             check(any(what in x for x in pr), "fomod_problems catches a break (%s): %s" % (what, pr[:2]))
         check(br.fomod_problems(st) == [], "the staged copy is whole again after the break tests")
+        # the installer's pictures (CRD-058): only the ones ModuleConfig.xml names are packed, each checked; restored after each case
+        check(br.fomod_image_paths('<config><moduleImage path="fomod\\images\\a.png"/><p><image path="fomod\\images\\b.jpg"/>'
+                                   '<image path="fomod\\images\\a.png"/></p></config>') == ["fomod/images/a.png", "fomod/images/b.jpg"],
+              "fomod_image_paths: moduleImage and every choice's image, forward slashes, each once")
+        for good in ("fomod/images/hub.jpg", "fomod/images/P1.PNG", "fomod/images/card.jpeg"):
+            check(br.allowed_main_path(good), "main allows an installer picture: " + good)
+        for bad in ("fomod/images/sub/a.png", "fomod/images/a.gif", "fomod/a.png", "fomod/images/", "images/a.png"):
+            check(not br.allowed_main_path(bad), "main refuses: " + bad)
+        img_dir = os.path.join(st, "fomod", "images")
+        PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
+        JPG = b"\xff\xd8\xff\xe0" + b"\0" * 64
+
+        def with_pictures(xml_edits, files):
+            keep = open(mc_path, "rb").read()
+            os.makedirs(img_dir, exist_ok=True)
+            try:
+                text = keep.decode("utf-8")
+                for old, new in xml_edits:
+                    assert old in text, old
+                    text = text.replace(old, new, 1)
+                open(mc_path, "w", encoding="utf-8", newline="\n").write(text)
+                for name, data in files.items():
+                    open(os.path.join(img_dir, name), "wb").write(data)
+                return br.fomod_problems(st) + br.run_checks(st, [], br.allowed_main_path)
+            finally:
+                open(mc_path, "wb").write(keep)
+                for name in os.listdir(img_dir):
+                    os.remove(os.path.join(img_dir, name))
+        on_choice = ("</description>", '</description>\n                            <image path="fomod\\images\\t.png"/>')
+        on_module = ("</moduleName>", '</moduleName>\n    <moduleImage path="fomod\\images\\m.jpg"/>')
+        pr = with_pictures([on_choice, on_module], {"t.png": PNG, "m.jpg": JPG})
+        check(pr == [], "a choice's picture and the installer's main picture, both packaged, pass every check: %s" % pr[:3])
+        pic_cases = [
+            ([on_choice], {}, "not in the package"),
+            ([("</typeDescriptor>", '</typeDescriptor>\n                            <image path="fomod\\images\\t.png"/>')], {"t.png": PNG}, "right after <description>"),
+            ([on_choice], {"t.png": JPG}, "not what its name says"),
+            ([on_choice], {"t.png": PNG + b"\0" * br.IMAGE_MAX_BYTES}, "too big"),
+            ([("</description>", '</description>\n                            <image path="fomod\\images\\t.gif"/>')], {}, "not .png / .jpg"),
+            ([], {"stray.png": PNG}, "never installed"),
+        ]
+        for edits, files, what in pic_cases:
+            pr = with_pictures(edits, files)
+            check(any(what in x for x in pr), "fomod_problems catches a picture fault (%s): %s" % (what, pr[:2]))
+        many = {"p%d.png" % i: PNG + b"\0" * (br.IMAGE_MAX_BYTES - 200) for i in range(br.IMAGES_MAX_BYTES // br.IMAGE_MAX_BYTES + 1)}
+        many_edits = [("</description>", "</description>\n" + "".join('<image path="fomod\\images\\%s"/>' % n for n in sorted(many)))]
+        pr = with_pictures(many_edits, many)
+        check(any("too big together" in x for x in pr), "fomod_problems catches pictures too big together: %s" % pr[:2])
+        os.rmdir(img_dir)
+        check(br.fomod_problems(st) == [], "the staged copy is whole again after the picture tests")
         open(os.path.join(st, "fomod", "extra.txt"), "w").close()
         check(any("never installed" in x for x in br.fomod_problems(st)), "a packaged file the FOMOD never installs is caught")
         os.remove(os.path.join(st, "fomod", "extra.txt"))
@@ -522,6 +571,11 @@ finally:
 src_mc = open(os.path.join(br.ROOT, "tools", "release", "fomod", "ModuleConfig.xml"), "rb").read()
 check(b"\r" not in src_mc and not src_mc.startswith(b"\xef\xbb\xbf") and all(b < 128 for b in src_mc), "ModuleConfig.xml source: LF, no BOM, ASCII")
 check(b"qconsulting.ca/fo3/ModConfig5.0.xsd" in src_mc, "ModuleConfig.xml names the FOMOD 5.0 schema (Vortex validates against it)")
+img_src = os.path.join(br.ROOT, "tools", "release", "fomod", "images")
+named = sorted(x.split("/")[-1] for x in br.fomod_image_paths(src_mc))
+on_disk = sorted(os.listdir(img_src)) if os.path.isdir(img_src) else []
+check(on_disk == named and all(x.startswith("fomod/images/") for x in br.fomod_image_paths(src_mc)),
+      "tools/release/fomod/images holds exactly the pictures ModuleConfig.xml names (CRD-058): %s vs %s" % (on_disk, named))
 
 # --- CRD-053: the Tcl/Tk data trim (LuciDin, 5 Dec: "This is english only ... we need to trim that ASAP")
 import tk_prune  # noqa: E402

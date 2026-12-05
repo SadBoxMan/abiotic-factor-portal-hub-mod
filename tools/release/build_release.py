@@ -28,6 +28,8 @@ Names (LuciDin, 26 Nov): zip_names(); "V1" is version_tag(VERSION). Format: his 
                                 check other mods' files in this game, so it asks. A picked preset is written as config.lua over any
                                 existing one (LuciDin, 28 Nov: "If they got this far they should know the risks"), from Presets\
         fomod\How to add the config tool to Vortex.txt   installed in Mods\PortalHub\ when the player uses the config tool
+        fomod\images\        the installer's pictures (CRD-058): only those ModuleConfig.xml names, from tools\release\fomod\images\;
+                                PNG or JPEG, each at most IMAGE_MAX_BYTES, all at most IMAGES_MAX_BYTES
         vortex_override_instructions.json   gives the install Vortex's UE4SS-combo mod type (a FOMOD install otherwise gets none and
                                 would deploy under ~mods); so the FOMOD's destinations start with AbioticFactor\ (that type's root is
                                 the game's top folder)
@@ -140,6 +142,12 @@ FOMOD_DST = "fomod/"
 FOMOD_FILES = ("info.xml", "ModuleConfig.xml", "How to add the config tool to Vortex.txt")
 OVERRIDE = "vortex_override_instructions.json"
 OVERRIDE_SRC = "tools/release/" + OVERRIDE
+# The installer's pictures (CRD-058): tools/release/fomod/images/ -> the zip's fomod/images/. Only the images ModuleConfig.xml names
+# (<moduleImage path> and each choice's <image path>) are packed; each is PNG or JPEG and kept small (the package was ~200 KB).
+FOMOD_IMAGES_DST = FOMOD_DST + "images/"
+IMAGE_MAGIC = {".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff"}
+IMAGE_MAX_BYTES = 300 * 1024         # one picture
+IMAGES_MAX_BYTES = 2 * 1024 * 1024   # all of them together
 MOD_ROOT = "AbioticFactor/"          # the UE4SS-combo mod type deploys to the game's top folder: every FOMOD destination starts here
 GITHUB_URL = "https://github.com/SadBoxMan/abiotic-factor-portal-hub-mod"
 # The zip names (LuciDin, 26 Nov ~20:45), "V1" standing for version_tag(VERSION). P.H.A.T. = Portal Hub Assignment Tool (the mod),
@@ -277,14 +285,29 @@ HUB_FOLDER = UE4SS_DST + "Mods/PortalHub/"
 VORTEX_TXT = FOMOD_FILES[2]
 
 
+def is_fomod_image(rel):
+    """A picture directly in the zip's fomod/images/ with a PNG or JPEG name (CRD-058)."""
+    rel = _rel(rel)
+    name = rel[len(FOMOD_IMAGES_DST):]
+    return rel.startswith(FOMOD_IMAGES_DST) and name != "" and "/" not in name and os.path.splitext(name)[1].lower() in IMAGE_MAGIC
+
+
 def allowed_main_path(rel):
     """(a) the package: the hub's scripts with config.example.lua (no config.lua, no designs.lua), the presets, the content pak set, the
-    FOMOD's own files (info.xml, ModuleConfig.xml, the Vortex Tools text) and the Vortex override file. Nothing else (no exe, no editor,
-    no worlds)."""
+    FOMOD's own files (info.xml, ModuleConfig.xml, the Vortex Tools text, its pictures in fomod/images/) and the Vortex override file.
+    Nothing else (no exe, no editor, no worlds)."""
     rel = _rel(rel)
     return (rel in [HUB_DST + f for f in HUB_FILES] or rel in [LOOKS_DST + f for f in LOOKS_FILES]
             or rel in [PRESETS_DST + f for f in PRESET_FILES] or rel in [FOMOD_DST + f for f in FOMOD_FILES]
-            or rel == OVERRIDE)
+            or is_fomod_image(rel) or rel == OVERRIDE)
+
+
+def fomod_image_paths(xml_text):
+    """The pictures ModuleConfig.xml names (<moduleImage path> and every <image path>), as zip paths with forward slashes, sorted,
+    each once (choices may share a picture)."""
+    root = ET.fromstring(xml_text)
+    found = {(el.get("path") or "").replace("\\", "/") for el in root.iter() if el.tag in ("moduleImage", "image")}
+    return sorted(found)
 
 
 PLAYER_CONFIG = MOD_ROOT + HUB_DST + "config.lua"      # where a preset goes on "Yes, I want a Preset" (LuciDin, 28 Nov)
@@ -472,6 +495,9 @@ def fomod_problems(stage):
         if g.get("type") not in GROUP_TYPES or g.find("plugins") is None or not len(g.find("plugins")):
             p.append("group %r: bad type or no choices" % g.get("name"))
     for pl in root.iter("plugin"):
+        kids = [c.tag for c in pl]
+        if "image" in kids and (kids.count("image") > 1 or kids.index("image") != 1):
+            p.append("choice %r: its <image> must come right after <description> (once)" % pl.get("name"))
         tags = [c.tag for c in pl if c.tag != "image"]
         if tags not in (["description", "files", "typeDescriptor"], ["description", "files", "conditionFlags", "typeDescriptor"],
                         ["description", "conditionFlags", "typeDescriptor"], ["description", "conditionFlags", "files", "typeDescriptor"]):
@@ -481,6 +507,24 @@ def fomod_problems(stage):
         if not (pl.findtext("description") or "").strip():
             p.append("choice %r has no description" % pl.get("name"))
     used = set()
+    total = 0
+    for rel in fomod_image_paths(ET.tostring(root)):
+        used.add(rel)
+        path = os.path.join(stage, rel)
+        if not is_fomod_image(rel):
+            p.append("installer picture outside fomod/images/ or not .png / .jpg: " + rel)
+        elif not os.path.isfile(path):
+            p.append("installer picture not in the package: " + rel)
+        else:
+            with open(path, "rb") as f:
+                data = f.read()
+            total += len(data)
+            if not data.startswith(IMAGE_MAGIC[os.path.splitext(rel)[1].lower()]):
+                p.append("installer picture is not what its name says (PNG / JPEG): " + rel)
+            if len(data) > IMAGE_MAX_BYTES:
+                p.append("installer picture too big (%d KB, at most %d): %s" % (len(data) // 1024, IMAGE_MAX_BYTES // 1024, rel))
+    if total > IMAGES_MAX_BYTES:
+        p.append("installer pictures too big together (%d KB, at most %d)" % (total // 1024, IMAGES_MAX_BYTES // 1024))
     gated = set()      # the <file> elements allowed to write config.lua: in a conditional pattern needing wantpreset = yes and a preset
     for pat in root.findall("conditionalFileInstalls/patterns/pattern"):
         deps = pat.find("dependencies")
@@ -643,6 +687,16 @@ def stage_package(stage):
         if fn.endswith(".xml"):
             data = fill_fomod(data.decode("utf-8"), VERSION, ai, total, abouts).encode("utf-8")
         put(stage, FOMOD_DST + fn, data)
+    images = fomod_image_paths(committed(FOMOD_SRC + "ModuleConfig.xml"))
+    for rel in images:                    # only the pictures the installer names (CRD-058); fomod_problems checks each
+        if not is_fomod_image(rel):
+            sys.exit("BUILD REFUSED: ModuleConfig.xml names a picture outside fomod/images/ or not .png / .jpg: " + rel)
+        src = FOMOD_SRC + rel[len(FOMOD_DST):]
+        if not is_committed(src):
+            sys.exit("BUILD REFUSED: ModuleConfig.xml names %s, which is not %s" % (src, "in the working tree" if WORKTREE else "committed at HEAD"))
+        put(stage, rel, committed(src))
+    if images:
+        print("installer: %d picture(s) from %simages/" % (len(images), FOMOD_SRC))
     put(stage, OVERRIDE, committed(OVERRIDE_SRC))
     print("installer: AI use page says %d of %d commits were made with Claude" % (ai, total))
     missing = [fn for fn in LOOKS_FILES if not is_committed(LOOKS_SRC + fn)]       # all three files or the build stops
