@@ -133,7 +133,9 @@ shows the selected one's portal assignments (each slot's world, look and exit mo
 - **Quick Presets:** the author's four presets (section 7), built into the tool. **P4 - Custom World Demo** can only be loaded
   when the Custom World Demo's twelve files are in `Content\Paks\~mods\` (the tool checks).
 - **Your profiles:** **SAVE PROFILE** keeps the setup as it is in the editor (unsaved changes too) as
-  `Scripts\Profiles\<name>.lua`.
+  `Scripts\Profiles\<name>.lua`. Besides the profile's name it asks, both optional, for a **Personnel Name** and a **Role** (one of
+  the game's jobs; a Defense Analyst also picks a rank). They are kept as comment lines at the top of the file, and the preview shows
+  who saved the profile beside its name. The author's presets show J.C. Cordona, Chairman & CEO of Cordona Corporations.
 - **Backups:** **LOAD PROFILE** writes the profile into `config.lua`. If your `config.lua` holds a setup of its own (anything
   other than the blank default), it first offers to back it up to `Scripts\Backups\config-before-<profile>-<date>-<time>.lua`. Backups
   are listed here too, so one click loads yours back.
@@ -155,7 +157,8 @@ empty, and the editor creates `designs.lua` when you first save. Click **NEW**, 
     the plain look.
   - **Special:** **Black Hole** (black until you pick a colour) and **Lightning Sphere**. Both are round: their width is their size.
 - **Size:** width and height in metres, as you see it.
-- **Colour:** the ring's default until you pick one. **Scene:** the picture seen through the ring (for the rings that show one).
+- **Colour:** the ring's default until you pick one. **Scene:** the picture seen through the ring (for the rings that show one; a new
+  design starts on the Facility offices).
 - **Height above the pad:** where its centre sits, in cm. Left on its usual place, a ring stands just above the pad, and Tiny and Rift
   sit where the game's own Tiny and Rift do. An MHE (section 5) takes the same height unless you give it its own.
 
