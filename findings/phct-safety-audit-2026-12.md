@@ -89,7 +89,9 @@ releases; building 1.1 with the newest 3.12 is good practice.
 
 **Outcome (5 Dec):** LuciDin picked 1-5 and also dropped Pillow; built in commit 6164219 (`tools/release/exe_build.py`): the release
 zip's config tool went from 1,392 files / 51.9 MB to 633 files / 42.0 MB with no archive inside; the exe carries his version info
-(1.1.0.0, "Ver 1.1"). The `--screenshot` test mode now runs only from the Python source with Pillow installed.
+(1.1.0.0, "Ver 1.1"). The `--screenshot` test mode now runs only from the Python source with Pillow installed. VirusTotal: 0/65 on that
+V1.1 zip. Then (1289a89, P.H.C.T. 1.11): the exe folder only (no .bat, no source copy), no Windows C runtime, no decimal, no Tk demo
+pictures, only the stills the tool can show: 512 files / 35.0 MB. The V1.11 passed Nexus's upload scan.
 
 
 1. Unpack `base_library.zip` after PyInstaller (removes the one certain cause).
