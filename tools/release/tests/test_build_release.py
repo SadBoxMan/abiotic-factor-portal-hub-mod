@@ -287,6 +287,18 @@ check(zn["main"] == "P.H.A.T. - Portal Hub Assignment Tool V1" and zn["editor"].
       "main, editor and worlds named as his")
 check(len(br.RETIRED_ZIPS) == 4 and all(z.startswith("P.H.A.T. Preset ") for z in br.RETIRED_ZIPS), "the four preset zips are named as retired")
 check(br.zip_names("1.1.0")["main"] == "P.H.A.T. - Portal Hub Assignment Tool V1.1", "a subversion's names")
+# CRD-059 (LuciDin, 5 Dec: "P.H.C.T. ... V1.1"): the config tool carries its own version, the exe's; the other two stay on VERSION
+zn11 = br.zip_names("1.0.0", "1.1.0")
+check(zn11 == {"main": "P.H.A.T. - Portal Hub Assignment Tool V1", "editor": "P.H.C.T. - Portal Hub Config Tool V1.1",
+               "worlds": "P.H.A.T. Custom World Demo V1"}, "the config tool's own version names only its zip")
+check(br.EDITOR_VERSION == "%d.%d.%d" % br.exe_build.PHCT_VERSION[:3] == "1.1.0" and br.exe_build.PHCT_VERSION[3] == 0,
+      "EDITOR_VERSION is the exe's version info (1.1.0.0)")
+check(br.zip_names(br.VERSION, br.EDITOR_VERSION)["editor"] == "P.H.C.T. - Portal Hub Config Tool V1.1"
+      and br.zip_names(br.VERSION, br.EDITOR_VERSION)["main"] == "P.H.A.T. - Portal Hub Assignment Tool V1",
+      "this build names the config tool V1.1 and the package V1")
+bsrc0 = open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read()
+check("zip_names(VERSION)" not in bsrc0 and bsrc0.count("zip_names(VERSION, EDITOR_VERSION)") == 4,
+      "every build step names its zip with the config tool's own version passed in")
 with tempfile.TemporaryDirectory() as d:
     open(os.path.join(d, "P.H.A.T. Preset 2 - Story V1.zip"), "wb").close()
     open(os.path.join(d, "PortalHubAssignmentToolV1.zip"), "wb").close()

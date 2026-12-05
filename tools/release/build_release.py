@@ -18,7 +18,8 @@ file); the Custom World Demo stays its own download (28 Nov: so players can exam
 gone (28 Nov: the presets are inside the package and the config tool). UE4SS is never bundled (its Nexus page, mods/35, is linked).
 Layout (LuciDin, 26 November, CRD-051): every zip's root holds Binaries\ and / or Content\, the level inside <game>\AbioticFactor\, so a
 manual install is one unzip into <game>\AbioticFactor\; no README, LICENSE or FILES.txt inside; never a mods.txt, mods.json or enabled.txt.
-Names (LuciDin, 26 Nov): zip_names(); "V1" is version_tag(VERSION). Format: his hand-made main zip's (write_zip).
+Names (LuciDin, 26 Nov): zip_names(); "V1" is version_tag(VERSION), the config tool's "V1.1" version_tag(EDITOR_VERSION) (CRD-059).
+Format: his hand-made main zip's (write_zip).
   (a) P.H.A.T. - Portal Hub Assignment Tool V1.zip, the package, with Vortex's installer questionnaire (FOMOD, CRD-053):
         fomod\info.xml, fomod\ModuleConfig.xml   from tools\release\fomod\, with @VERSION@, @VERSION_TAG@, @AI_COMMITS@ and
                                 @ALL_COMMITS@ filled in here. The pages, in LuciDin's order: AI use, the hub (required), UE4SS (asked; a
@@ -86,6 +87,9 @@ import tk_prune      # tools/release/tk_prune.py: trims the Tcl/Tk data the exe 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "Release")                        # the work area: staging folders and the *-files.txt lists
 VERSION = "1.0.0"
+# The config tool's own version (CRD-059; LuciDin, 5 Dec: the compliant exe is P.H.C.T. 1.1, its zip "P.H.C.T. ... V1.1", while the
+# P.H.A.T. and the Custom World Demo stay V1): taken from the exe's version info, so the zip name and the exe always agree.
+EDITOR_VERSION = "%d.%d.%d" % exe_build.PHCT_VERSION[:3]
 # The finished downloads and nothing else (LuciDin, 26 Nov), git-ignored like Release\: a build from HEAD goes to Releases\<VERSION>\,
 # a --worktree test build to Releases\testing\ (never uploaded).
 RELEASES_ROOT = os.path.join(ROOT, "Releases")
@@ -168,10 +172,12 @@ def version_tag(version):
     return "V%d" % major if minor == 0 else "V%d.%d" % (major, minor)
 
 
-def zip_names(version):
-    """{download: zip file name without .zip} for this version: "main" (the package), "editor", "worlds"."""
+def zip_names(version, editor_version=None):
+    """{download: zip file name without .zip} for this version: "main" (the package), "editor", "worlds". The editor (the P.H.C.T.)
+    carries editor_version when given (CRD-059: EDITOR_VERSION), else the same version."""
     v = version_tag(version)
-    return {"main": "P.H.A.T. - Portal Hub Assignment Tool " + v, "editor": "P.H.C.T. - Portal Hub Config Tool " + v,
+    return {"main": "P.H.A.T. - Portal Hub Assignment Tool " + v,
+            "editor": "P.H.C.T. - Portal Hub Config Tool " + version_tag(editor_version or version),
             "worlds": "P.H.A.T. Custom World Demo " + v}
 
 
@@ -720,7 +726,7 @@ def build_main(names, head):
     for k in binds:
         label, what, game = KNOWN_BINDS[k]
         print("  %-9s %s | game default: %s" % (label, what, game))
-    return write_package(root, stage, zip_names(VERSION)["main"], "Portal Hub %s, the package (FOMOD)" % VERSION, names, head)
+    return write_package(root, stage, zip_names(VERSION, EDITOR_VERSION)["main"], "Portal Hub %s, the package (FOMOD)" % VERSION, names, head)
 
 
 def build_editor(names, head, final, reuse_gui):
@@ -759,7 +765,7 @@ def build_editor(names, head, final, reuse_gui):
         shutil.rmtree(tmp, ignore_errors=True)
     put(stage, EDITOR_DST + "PortalHubConfig.bat", committed("PortalHubConfig.bat"))
     refuse("config editor", run_checks(stage, names, allowed_editor_path))
-    return write_package(root, stage, zip_names(VERSION)["editor"], "Portal Hub %s, %s" % (VERSION, EDITOR[1]), names, head)
+    return write_package(root, stage, zip_names(VERSION, EDITOR_VERSION)["editor"], "Portal Hub %s, %s %s" % (VERSION, EDITOR[1], EDITOR_VERSION), names, head)
 
 
 def build_worlds(names, head):
@@ -767,7 +773,7 @@ def build_worlds(names, head):
     root, stage = new_stage(*WORLDS_DL)
     put_world_paks(stage)
     refuse(WORLDS_DL[1], run_checks(stage, names, allowed_worlds_path))
-    return write_package(root, stage, zip_names(VERSION)["worlds"], "Portal Hub %s, %s" % (VERSION, WORLDS_DL[1]), names, head)
+    return write_package(root, stage, zip_names(VERSION, EDITOR_VERSION)["worlds"], "Portal Hub %s, %s" % (VERSION, WORLDS_DL[1]), names, head)
 
 
 def main():
@@ -794,7 +800,7 @@ def main():
     global RELEASES
     RELEASES = releases_dir(WORKTREE)
     os.makedirs(RELEASES, exist_ok=True)
-    clash = existing_zips(RELEASES, zip_names(VERSION).values())
+    clash = existing_zips(RELEASES, zip_names(VERSION, EDITOR_VERSION).values())
     if clash and not WORKTREE and not a.replace:
         # Releases\<VERSION> may hold zips made or checked by hand (LuciDin, CRD-029): never overwritten without --replace
         sys.exit("BUILD REFUSED: %s already holds %s; build into Releases\\testing (--worktree) or pass --replace once the author says"
