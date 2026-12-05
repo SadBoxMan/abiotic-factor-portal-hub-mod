@@ -35,7 +35,7 @@ no `config.lua`, and the config tool (completely optional, but highly recommende
 | Zip in `Releases\1.0.0\` | Allowlist, from the zip's root (the builder refuses anything else) |
 |---|---|
 | `P.H.A.T. - Portal Hub Assignment Tool V1.zip` (the package) | `main.lua`, `slots.lua`, `manual_exits.lua` and `config.example.lua` (no `config.lua`, no `designs.lua`: LuciDin, 26 Nov) in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\`, the four presets and `demo-designs.lua` (P3's designs, read by the hub beside the player's `designs.lua`) in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, `PortalHubLooks_P.pak/.ucas/.utoc` in `Content\Paks\~mods\`; the installer: `fomod\info.xml`, `fomod\ModuleConfig.xml`, `fomod\How to add the config tool to Vortex.txt`, and `vortex_override_instructions.json` at the root (Vortex's UE4SS-combo mod type for the install) |
-| `P.H.C.T. - Portal Hub Config Tool V1.zip` | one folder `Binaries\Win64\ue4ss\PortalHubConfig\`: `PortalHubConfig.bat`, `PortalHubConfig\` (the exe folder, with the stills, the scientist picture and the presets), `tools\PortalHubConfig\` (source and presets, no tests, no second copy of the stills: LuciDin, 26 Nov) |
+| `P.H.C.T. - Portal Hub Config Tool V1.1.zip` | one folder `Binaries\Win64\ue4ss\PortalHubConfig\`: `PortalHubConfig.bat`, `PortalHubConfig\` (the exe folder, with the stills, the scientist picture and the presets), `tools\PortalHubConfig\` (source and presets, no tests, no second copy of the stills: LuciDin, 26 Nov) |
 | `P.H.A.T. Custom World Demo V1.zip` | `World[A-D]_P.pak/.ucas/.utoc` (four sets) in `Content\Paks\~mods\` |
 
 **The installer's pages (LuciDin's order, 28 Nov):** AI Use Disclaimer; Main Hub Mod (required); UE4SS (asked; a warning page on "No,
@@ -134,7 +134,7 @@ Afterwards: put the probe back on if the next two-player test needs it (`Cordona
 
 1. Nexus page > Manage > Files: upload `Releases\1.0.0\P.H.A.T. - Portal Hub Assignment Tool V1.zip`. Name "Portal Hub Assignment
    Tool 1.0.0", version `1.0.0`, category Main Files. Description: one line, e.g. "The hub mod, its content pak and config.example.lua
-   (blank: no portals of its own)." Then, as **Optional** files: `P.H.C.T. - Portal Hub Config Tool V1.zip` (the unsigned exe with its
+   (blank: no portals of its own)." Then, as **Optional** files: `P.H.C.T. - Portal Hub Config Tool V1.1.zip` (the unsigned exe with its
    source) and `P.H.A.T. Custom World Demo V1.zip` (World A-D). No preset zips any more (CRD-053). The descriptions are at the end of
    `tools/release/nexus-description.md`. The upload form's generative-AI tag (Nexus rules from 2 January 2027): the AI use text in
    the description and the GitHub history are the evidence it asks for.

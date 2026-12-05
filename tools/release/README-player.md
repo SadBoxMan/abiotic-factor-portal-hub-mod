@@ -19,7 +19,7 @@ never have to touch a file by hand. It is **completely optional (but highly reco
 | Download | What is in it, inside `<game>\AbioticFactor\` |
 |---|---|
 | `P.H.A.T. - Portal Hub Assignment Tool V1.zip` (**main file, required**) | The hub in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\` (with `config.example.lua`, for setting portals up by hand), the author's four presets in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, and the content pak, the three `PortalHubLooks_P` files (the Geo and custom portal rings) in `Content\Paks\~mods\`. Plus Vortex's installer questionnaire (the `fomod` folder and `vortex_override_instructions.json`: for mod managers only) |
-| `P.H.C.T. - Portal Hub Config Tool V1.zip` (optional, highly recommended) | The config tool (editor), all in one folder: `Binaries\Win64\ue4ss\PortalHubConfig\` (`PortalHubConfig.bat`, the program, its Python source and the presets) |
+| `P.H.C.T. - Portal Hub Config Tool V1.1.zip` (optional, highly recommended) | The config tool (editor), all in one folder: `Binaries\Win64\ue4ss\PortalHubConfig\` (`PortalHubConfig.bat`, the program, its Python source and the presets) |
 | `P.H.A.T. Custom World Demo V1.zip` (optional) | The four 2.0 teaser worlds, twelve `World?_P` files in `Content\Paks\~mods\` (section 7) |
 
 ## 1. Install UE4SS first (not included)
@@ -65,7 +65,7 @@ program as downloaded, see section 3). Two ways to install; pick one.
    Enable it and deploy. Vortex puts the hub in `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\` and the content pak in
    `<game>\AbioticFactor\Content\Paks\~mods\`, and it **adds `PortalHub : 1` to `mods.txt` itself**: no step 2 of the manual route. To
    answer the questions again later, use Reinstall on the mod in Vortex.
-2. Install the others you want the same way: `P.H.C.T. - Portal Hub Config Tool V1.zip` and the Custom World Demo.
+2. Install the others you want the same way: `P.H.C.T. - Portal Hub Config Tool V1.1.zip` and the Custom World Demo.
 3. **The config tool in Vortex's Tools menu (optional):** a mod cannot add itself to Vortex's Tools, so this is a one-time step by
    hand. On Vortex's Dashboard, in the Tools panel, click **Add Tool** (or the `...` menu > Add) and fill in:
    - **Name:** `Portal Hub Config Tool`
@@ -94,7 +94,7 @@ program as downloaded, see section 3). Two ways to install; pick one.
        PortalHub : 1
 
    (No zip carries a `mods.txt` or `enabled.txt`, so your own list of mods is never overwritten.)
-3. **The config tool:** unzip `P.H.C.T. - Portal Hub Config Tool V1.zip` into `<game>\AbioticFactor\` the same way. It puts one folder,
+3. **The config tool:** unzip `P.H.C.T. - Portal Hub Config Tool V1.1.zip` into `<game>\AbioticFactor\` the same way. It puts one folder,
    `<game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\`, with `PortalHubConfig.bat` in it. Double-click that (a desktop
    shortcut to it is handy).
 
