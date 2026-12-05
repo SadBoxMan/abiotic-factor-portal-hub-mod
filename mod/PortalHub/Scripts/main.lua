@@ -2082,6 +2082,9 @@ end
 
 -- Watch the completion flags of vignette worlds (every 2 s) and say when one gets set or cleared: in the log only, no popup (CRD-052,
 -- the author's call: no portal-sickness or completion-flag popups in the public release).
+-- Only worlds that are loaded and ready are looked at (CRD-057): a world that is not loaded cannot be completed, and world_type on a world
+-- whose loader is not in memory looks the loader up again (two failed StaticFindObject calls each). With custom worlds in config.lua but
+-- their paks not installed, that was a 75-95 ms freeze every 2.1 s in every world (5 December).
 local flagSeen, flagCheckAt = {}, 0
 local function watch_flags(pc)
     if os.clock() - flagCheckAt < 2 then return end
@@ -2089,7 +2092,8 @@ local function watch_flags(pc)
     local fs = flag_subsystem(pc)
     if fs and fs:IsValid() and not flags_loaded(fs) then flagSeen = {} return end   -- a save is loading: its flags are new, not changes
     for _, def in pairs(worldDefs) do
-        if world_type(def) == "vignette" and def.vignette then
+        local st = worldState[def.id]
+        if st and st.status == "ready" and world_type(def) == "vignette" and def.vignette then
             local now = flag_is_set(def, pc)
             local before = flagSeen[def.id]
             if now ~= nil and before ~= nil and now ~= before then
