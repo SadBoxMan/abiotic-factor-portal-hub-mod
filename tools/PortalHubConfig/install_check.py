@@ -26,10 +26,9 @@ LOOKS_PAK = ("PortalHubLooks_P.pak", "PortalHubLooks_P.ucas", "PortalHubLooks_P.
 NEXUS_UE4SS = "UE4SS for Abiotic Factor (Nexus Mods), 1.25.0 or later"
 UE4SS_NEXUS_URL = "https://www.nexusmods.com/abioticfactor/mods/35"
 NEXUS_GAME_URL = "https://www.nexusmods.com/abioticfactor"
-# TODO(CRD-015, LuciDin): paste the Portal Hub's own Nexus page here once it exists, e.g.
-#   PORTAL_HUB_NEXUS_URL = "https://www.nexusmods.com/abioticfactor/mods/123"
-# then rebuild the exe (build_exe.bat, or tools/release/build_release.py builds it). Empty = the link goes to the game's Nexus page.
-PORTAL_HUB_NEXUS_URL = ""
+# The Portal Hub's own Nexus page (LuciDin, 5 Dec, CRD-053; a draft page until the release). Empty = the link goes to the game's Nexus
+# page. A change needs the exe rebuilt (build_exe.bat, or tools/release/build_release.py builds it; --final refuses an empty one).
+PORTAL_HUB_NEXUS_URL = "https://www.nexusmods.com/abioticfactor/mods/338"
 # UE4SS loads through a proxy DLL beside the game's exe; the Abiotic Factor build uses dwmapi.dll.
 PROXIES = ("dwmapi.dll", "xinput1_3.dll", "dxgi.dll", "d3d11.dll", "version.dll", "winmm.dll")
 
