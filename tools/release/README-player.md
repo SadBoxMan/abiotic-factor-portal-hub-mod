@@ -139,7 +139,7 @@ shows the selected one's portal assignments (each slot's world, look and exit mo
   the game's jobs; a Defense Analyst also picks a rank). They are kept as comment lines at the top of the file, and the preview shows
   who saved the profile beside its name. The author's presets show their own authors: P1 J.C. Cordona, Chairman & CEO of Cordona
   Corporations; P2 Cpt. Jules Barnes, Cordona Corp. Security Force; P3 Dr. Lucille Dinsley, Human Testing Program Supervisor; P4 Lyle
-  Traverson, Portal Exploration Team Specialist.
+  Traverson, World Exploration Team Specialist.
 - **Backups:** **BACKUP** (right of SAVE PROFILE) copies your `config.lua` as it is on disk to
   `Scripts\Backups\config-backup-<date>-<time>.lua`. Backups are listed here too, so one click loads yours back.
 - **LOAD PROFILE** writes the profile into `config.lua`. It asks once, "Overwrite your current profile with <name>?" (and warns
