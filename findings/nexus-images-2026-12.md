@@ -62,9 +62,9 @@ shipped ones are committed in `tools\release\fomod\images\`).
 
 | Check | Where | Expected | If not |
 |---|---|---|---|
-| The AI Use card animates | Vortex installer, second page (AI Use Disclaimer), the "AI use" choice | The seal's ring and ring text turn clockwise, one turn in 10 s, looping | A viewer without APNG support shows the first frame only: the still card, which reads the same, so nothing breaks; say if so |
+| The AI Use card animates | Vortex installer, third page (AI Use Disclaimer), the "AI use" choice | The seal's ring and ring text turn clockwise, one turn in 10 s, looping | A viewer without APNG support shows the first frame only: the still card, which reads the same, so nothing breaks; say if so |
 
-## What ships (commits 4c76335, afe6c4b, 1129628; LuciDin, 5-6 Dec)
+## What ships (commits 4c76335, afe6c4b, 1129628, 6222ff9; LuciDin, 5-6 Dec)
 
 Two more Vortex facts found on the way (from his test runs): the orange Next button shows the **next page's name** (so he renamed
 the Custom World Demo page "[REDACTED]"), and a choice without its own picture shows the installer's `<moduleImage>`; there is
@@ -75,6 +75,7 @@ His own shots (960 x 540, originals in `External Assets\Installer\`, outside git
 | Page | Choice(s) | Picture |
 |---|---|---|
 | Main Hub Mod | Portal Hub (required) | `welcome.jpg` |
+| Scrolling Text (group "Text that scrolls", 6222ff9) | We scrollin'? | `scroll.png` (his own art, 23 KB) |
 | AI Use Disclaimer | AI use | `ai-use.png` (animated) |
 | UE4SS, UE4SS is needed | all three | `ue4ss.png` (the UE4SS Nexus page; "Use D as is") |
 | Portal Hub Config Tool | "Yes, I have it installed", "Yes, I'll download it" | `config-tool.png` |
@@ -88,6 +89,6 @@ His own shots (960 x 540, originals in `External Assets\Installer\`, outside git
 | Custom worlds are a preview | About P4 - Custom World Demo | `preset-p4.jpg` |
 | Thank you; Final Word Part 1/3 to 3/3 | Thank you for installing Portal Hub; Acknowledged | `thank-you.jpg` |
 
-11 pictures, 6.1 MB; the package (P.H.A.T. V1.02) is 6.6 MB. Last test build of the package alone (afe6c4b + commit 6, in a scratch
-clone): `Releases\testing\CRD-058 installer pictures test\P.H.A.T. - Portal Hub Assignment Tool V1.02.zip`, SHA-1 c341b11f. Not
+12 pictures, 6.1 MB; the package (P.H.A.T. V1.02) is 6.6 MB. Last test build of the package alone (8da8040 + commit 7, in a scratch
+clone): `Releases\testing\CRD-058 installer pictures test\P.H.A.T. - Portal Hub Assignment Tool V1.02.zip`, SHA-1 5fb00c41. Not
 for upload; CRD-053's build for the final pass replaces it.
