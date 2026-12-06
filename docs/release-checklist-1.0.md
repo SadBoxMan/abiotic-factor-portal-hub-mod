@@ -24,27 +24,28 @@ unzipped mod on by itself). No README, LICENSE or FILES.txt inside (they live on
 `mods.txt`, `mods.json` or `enabled.txt`, and never `config.lua` or `designs.lua` (they would overwrite the player's own).
 **Names (LuciDin, 26 Nov):** the three below (the package keeps the main zip's name, LuciDin 28 Nov); "V1" follows the version (LuciDin, 27 Nov: majors drop the trailing digits, subversions
 one decimal place: 1.0.0 V1, 1.1.0 V1.1, 2.0.0 V2; the builder refuses a third digit; the config tool has its own version, now 1.11.0
-V1.11: CRD-059, LuciDin 5 Dec). **Format:** his hand-made main zip's: a folder
+V1.11: CRD-059, LuciDin 5 Dec; and the P.H.A.T. has its own, now 1.02, "V1.02": LuciDin, 6 Dec). **Format:** his hand-made main zip's: a folder
 entry (0x10, stored) for every folder, folder by folder (each folder's files, then its subfolders), made-by version 6.3, files 0x80.
 **By-hand config (LuciDin, 26 Nov):** the main zip ships `config.example.lua`, every portal commented out; the hub reads it while there is
 no `config.lua`, and the config tool (completely optional, but highly recommended) starts from it and writes `config.lua`.
 
-**Folders (LuciDin, 26 November):** the finished zips, and nothing else, go to `Releases\1.0.0\` (one folder per version); a
+**Folders (LuciDin, 26 November):** the finished zips, and nothing else, go to `Releases\<package version>\` (one folder per version: `1.0.0`, now `1.02`); a
 `--worktree` test build's zips go to `Releases\testing\` (never uploaded). The builder's work files (staging folders, the
 `*-files.txt` lists) stay in `Release\`. Both folders are git-ignored.
 
-| Zip in `Releases\1.0.0\` | Allowlist, from the zip's root (the builder refuses anything else) |
+| Zip in `Releases\1.02\` | Allowlist, from the zip's root (the builder refuses anything else) |
 |---|---|
-| `P.H.A.T. - Portal Hub Assignment Tool V1.zip` (the package) | `main.lua`, `slots.lua`, `manual_exits.lua` and `config.example.lua` (no `config.lua`, no `designs.lua`: LuciDin, 26 Nov) in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\`, the four presets and `demo-designs.lua` (P3's designs, read by the hub beside the player's `designs.lua`) in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, `PortalHubLooks_P.pak/.ucas/.utoc` in `Content\Paks\~mods\`; the installer: `fomod\info.xml`, `fomod\ModuleConfig.xml`, `fomod\How to add the config tool to Vortex.txt`, and `vortex_override_instructions.json` at the root (Vortex's UE4SS-combo mod type for the install) |
+| `P.H.A.T. - Portal Hub Assignment Tool V1.02.zip` (the package) | `main.lua`, `slots.lua`, `manual_exits.lua` and `config.example.lua` (no `config.lua`, no `designs.lua`: LuciDin, 26 Nov) in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\`, the four presets and `demo-designs.lua` (P3's designs, read by the hub beside the player's `designs.lua`) in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, `PortalHubLooks_P.pak/.ucas/.utoc` in `Content\Paks\~mods\`; the installer: `fomod\info.xml`, `fomod\ModuleConfig.xml`, `fomod\How to add the config tool to Vortex.txt`, and `vortex_override_instructions.json` at the root (Vortex's UE4SS-combo mod type for the install) |
 | `P.H.C.T. - Portal Hub Config Tool V1.11.zip` | the exe folder only, `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\`: the exe, the stills the tool can show, the scientist picture and the presets (LuciDin, 5 Dec: no `.bat`, no source copy, no unused stills, no C runtime) |
 | `P.H.A.T. Custom World Demo V1.zip` | `World[A-D]_P.pak/.ucas/.utoc` (four sets) in `Content\Paks\~mods\` |
 
-**The installer's pages (LuciDin's order, 28 Nov):** AI Use Disclaimer; Main Hub Mod (required); UE4SS (asked; a warning page on "No,
-or not sure"); Portal Hub Config Tool (have / will download / no; a warning page on no; the Vortex Tools steps on yes, also installed
-as a text file); Install a preset? (LuciDin, 28 Nov: No skips the next two pages; "Yes, I want a Preset (this will overwrite any
-existing Portal Hub Assignment file)" goes on, and the picked preset is written as `config.lua` over any existing one: "If they got this
-far they should know the risks"); Custom World Demo (asked); Presets (1-4; P4 greyed out unless the demo was said to be
-installed; a warning page when it is picked); Thank you (the GitHub link). `config.example.lua` is always the blank guide. The builder checks the pages, their order, the flags, the sources and the
+**The installer's pages (LuciDin's order, 28 Nov; final form 5-6 Dec, CRD-058):** Main Hub Mod (required); AI Use Disclaimer; UE4SS (asked; a warning page on "No,
+or not sure"); Portal Hub Config Tool (have / will download / no; on no, a NOTICE page with one choice, "I know what I'm doing"; the Vortex Tools steps on yes, also installed
+as a text file); Install a preset? (LuciDin, 28 Nov: "No Preset, thanks. I want to start fresh" skips the next two pages;
+"Show me the options, I'd like to start with a preset" goes on, and the picked preset is written as `config.lua` over any existing one: "If they got this
+far they should know the risks"); [REDACTED] (the Custom World Demo page, asked: "Nope" / "Yeah"; named so because Vortex's
+Next button shows the next page's name); Presets (1-4; P4 greyed out unless the demo was said to be
+installed; a warning page when it is picked); Thank you (the GitHub link); Final Word Part 1/3, 2/3 and 3/3 (one "Acknowledged" each). `config.example.lua` is always the blank guide. The builder checks the pages, their order, the flags, the sources and the
 destinations (`fomod_problems`); the AI use page's commit count is filled in at build time.
 
 ## 1. Before Saturday
@@ -77,8 +78,8 @@ destinations (`fomod_problems`); the AI use page's commit count is filled in at 
   names any preset that turns forced completion on (a note), runs the syntax check and `test_hub_client_mode.py` +
   `test_hub_reload.py` on the packaged copy, checks each download's own allowlist, scans every file for third-party and private names,
   and prints the key binds that ship.
-- Output (git-ignored), per download: `Releases\1.0.0\<zip name>.zip` (a test build: `Releases\testing\`, where it replaces zips of
-  its own names). A build from HEAD **stops before building** if `Releases\1.0.0\` already holds a zip of one of its names (zips made
+- Output (git-ignored), per download: `Releases\<package version>\<zip name>.zip`, now `Releases\1.02\` (a test build: `Releases\testing\`, where it replaces zips of
+  its own names). A build from HEAD **stops before building** if that folder already holds a zip of one of its names (zips made
   or checked by hand live there): pass `--replace` only once LuciDin says those may be replaced. It never removes any other file.
   `Release\<zip name>-files.txt` (path, size, SHA-1; not inside the
   zip) and the unpacked copy in `Release\stage*\`. The last lines list every zip with its file count, size and SHA-1,
@@ -104,7 +105,7 @@ hub. A session installs only on his yes, and says what it changed.
    `no config.lua yet`), or pick a preset in the installer (say which).
 4. Teaser worlds: install the Custom World Demo zip the same way. Compare the installed `World?_P.*` SHA-1s with
    `Release\P.H.A.T. Custom World Demo V1-files.txt`.
-5. Check the installed hub files against `Release\P.H.A.T. - Portal Hub Assignment Tool V1-files.txt` (SHA-1) and that `mods.txt` has `PortalHub : 1`. Switch
+5. Check the installed hub files against `Release\P.H.A.T. - Portal Hub Assignment Tool V1.02-files.txt` (SHA-1) and that `mods.txt` has `PortalHub : 1`. Switch
    the probe off (`CordonaProbe : 0`) for a release-like run.
 6. Install the config tool zip the same way (it lands in `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\`), double-click
    `PortalHubConfig.exe` there (no `.bat` since 1.11: LuciDin, 5 Dec; with Vortex: add it to Vortex's Tools as the README's section 2a says and start it there), check that the install line says INSTALLED, that the Portal Designer shows its stills and the scale preview's scientist, and look at the SmartScreen prompt
@@ -133,8 +134,8 @@ Afterwards: put the probe back on if the next two-player test needs it (`Cordona
 
 ## 6. Upload (LuciDin)
 
-1. Nexus page > Manage > Files: upload `Releases\1.0.0\P.H.A.T. - Portal Hub Assignment Tool V1.zip`. Name "Portal Hub Assignment
-   Tool 1.0.0", version `1.0.0`, category Main Files. Description: one line, e.g. "The hub mod, its content pak and config.example.lua
+1. Nexus page > Manage > Files: upload `Releases\1.02\P.H.A.T. - Portal Hub Assignment Tool V1.02.zip`. Name "Portal Hub Assignment
+   Tool 1.02", version `1.02`, category Main Files. Description: one line, e.g. "The hub mod, its content pak and config.example.lua
    (blank: no portals of its own)." Then, as **Optional** files: `P.H.C.T. - Portal Hub Config Tool V1.11.zip` (the unsigned exe; its
    source is on GitHub) and `P.H.A.T. Custom World Demo V1.zip` (World A-D). No preset zips any more (CRD-053). The descriptions are at the end of
    `tools/release/nexus-description.md`. The upload form's generative-AI tag (Nexus rules from 2 January 2027): the AI use text in

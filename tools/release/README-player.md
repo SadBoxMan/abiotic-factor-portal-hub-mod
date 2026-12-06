@@ -19,7 +19,7 @@ never have to touch a file by hand. It is **completely optional (but highly reco
 
 | Download | What is in it, inside `<game>\AbioticFactor\` |
 |---|---|
-| `P.H.A.T. - Portal Hub Assignment Tool V1.zip` (**main file, required**) | The hub in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\` (with `config.example.lua`, for setting portals up by hand), the author's four presets in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, and the content pak, the three `PortalHubLooks_P` files (the Geo and custom portal rings) in `Content\Paks\~mods\`. Plus Vortex's installer questionnaire (the `fomod` folder and `vortex_override_instructions.json`: for mod managers only) |
+| `P.H.A.T. - Portal Hub Assignment Tool V1.02.zip` (**main file, required**) | The hub in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\` (with `config.example.lua`, for setting portals up by hand), the author's four presets in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, and the content pak, the three `PortalHubLooks_P` files (the Geo and custom portal rings) in `Content\Paks\~mods\`. Plus Vortex's installer questionnaire (the `fomod` folder and `vortex_override_instructions.json`: for mod managers only) |
 | `P.H.C.T. - Portal Hub Config Tool V1.11.zip` (optional, highly recommended) | The config tool (editor), all in one folder: `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\` (the program `PortalHubConfig.exe` and what it needs, the presets included; its Python source is on the project's GitHub page) |
 | `P.H.A.T. Custom World Demo V1.zip` (optional) | The four 2.0 teaser worlds, twelve `World?_P` files in `Content\Paks\~mods\` (section 7) |
 
@@ -44,24 +44,25 @@ program as downloaded, see section 3). Two ways to install; pick one.
 
 ### (a) With Vortex (Nexus Mods' mod manager)
 
-1. Install `P.H.A.T. - Portal Hub Assignment Tool V1.zip` in Vortex like any mod (drag it onto the Mods page, or Mod Manager Download on
+1. Install `P.H.A.T. - Portal Hub Assignment Tool V1.02.zip` in Vortex like any mod (drag it onto the Mods page, or Mod Manager Download on
    Nexus). Vortex shows the **installer questionnaire**, page by page:
-   - **AI Use Disclaimer** (section 12), then **Main Hub Mod**: what is always installed.
+   - **Main Hub Mod**: what is always installed, then the **AI Use Disclaimer** (section 12).
    - **UE4SS:** is it installed? On "No, or not sure", a page says where to get it (section 1). The installer cannot look for other
      mods' files in this game, so it asks; the config tool checks for real when it starts.
-   - **Portal Hub Config Tool:** have it, will download it, or no. On "No", a page warns that you will then change the portals by
-     editing `config.lua` by hand (section 3b). On either yes, a page shows the Vortex Tools steps (step 3 below), and they are installed
-     as `Mods\PortalHub\How to add the config tool to Vortex.txt`.
-   - **Install a preset?** "No, I don't want a preset (Or you already have a Portal Hub Assignment)" keeps your `config.lua` as it
-     is (or starts blank) and skips the next two pages. "Yes, I want a Preset (this will overwrite any existing Portal Hub Assignment
-     file)" goes on to them, and the preset you pick **replaces your `config.lua`**: back yours up first if you want to keep it.
-   - **Custom World Demo** (on Yes): is it installed? Only P4 needs it.
-   - **Presets** (on Yes): P1 - Grab-Bag, P2 - Plot-Centric, P3 - Portal Designer Demo or P4 - Custom World Demo (greyed out unless you said the Custom
+   - **Portal Hub Config Tool:** have it, will download it, or no. On "No", a NOTICE page says that you will then change the portals
+     by editing `config.lua` by hand (section 3b); go on with "I know what I'm doing". On either yes, a page shows the Vortex
+     Tools steps (step 3 below), and they are installed as `Mods\PortalHub\How to add the config tool to Vortex.txt`.
+   - **Install a preset?** "No Preset, thanks. I want to start fresh" keeps your `config.lua` as it is (or starts blank) and skips the
+     next two pages. "Show me the options, I'd like to start with a preset" goes on to them, and the preset you pick **replaces your
+     `config.lua`**: back yours up first if you want to keep it.
+   - **[REDACTED]** (the Custom World Demo page, after "Show me the options"): is the Custom World Demo installed? "Nope" or
+     "Yeah". Only P4 needs it.
+   - **Presets** (after "Show me the options"): P1 - Grab-Bag, P2 - Plot-Centric, P3 - Portal Designer Demo or P4 - Custom World Demo (greyed out unless you said the Custom
      World Demo is installed; a page warns that custom worlds are a preview). It is written as `config.lua`, so it shows on your next
      start. With Vortex that `config.lua` then belongs to the mod: uninstalling or disabling the mod removes it, and after you change it
      in the config tool, Vortex asks on its next deploy whether to keep the change (keep it). To change presets later without that,
      use the config tool's PROFILES tab.
-   - **Thank you**, with the link to the project's GitHub page.
+   - **Thank you**, with the link to the project's GitHub page, then three **Final Word** pages (Part 1/3 to 3/3).
 
    Enable it and deploy. Vortex puts the hub in `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\` and the content pak in
    `<game>\AbioticFactor\Content\Paks\~mods\`, and it **adds `PortalHub : 1` to `mods.txt` itself**: no step 2 of the manual route. To
@@ -82,7 +83,7 @@ program as downloaded, see section 3). Two ways to install; pick one.
 
 ### (b) By hand
 
-1. With the game closed, unzip `P.H.A.T. - Portal Hub Assignment Tool V1.zip` into `<game>\AbioticFactor\` (the folder that already has
+1. With the game closed, unzip `P.H.A.T. - Portal Hub Assignment Tool V1.02.zip` into `<game>\AbioticFactor\` (the folder that already has
    `Binaries` and `Content` in it), merging its `Binaries` and `Content` folders with the ones there. This puts the hub in
    `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\` and its content pak (the three `PortalHubLooks_P` files: the Geo portal
    rings and the Rift's colour) in `<game>\AbioticFactor\Content\Paks\~mods\`. Keep those three files together. The presets land in
@@ -107,8 +108,8 @@ portals appear when the portal room loads.
 **Upgrading from an earlier copy:** your portals (`config.lua`) and your saved designs (`designs.lua`) are not in the zip, so unzipping
 never touches them, nor your profiles and backups (`Scripts\Profiles\`, `Scripts\Backups\`). It does replace `manual_exits.lua`,
 which holds the Manual Hub Exit spots (section 5), `config.example.lua` and the presets: back up `manual_exits.lua` first if you
-recorded or edited any, then put it back. With Vortex, answer "No" on the installer's "Install a preset?" page to keep your
-`config.lua`; "Yes" replaces it with the preset you pick.
+recorded or edited any, then put it back. With Vortex, answer "No Preset, thanks. I want to start fresh" on the installer's "Install a preset?" page to
+keep your `config.lua`; "Show me the options, I'd like to start with a preset" replaces it with the preset you pick.
 
 ## 3. The config tool
 

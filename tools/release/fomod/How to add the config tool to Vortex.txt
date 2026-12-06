@@ -1,25 +1,25 @@
 Portal Hub: how to add the Portal Hub Config Tool (P.H.C.T.) to Vortex's Tools
 ===========================================================================
 
-A mod cannot add itself to Vortex's Tools, so this is a one-time step by hand. You need the config tool installed
-first ("P.H.C.T. - Portal Hub Config Tool", a separate download on the mod page; install it with Vortex like any mod).
+It's recommended that you add the P.H.C.T. to Vortex as a "Tool Shortcut". A mod cannot add itself to Vortex's
+Tools, so this is a one-time step by hand. You need the config tool installed first ("P.H.C.T. - Portal Hub Config
+Tool", a separate download on the mod page; install it with Vortex like any mod).
 
-On Vortex's Dashboard, in the Tools panel, click Add Tool (or the ... menu, then Add) and fill in:
+Click on "Tools" in the sidebar, then choose "Add".
+Fill in the information with the following:
 
-  Name:          Portal Hub Config Tool
-  Target:        <game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\PortalHubConfig.exe
-  Command Line:  leave empty
-  Start In:      <game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\
-  Environment Variables: none
-  Icon:          leave it, or pick PortalHubConfig.exe to use its icon
-  On Start:      Nothing (or Hide Vortex, restore when closed)
-  Run in shell:  off (that is for console programs; the tool has a window)
-  Run detached:  on (the default), so closing Vortex does not close the tool
+  Name:    Up to you, you can name it anything you'd like
+  Target:  file location of the P.H.C.T. EXE:
+           <game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\PortalHubConfig.exe
+
+The rest of the options can be left as-is.
+
+And voila, it's all set!
 
 <game> is the game's folder, usually ...\Steam\steamapps\common\AbioticFactor (in Steam: right-click the game >
 Manage > Browse local files).
 
-Then start it from the Tools panel. It finds the game through Steam and saves config.lua in the hub's Scripts folder.
+Start it from Vortex's Tools. It finds the game through Steam and saves config.lua in the hub's Scripts folder.
 Vortex does not manage that file, so a later deploy never touches your portals.
 
 Without Vortex: double-click <game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\PortalHubConfig.exe.

@@ -85,7 +85,7 @@ welcome, not required. The project is on GitHub: https://github.com/SadBoxMan/ab
 
 ---
 
-**File descriptions (Files tab):** Main file, `P.H.A.T. - Portal Hub Assignment Tool V1.zip` "Portal Hub Assignment Tool 1.0.0": the
+**File descriptions (Files tab):** Main file, `P.H.A.T. - Portal Hub Assignment Tool V1.02.zip` "Portal Hub Assignment Tool 1.02": the
 hub mod with Vortex's installer questionnaire, its content pak (the Geo and custom portal rings), the author's four presets and
 `config.example.lua` (no exe). Optional files: `P.H.C.T. - Portal Hub Config Tool V1.11.zip` "Portal Hub Config Tool 1.11" (the Windows
 editor, unsigned exe, with the presets; its source is on GitHub); `P.H.A.T. Custom World Demo V1.zip` "Custom World Demo" (World A-D, 2.0
