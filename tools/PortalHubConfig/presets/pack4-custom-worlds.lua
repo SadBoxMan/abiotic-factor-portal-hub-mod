@@ -3,7 +3,7 @@
 -- -=OVERRIDDEN=-
 -- This preset shows off the upcoming "Anteverse Creation Tutorial" with four brand new Anteverses for you to explore! This is meant to show off the "art of the possible" with each Anteverse demonstrating a different aspect it can carry!
 --
--- Here be dragons, however, and we at Cordona Corporations are not liable for any loss of life, assets, or otherwise "shenanigans" that can arise. Our Portal Exploration Team ensured us that these worlds, once properly connected, are safe to explore!
+-- Here be dragons, however, and we at Cordona Corporations are not liable for any loss of life, assets, or otherwise "shenanigans" that can arise. Our World Exploration Team ensured us that these worlds, once properly connected, are safe to explore!
 -- To use it: load it in the config tool's PROFILES tab (it offers to back up your config.lua first), or back up
 -- Mods\PortalHub\Scripts\config.lua, copy this file over it (keep the name config.lua) and restart the game.
 -- Released under CC0 like the rest of Portal Hub.

@@ -1,10 +1,10 @@
 r"""Builds the public Portal Hub 1.0 downloads (CRD-015, split into separate assets by CRD-035, one package with a FOMOD installer by
-CRD-053). The zips, and only they, go to Releases\<VERSION>\ at the repo root (a --worktree test build: Releases\testing\); the work
+CRD-053). The zips, and only they, go to Releases\<PACKAGE_VERSION>\ at the repo root (a --worktree test build: Releases\testing\); the work
 files (staging folders, the *-files.txt lists) stay in Release\. Both are git-ignored: never commit the output. The same zips go to Nexus
 and to the GitHub Release.
 
     python tools\release\build_release.py                  build from the files committed at HEAD
-    python tools\release\build_release.py --replace        the same, and replace zips of the same names already in Releases\<VERSION>\
+    python tools\release\build_release.py --replace        the same, and replace zips of the same names already in Releases\<PACKAGE_VERSION>\
                                                            (without it a build from HEAD stops before building if any is there)
     python tools\release\build_release.py --final          the same, but refuse to build without the Nexus URL in the GUI
     python tools\release\build_release.py --reuse-gui      use tools\PortalHubConfig\dist\ instead of building the exe again
@@ -22,7 +22,7 @@ Names (LuciDin, 26 Nov): zip_names(); "V1" is version_tag(VERSION), the config t
 Format: his hand-made main zip's (write_zip).
   (a) P.H.A.T. - Portal Hub Assignment Tool V1.zip, the package, with Vortex's installer questionnaire (FOMOD, CRD-053):
         fomod\info.xml, fomod\ModuleConfig.xml   from tools\release\fomod\, with @VERSION@, @VERSION_TAG@, @AI_COMMITS@ and
-                                @ALL_COMMITS@ filled in here. The pages, in LuciDin's order: AI use, the hub (required), UE4SS (asked; a
+                                @ALL_COMMITS@ filled in here. The pages, in LuciDin's order: the hub (required), AI use, UE4SS (asked; a
                                 warning page on no), the config tool (asked; a warning page on no, the Vortex Tools steps on yes),
                                 "Install a preset?" (No skips the rest; Yes: the Custom World Demo (asked), the presets (P4
                                 greyed out unless the demo was said to be installed; a warning page for it)), thank you. Vortex cannot
@@ -87,19 +87,22 @@ import tk_prune      # tools/release/tk_prune.py: trims the Tcl/Tk data the exe 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "Release")                        # the work area: staging folders and the *-files.txt lists
 VERSION = "1.0.0"
+# The P.H.A.T.'s own version (LuciDin, 6 Dec: "Version number: 1.02", for the P.H.A.T. only, read as written: zip and installer title
+# "V1.02", Vortex's version "1.02", builds in Releases\1.02\). The Custom World Demo stays on VERSION (V1), the config tool on its exe's.
+PACKAGE_VERSION = "1.02"
 # The config tool's own version (CRD-059; LuciDin, 5 Dec: the compliant exe is P.H.C.T. 1.1, its zip "P.H.C.T. ... V1.1", and the
 # trimmed one 1.11, "Label the trimmed version 1.11", while the
 # P.H.A.T. and the Custom World Demo stay V1): taken from the exe's version info, so the zip name and the exe always agree.
 EDITOR_VERSION = "%d.%d.%d" % exe_build.PHCT_VERSION[:3]
-# The finished downloads and nothing else (LuciDin, 26 Nov), git-ignored like Release\: a build from HEAD goes to Releases\<VERSION>\,
+# The finished downloads and nothing else (LuciDin, 26 Nov), git-ignored like Release\: a build from HEAD goes to Releases\<PACKAGE_VERSION>\,
 # a --worktree test build to Releases\testing\ (never uploaded).
 RELEASES_ROOT = os.path.join(ROOT, "Releases")
 TESTING = "testing"
 
 
 def releases_dir(worktree):
-    """Where this build's zips go: Releases\\<VERSION> for a build from HEAD, Releases\\testing for a --worktree test build."""
-    return os.path.join(RELEASES_ROOT, TESTING if worktree else VERSION)
+    """Where this build's zips go: Releases\\<PACKAGE_VERSION> for a build from HEAD, Releases\\testing for a --worktree test build."""
+    return os.path.join(RELEASES_ROOT, TESTING if worktree else PACKAGE_VERSION)
 
 
 RELEASES = releases_dir(False)       # set again in main() for a test build
@@ -176,11 +179,19 @@ def version_tag(version):
     return "V%d" % major if minor == 0 else "V%d.%d" % (major, minor)
 
 
-def zip_names(version, editor_version=None):
+def package_tag(package_version):
+    """The P.H.A.T.'s version as its zip name and installer title carry it: "V" + the version as LuciDin wrote it (1.02 -> V1.02)."""
+    if not re.fullmatch(r"\d+\.\d+", package_version):
+        raise ValueError("PACKAGE_VERSION must be like 1.02, not %r" % package_version)
+    return "V" + package_version
+
+
+def zip_names(version, editor_version=None, package_version=None):
     """{download: zip file name without .zip} for this version: "main" (the package), "editor", "worlds". The editor (the P.H.C.T.)
-    carries editor_version when given (CRD-059: EDITOR_VERSION), else the same version."""
+    carries editor_version when given (CRD-059: EDITOR_VERSION), else the same version; the package carries package_version when
+    given (LuciDin, 6 Dec: PACKAGE_VERSION, "V1.02"), else the same version."""
     v = version_tag(version)
-    return {"main": "P.H.A.T. - Portal Hub Assignment Tool " + v,
+    return {"main": "P.H.A.T. - Portal Hub Assignment Tool " + (package_tag(package_version) if package_version else v),
             "editor": "P.H.C.T. - Portal Hub Config Tool " + version_tag(editor_version or version),
             "worlds": "P.H.A.T. Custom World Demo " + v}
 
@@ -438,10 +449,10 @@ def xml_text(s):
     return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 
 
-def fill_fomod(text, version, ai_commits, all_commits, abouts=None):
+def fill_fomod(text, version, ai_commits, all_commits, abouts=None, tag=None):
     """The FOMOD's @...@ values filled in (abouts: {"ABOUT_P1": text, ...}, XML-escaped here); refuses one it does not know (a typo
     would ship as text)."""
-    values = {"VERSION": version, "VERSION_TAG": version_tag(version), "AI_COMMITS": str(ai_commits), "ALL_COMMITS": str(all_commits)}
+    values = {"VERSION": version, "VERSION_TAG": tag or version_tag(version), "AI_COMMITS": str(ai_commits), "ALL_COMMITS": str(all_commits)}
     values.update({k: xml_text(v) for k, v in (abouts or {}).items()})
 
     def sub(m):
@@ -452,8 +463,9 @@ def fill_fomod(text, version, ai_commits, all_commits, abouts=None):
 
 
 # The installer's pages, in LuciDin's order (28 Nov): a page added, renamed or moved must be changed here too, on purpose.
-FOMOD_STEPS = ["AI Use Disclaimer", "Main Hub Mod", "UE4SS", "UE4SS is needed", "Portal Hub Config Tool", "Without the config tool",
-               "The config tool in Vortex", "Install a preset?", "Custom World Demo", "Presets", "Custom worlds are a preview", "Thank you"]
+FOMOD_STEPS = ["Main Hub Mod", "AI Use Disclaimer", "UE4SS", "UE4SS is needed", "Portal Hub Config Tool", "Without the config tool",
+               "The config tool in Vortex", "Install a preset?", "[REDACTED]", "Presets", "Custom worlds are a preview", "Thank you",
+               "Final Word Part 1/3", "Final Word Part 2/3", "Final Word Part 3/3"]
 PLUGIN_TYPES = {"Required", "Optional", "Recommended", "NotUsable", "CouldBeUsable"}
 GROUP_TYPES = {"SelectAtLeastOne", "SelectAtMostOne", "SelectExactlyOne", "SelectAll", "SelectAny"}
 TOP_ORDER = ["moduleName", "moduleImage", "moduleDependencies", "requiredInstallFiles", "installSteps", "conditionalFileInstalls"]
@@ -702,7 +714,7 @@ def stage_package(stage):
     for fn in FOMOD_FILES:
         data = committed(FOMOD_SRC + fn)
         if fn.endswith(".xml"):
-            data = fill_fomod(data.decode("utf-8"), VERSION, ai, total, abouts).encode("utf-8")
+            data = fill_fomod(data.decode("utf-8"), PACKAGE_VERSION, ai, total, abouts, package_tag(PACKAGE_VERSION)).encode("utf-8")
         put(stage, FOMOD_DST + fn, data)
     images = fomod_image_paths(committed(FOMOD_SRC + "ModuleConfig.xml"))
     for rel in images:                    # only the pictures the installer names (CRD-058); fomod_problems checks each
@@ -747,7 +759,7 @@ def build_main(names, head):
     for k in binds:
         label, what, game = KNOWN_BINDS[k]
         print("  %-9s %s | game default: %s" % (label, what, game))
-    return write_package(root, stage, zip_names(VERSION, EDITOR_VERSION)["main"], "Portal Hub %s, the package (FOMOD)" % VERSION, names, head)
+    return write_package(root, stage, zip_names(VERSION, EDITOR_VERSION, PACKAGE_VERSION)["main"], "Portal Hub %s, the package (FOMOD)" % VERSION, names, head)
 
 
 def build_editor(names, head, final, reuse_gui):
@@ -777,7 +789,7 @@ def build_editor(names, head, final, reuse_gui):
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     refuse("config editor", run_checks(stage, names, allowed_editor_path))
-    return write_package(root, stage, zip_names(VERSION, EDITOR_VERSION)["editor"], "Portal Hub %s, %s %s" % (VERSION, EDITOR[1], EDITOR_VERSION), names, head)
+    return write_package(root, stage, zip_names(VERSION, EDITOR_VERSION, PACKAGE_VERSION)["editor"], "Portal Hub %s, %s %s" % (VERSION, EDITOR[1], EDITOR_VERSION), names, head)
 
 
 def build_worlds(names, head):
@@ -785,7 +797,7 @@ def build_worlds(names, head):
     root, stage = new_stage(*WORLDS_DL)
     put_world_paks(stage)
     refuse(WORLDS_DL[1], run_checks(stage, names, allowed_worlds_path))
-    return write_package(root, stage, zip_names(VERSION, EDITOR_VERSION)["worlds"], "Portal Hub %s, %s" % (VERSION, WORLDS_DL[1]), names, head)
+    return write_package(root, stage, zip_names(VERSION, EDITOR_VERSION, PACKAGE_VERSION)["worlds"], "Portal Hub %s, %s" % (VERSION, WORLDS_DL[1]), names, head)
 
 
 def main():
@@ -793,7 +805,7 @@ def main():
     ap.add_argument("--final", action="store_true", help="refuse to build while the GUI's Portal Hub Nexus URL is empty")
     ap.add_argument("--reuse-gui", action="store_true", help="use tools/PortalHubConfig/dist instead of building the exe")
     ap.add_argument("--worktree", action="store_true", help="TEST ONLY: read the working tree instead of HEAD")
-    ap.add_argument("--replace", action="store_true", help="replace zips of the same names already in Releases/<VERSION>")
+    ap.add_argument("--replace", action="store_true", help="replace zips of the same names already in Releases/<PACKAGE_VERSION>")
     a = ap.parse_args()
     global WORKTREE
     WORKTREE = a.worktree
@@ -812,9 +824,9 @@ def main():
     global RELEASES
     RELEASES = releases_dir(WORKTREE)
     os.makedirs(RELEASES, exist_ok=True)
-    clash = existing_zips(RELEASES, zip_names(VERSION, EDITOR_VERSION).values())
+    clash = existing_zips(RELEASES, zip_names(VERSION, EDITOR_VERSION, PACKAGE_VERSION).values())
     if clash and not WORKTREE and not a.replace:
-        # Releases\<VERSION> may hold zips made or checked by hand (LuciDin, CRD-029): never overwritten without --replace
+        # Releases\<PACKAGE_VERSION> may hold zips made or checked by hand (LuciDin, CRD-029): never overwritten without --replace
         sys.exit("BUILD REFUSED: %s already holds %s; build into Releases\\testing (--worktree) or pass --replace once the author says"
                  % (RELEASES, ", ".join(clash)))
     for fn in clash:                     # a test build, or --replace: only the zips of this build's own names are replaced

@@ -301,9 +301,17 @@ check(br.EDITOR_VERSION == "%d.%d.%d" % br.exe_build.PHCT_VERSION[:3] == "1.11.0
       "EDITOR_VERSION is the exe's version info (1.11.0.0; LuciDin, 5 Dec: 'Label the trimmed version 1.11')")
 check(br.zip_names(br.VERSION, br.EDITOR_VERSION)["editor"] == "P.H.C.T. - Portal Hub Config Tool V1.11"
       and br.zip_names(br.VERSION, br.EDITOR_VERSION)["main"] == "P.H.A.T. - Portal Hub Assignment Tool V1",
-      "this build names the config tool V1.11 and the package V1")
+      "zip_names without a package version still names the package V1")
+check(br.PACKAGE_VERSION == "1.02" and br.zip_names(br.VERSION, br.EDITOR_VERSION, br.PACKAGE_VERSION) ==
+      {"main": "P.H.A.T. - Portal Hub Assignment Tool V1.02", "editor": "P.H.C.T. - Portal Hub Config Tool V1.11",
+       "worlds": "P.H.A.T. Custom World Demo V1"},
+      "this build: the P.H.A.T. V1.02 (LuciDin, 6 Dec), the config tool V1.11, the Custom World Demo V1")
+check(br.package_tag("1.02") == "V1.02" and raises(lambda: br.package_tag("1.0.2")) and raises(lambda: br.package_tag("V1")),
+      "package_tag keeps his version as written, major.minor only")
+check(os.path.basename(br.releases_dir(False)) == "1.02" and os.path.basename(br.releases_dir(True)) == "testing",
+      "a build from HEAD goes to Releases\\1.02, a test build to Releases\\testing")
 bsrc0 = open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read()
-check("zip_names(VERSION)" not in bsrc0 and bsrc0.count("zip_names(VERSION, EDITOR_VERSION)") == 4,
+check("zip_names(VERSION)" not in bsrc0 and bsrc0.count("zip_names(VERSION, EDITOR_VERSION, PACKAGE_VERSION)") == 4,
       "every build step names its zip with the config tool's own version passed in")
 with tempfile.TemporaryDirectory() as d:
     open(os.path.join(d, "P.H.A.T. Preset 2 - Story V1.zip"), "wb").close()
@@ -416,8 +424,15 @@ try:
         mc_text = open(mc_path, encoding="utf-8").read()
         root = ET.fromstring(mc_text)
         steps = {s.get("name"): s for s in root.iter("installStep")}
-        check(list(steps) == br.FOMOD_STEPS and br.FOMOD_STEPS[0] == "AI Use Disclaimer" and br.FOMOD_STEPS[-1] == "Thank you",
-              "his order: disclaimer first, then the hub, UE4SS, the config tool, the demo, the presets, thank you last")
+        check(list(steps) == br.FOMOD_STEPS and br.FOMOD_STEPS[:4] == ["Main Hub Mod", "AI Use Disclaimer", "UE4SS", "UE4SS is needed"]
+              and br.FOMOD_STEPS[4] == "Portal Hub Config Tool"
+              and br.FOMOD_STEPS[-4:] == ["Thank you", "Final Word Part 1/3", "Final Word Part 2/3", "Final Word Part 3/3"],
+              "his order (5-6 Dec): the hub first, then AI use, UE4SS, the config tool, the preset question, the demo, the presets, thank you, then his three Final Word pages")
+        pics = {pl.get("name"): (pl.find("image").get("path") if pl.find("image") is not None else None) for pl in root.iter("plugin")}
+        want = {"Portal Hub (required)": "fomod\\images\\welcome.jpg", "No, I'll set portals up by hand": "fomod\\images\\hub-entrance.jpg",
+                "You will edit config.lua by hand": "fomod\\images\\hub-entrance.jpg", "Nope": None, "Yeah": None}
+        check(all(pics.get(k) == v for k, v in want.items()) and root.find("moduleImage") is None,
+              "his pictures (5 Dec): welcome on the hub, the wide hub shot on 'by hand' and its warning, none on the Demo answers (no main image to fall back to)")
 
         def visible_on(name):
             v = steps[name].find("visible")
@@ -427,16 +442,16 @@ try:
         check(visible_on("The config tool in Vortex") == [("phct", "get"), ("phct", "have")] and steps["The config tool in Vortex"].find("visible").get("operator") == "Or",
               "the Vortex Tools steps show when the player has or will get the tool")
         check(visible_on("Custom worlds are a preview") == [("preset", "pack4")], "the Custom Worlds Demo warning shows when that preset is picked")
-        check(visible_on("Custom World Demo") == [("wantpreset", "yes")] and visible_on("Presets") == [("wantpreset", "yes")],
+        check(visible_on("[REDACTED]") == [("wantpreset", "yes")] and visible_on("Presets") == [("wantpreset", "yes")],
               "No on 'Install a preset?' skips the demo question and the presets page; Yes goes on to them (LuciDin, 28 Nov)")
-        check(br.FOMOD_STEPS.index("Install a preset?") == br.FOMOD_STEPS.index("Custom World Demo") - 1 == br.FOMOD_STEPS.index("Presets") - 2,
+        check(br.FOMOD_STEPS.index("Install a preset?") == br.FOMOD_STEPS.index("[REDACTED]") - 1 == br.FOMOD_STEPS.index("Presets") - 2,
               "'Install a preset?' comes right before the demo question and the presets page")
-        for always in ("AI Use Disclaimer", "Main Hub Mod", "UE4SS", "Portal Hub Config Tool", "Install a preset?", "Thank you"):
+        for always in ("AI Use Disclaimer", "Main Hub Mod", "UE4SS", "Portal Hub Config Tool", "Install a preset?", "Thank you",
+                       "Final Word Part 1/3", "Final Word Part 2/3", "Final Word Part 3/3"):
             check(visible_on(always) is None, "always shown: " + always)
         ask = steps["Install a preset?"].find("optionalFileGroups/group")
         check(ask.get("type") == "SelectExactlyOne" and [pl.get("name") for pl in ask.iter("plugin")] ==
-              ["No, I don't want a preset (Or you already have a Portal Hub Assignment)",
-               "Yes, I want a Preset (this will overwrite any existing Portal Hub Assignment file)"]
+              ["No Preset, thanks. I want to start fresh", "Show me the options, I'd like to start with a preset"]
               and [(f.get("name"), f.text) for f in ask.iter("flag")] == [("wantpreset", "no"), ("wantpreset", "yes")],
               "the preset question in LuciDin's words, No first")
         check("No preset (blank)" not in [pl.get("name") for pl in steps["Presets"].iter("plugin")]
@@ -476,27 +491,36 @@ try:
         for i, (n, _, title) in enumerate(br.PACKS):     # LuciDin, 1 Dec: the installer shows each preset's own header text
             about = br.preset_about(open(os.path.join(pdir, n), encoding="utf-8").read())
             check(plugins[title].findtext("description").startswith(about + "\n\n"), "the installer's %s description is its header text" % title)
-        check("Written as config.lua, replacing any you have." in plugins["P1 - Grab-Bag"].findtext("description")
-              and "greyed out" in plugins["P4 - Custom World Demo"].findtext("description"), "the functional lines stay under the text")
+        replaces = "This replaces your existing config.lua file, if one exists already. If this is your first Onboarding Assessment, then no worries!"
+        check(all(plugins[title].findtext("description").endswith(replaces) for _, _, title in br.PACKS)
+              and "greyed out" in plugins["P4 - Custom World Demo"].findtext("description"),
+              "each preset ends with his config.lua line (6 Dec); P4 still says it is greyed out without the demo")
         dis = plugins["AI use"].findtext("description")
-        for s in ("Portal Hub was made with heavy use of AI.", "was written by Claude, Anthropic's AI, through Claude Code",
-                  "%d of the project's %d commits so far were made with Claude." % (ai, total),
-                  'The name "Cordona Corporations" comes from his own unpublished works and is not an actual entity in our universe.',
-                  "M.H.E. (Manual Hub Exits) and failsafe exit scouted/placed by hand. Designs of custom portals refined from AI rough drafts by hand.",
-                  "built the four custom worlds (World A-D)", "Some multiplayer testing was done but not fully proven.",
-                  "Please report any in-game bugs to the Mod Author through the use of the Mod Page comments/forum."):
-            check(s in dis, "the AI use page has his approved wording: " + s[:50])
+        for s in ("The Portal Hub Assignment Tool was made in great part with A.I.",
+                  "[Real Talk: Claude Code on Opus/Fable was used extensively over the course of several months to develop this mod.",
+                  "with the sole exception of the image on this screen.",
+                  "All help/flavor text was also handwritten by myself"):
+            check(s in dis, "the AI use page has his wording (6 Dec): " + s[:50])
         check("guides" not in dis, "the AI use page no longer counts the guides (LuciDin rewrites them, 28 Nov)")
         thanks = plugins["Thank you for installing Portal Hub"].findtext("description")
-        check(br.GITHUB_URL in thanks and "Mega Model Pack" in thanks and "lilithzone.itch.io/mega-model-pack" in thanks,
-              "the thank-you page links the GitHub page and credits the Mega Model Pack")
-        check("WARNING: without the Portal Hub Config Tool, you will need to alter the config by hand" in
-              plugins["You will edit config.lua by hand"].findtext("description"), "the no-tool warning says it in his words")
+        check(thanks.startswith("Congratulations [INSERT_NAME_HERE],") and "CicadaMarrionette's Mega Model Pack, https://lilithzone.itch.io/mega-model-pack" in thanks,
+              "the thank-you page in his words, crediting the Mega Model Pack textures (6 Dec)")
+        finals = [steps["Final Word Part %d/3" % n].find("optionalFileGroups/group") for n in (1, 2, 3)]
+        check(all(g.get("type") == "SelectAll" and [pl.get("name") for pl in g.iter("plugin")] == ["Acknowledged"]
+                  and g.find("plugins/plugin/image").get("path") == "fomod\\images\\thank-you.jpg" for g in finals)
+              and "To drop the act" in finals[0].findtext("plugins/plugin/description")
+              and "EVERYONE will need the hub installed" in finals[1].findtext("plugins/plugin/description")
+              and "Please don't go reuploading it!" in finals[2].findtext("plugins/plugin/description"),
+              "his three Final Word pages: one 'Acknowledged' choice each, the thank-you picture, his text")
+        check(plugins["You will edit config.lua by hand"].findtext("description").startswith("NOTICE\n[x] I know what I'm doing"),
+              "the no-tool warning says it in his words (6 Dec)")
         check("https://www.nexusmods.com/abioticfactor/mods/35" in plugins["Install UE4SS before you play"].findtext("description"),
               "the UE4SS warning links UE4SS's page")
-        check(root.findtext("moduleName") == "P.H.A.T. - Portal Hub Assignment Tool V1", "the installer's title is the package's name")
+        check(root.findtext("moduleName") == "P.H.A.T. - Portal Hub Assignment Tool " + br.package_tag(br.PACKAGE_VERSION), "the installer's title is the package's name and version")
         info = ET.parse(os.path.join(st, "fomod", "info.xml")).getroot()
-        check(info.findtext("Version") == br.VERSION and info.findtext("Website") == br.GITHUB_URL, "info.xml: version and the GitHub page")
+        check(info.findtext("Version") == br.PACKAGE_VERSION and info.find("Version").get("MachineVersion") == br.PACKAGE_VERSION
+              and info.findtext("Website") == br.GITHUB_URL, "info.xml: the P.H.A.T.'s version (1.02) and the GitHub page")
+        check(root.findtext("moduleName") == "P.H.A.T. - Portal Hub Assignment Tool V1.02", "the installer's title carries V1.02")
 
         # each break the check must catch (the copy is restored after each)
         def broken(fn, change):
@@ -524,8 +548,8 @@ try:
             ("fomod/ModuleConfig.xml", edit("Scripts\\manual_exits.lua\"/>", "Scripts\\designs.lua\"/>"), "install allowlist"),
             ("fomod/ModuleConfig.xml", edit('source="Binaries\\Win64\\ue4ss\\Mods\\PortalHub\\Scripts\\main.lua"', 'source="Binaries\\main.lua"'), "not in the package"),
             ("fomod/ModuleConfig.xml", edit('<installStep name="Thank you">', '<installStep name="Thanks">'), "not LuciDin's"),
-            ("fomod/ModuleConfig.xml", edit("Thank you for installing the Cordona", "Thank you @VERSION@ the Cordona"), "placeholder"),
-            ("fomod/ModuleConfig.xml", edit("Thank you for installing the Cordona", "Thank you — the Cordona"), "ASCII"),
+            ("fomod/ModuleConfig.xml", edit("On behalf of Cordona Corporations", "On behalf of @VERSION@ Corporations"), "placeholder"),
+            ("fomod/ModuleConfig.xml", edit("On behalf of Cordona Corporations", "On behalf of Cordona — Corporations"), "ASCII"),
             ("fomod/ModuleConfig.xml", edit("</config>", ""), "does not parse"),
             ("fomod/ModuleConfig.xml", edit('<defaultType name="NotUsable"/>', '<defaultType name="Greyed"/>'), "typeDescriptor"),
             ("vortex_override_instructions.json", lambda path: open(path, "w").write('[{"type": "attribute", "key": "x"}]'), "must hold exactly"),
@@ -809,7 +833,7 @@ with tempfile.TemporaryDirectory() as d:
           "tk_prune: _tk_data/images goes (Tk's demo pictures), tk.tcl stays")
 
 # --- output folders (LuciDin, 26 Nov): the zips only, per version; test builds apart in testing; the work files stay in Release
-check(br.releases_dir(False) == os.path.join(br.ROOT, "Releases", br.VERSION), "a build from HEAD goes to Releases/<VERSION>")
+check(br.releases_dir(False) == os.path.join(br.ROOT, "Releases", br.PACKAGE_VERSION), "a build from HEAD goes to Releases/<PACKAGE_VERSION> (1.02)")
 check(br.releases_dir(True) == os.path.join(br.ROOT, "Releases", "testing"), "a --worktree test build goes to Releases/testing")
 check(br.OUT == os.path.join(br.ROOT, "Release") and br.OUT != br.RELEASES_ROOT, "the work area stays in Release, apart from the zips")
 gi_lines = [l.strip() for l in gi.splitlines()]

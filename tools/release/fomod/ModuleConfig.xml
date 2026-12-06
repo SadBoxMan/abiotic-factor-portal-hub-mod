@@ -9,7 +9,6 @@
      existing one (LuciDin, 28 Nov: "If they got this far they should know the risks"); config.example.lua is always the blank guide. -->
 <config xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="http://qconsulting.ca/fo3/ModConfig5.0.xsd">
     <moduleName>P.H.A.T. - Portal Hub Assignment Tool @VERSION_TAG@</moduleName>
-    <moduleImage path="fomod\images\welcome.jpg"/>
     <requiredInstallFiles>
         <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\main.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\main.lua"/>
         <file source="Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\slots.lua" destination="AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\slots.lua"/>
@@ -26,24 +25,18 @@
     </requiredInstallFiles>
     <installSteps order="Explicit">
 
-        <installStep name="AI Use Disclaimer">
+        <installStep name="Main Hub Mod">
             <optionalFileGroups order="Explicit">
-                <group name="Please read" type="SelectAll">
+                <group name="Always installed" type="SelectAll">
                     <plugins order="Explicit">
-                        <plugin name="AI use">
-                            <description>Portal Hub was made with heavy use of AI. Most of the code (the hub's Lua script, the Portal Hub Config Tool, the build scripts and the tests) was written by Claude, Anthropic's AI, through Claude Code, in work sessions directed by the author, LuciDin (SadBoxMan). @AI_COMMITS@ of the project's @ALL_COMMITS@ commits so far were made with Claude.
+                        <plugin name="Portal Hub (required)">
+                            <description>Welcome to the Portal Hub Assignment Tool Onboarding Program! By going through this orientation, you will join the select few GATE Cascade Employees that are certified Portal Hub Operators! Completion of this onboarding will allow you to utilize the Portal Hub present in the Office Sector as you see fit!
 
-What LuciDin did himself:
-- Designed, conceptualized, and directed the creation of this mod and the supplemental Configuration Tool. The name "Cordona Corporations" comes from his own unpublished works and is not an actual entity in our universe.
-- M.H.E. (Manual Hub Exits) and failsafe exit scouted/placed by hand. Designs of custom portals refined from AI rough drafts by hand.
-- Made the four presets in the config tool, built the four custom worlds (World A-D), and prepared the preview pictures.
-- Performed extensive in-game bug testing. Some multiplayer testing was done but not fully proven.
+You will be asked a series of questions to assess your readiness to become a Portal Hub Operator. Please continue to the next question when ready!
 
-Please report any in-game bugs to the Mod Author through the use of the Mod Page comments/forum.
-
-The whole history of the work is public on GitHub.</description>
-                            <image path="fomod\images\ai-use.png"/>
-                            <conditionFlags><flag name="ai_disclaimer">seen</flag></conditionFlags>
+Note: Time taken to answer each question may or may not impact your final score.</description>
+                            <image path="fomod\images\welcome.jpg"/>
+                            <conditionFlags><flag name="hub">seen</flag></conditionFlags>
                             <typeDescriptor><type name="Required"/></typeDescriptor>
                         </plugin>
                     </plugins>
@@ -51,22 +44,20 @@ The whole history of the work is public on GitHub.</description>
             </optionalFileGroups>
         </installStep>
 
-        <installStep name="Main Hub Mod">
+        <installStep name="AI Use Disclaimer">
             <optionalFileGroups order="Explicit">
-                <group name="Always installed" type="SelectAll">
+                <group name="Please read" type="SelectAll">
                     <plugins order="Explicit">
-                        <plugin name="Portal Hub (required)">
-                            <description>The hub itself. It primes the Office Sector portal room to receive new portals: its nine empty slots take the portals you set up in its config (with the Portal Hub Config Tool, or by hand in config.lua).
+                        <plugin name="AI use">
+                            <description>The Portal Hub Assignment Tool was made in great part with A.I. Instead of hiring an entire team of certified, qualified, human programmers, we fed one of our Loyal Digital Minions(tm) billions of Anteverse permutations to get only the best, most refined Portal Hub Assignment Tool.
 
-Installed:
-- the hub's scripts in Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\ (main.lua, slots.lua, and manual_exits.lua: the Manual Hub Exit in every portal world)
-- config.example.lua beside them: the commented guide for setting portals up by hand
-- the author's four presets in Mods\PortalHub\Presets\, for copying by hand, and demo-designs.lua there: the author's demo portal designs, which the hub reads beside your own designs (P3 uses them)
-- the content pak (the Geo and custom portal rings) in Content\Paks\~mods\: the three PortalHubLooks_P files
+We had our Lead Human Testing Initiate, Dr. Lucille Dinsley, work closely with the L.D.M. to ensure that all artificially intelligent outcomes are up to the standards of us flesh and bone personnel.
 
-Your saved designs (designs.lua) are never touched. Your portal assignments (config.lua) are only replaced if you choose a preset later in this installer. Vortex switches the mod on for you (it adds PortalHub : 1 to mods.txt).</description>
-                            <image path="fomod\images\hub-entrance.jpg"/>
-                            <conditionFlags><flag name="hub">seen</flag></conditionFlags>
+We at Cordona Corporations are not responsible nor liable for any damage to GATE Cascade personnel or equipment (that falls onto the on-site Portal Hub Operator at the time of incident as per Section VII, Sub-Section A.15 of your Portal Hub Operator Handbook that you read prior to this final assessment).
+
+[Real Talk: Claude Code on Opus/Fable was used extensively over the course of several months to develop this mod. All code was hand-reviewed by myself and any graphical additions, whether in-game or in the mod's promotional material, was made by me (or screenshots taken in-game by me), with the sole exception of the image on this screen. All help/flavor text was also handwritten by myself because Claude's writing skills aren't exactly... great.]</description>
+                            <image path="fomod\images\ai-use.png"/>
+                            <conditionFlags><flag name="ai_disclaimer">seen</flag></conditionFlags>
                             <typeDescriptor><type name="Required"/></typeDescriptor>
                         </plugin>
                     </plugins>
@@ -79,15 +70,13 @@ Your saved designs (designs.lua) are never touched. Your portal assignments (con
                 <group name="Is UE4SS for Abiotic Factor (1.25.0 or later) installed?" type="SelectExactlyOne">
                     <plugins order="Explicit">
                         <plugin name="Yes, UE4SS is installed">
-                            <description>Portal Hub is a UE4SS Lua mod: it runs on "UE4SS for Abiotic Factor", version 1.25.0 or later, which is a separate mod (not included).
-
-When it is installed, the game folder has AbioticFactor\Binaries\Win64\ue4ss\ with a Mods folder in it. (The installer cannot look for it itself, so it asks. The Portal Hub Config Tool checks it for real when it starts.)</description>
+                            <description>Fantastic, you are well prepared! The UE4SS Module is required for the Portal Hub Assignment Tool to function. Without it, the Hub will not function!</description>
                             <image path="fomod\images\ue4ss.png"/>
                             <conditionFlags><flag name="ue4ss">yes</flag></conditionFlags>
                             <typeDescriptor><type name="Optional"/></typeDescriptor>
                         </plugin>
                         <plugin name="No, or not sure">
-                            <description>The next page says where to get UE4SS. You can finish this install first and add UE4SS afterwards.</description>
+                            <description>That's ok, not everyone is prepared for everything! Proceed to the next screen for instructions on installing the UE4SS Module! Without it, the Hub will not function!</description>
                             <image path="fomod\images\ue4ss.png"/>
                             <conditionFlags><flag name="ue4ss">no</flag></conditionFlags>
                             <typeDescriptor><type name="Optional"/></typeDescriptor>
@@ -105,12 +94,10 @@ When it is installed, the game folder has AbioticFactor\Binaries\Win64\ue4ss\ wi
                 <group name="Warning" type="SelectAll">
                     <plugins order="Explicit">
                         <plugin name="Install UE4SS before you play">
-                            <description>WARNING: Portal Hub does nothing without UE4SS.
-
-Get "UE4SS for Abiotic Factor", version 1.25.0 or later, from its Nexus Mods page:
+                            <description>Please navigate to the following web address to procure the UE4SS Module:
 https://www.nexusmods.com/abioticfactor/mods/35
 
-Install it with Vortex like any mod (or by its page's own steps), then start the game once and quit, so UE4SS sets itself up. This install can finish now; the hub starts working once UE4SS is in.</description>
+You can install the module as you would any other Abiotic Factor mod via the Vortex Tool or manually!</description>
                             <image path="fomod\images\ue4ss.png"/>
                             <conditionFlags><flag name="ue4ss_warning">seen</flag></conditionFlags>
                             <typeDescriptor><type name="Required"/></typeDescriptor>
@@ -125,23 +112,27 @@ Install it with Vortex like any mod (or by its page's own steps), then start the
                 <group name="Will you use the Portal Hub Config Tool (P.H.C.T.)?" type="SelectExactlyOne">
                     <plugins order="Explicit">
                         <plugin name="Yes, I have it installed">
-                            <description>The Portal Hub Config Tool sets the portals up for you: click a slot, pick a world, a look, a light and an exit mode, then save. Its Portal Designer builds your own portal looks, and its PROFILES tab loads the author's presets (backing up your setup first).
+                            <description>Great, you are EXTREMELY well prepared for this assessment! The Portal Hub Config Tool is the companion Graphical User Interfaced program that every Portal Hub Operator worth their salt is well versed in.
 
-It is a separate download on the mod page (a Windows program, so it is kept out of this package). The next page says how to add it to Vortex's Tools.</description>
+With it, you can easily assign portal slots, create all new Portal/Perforation designs, and even create connections to any new and undocumented Anteverses you come across!</description>
                             <image path="fomod\images\config-tool.png"/>
                             <conditionFlags><flag name="phct">have</flag></conditionFlags>
                             <typeDescriptor><type name="Optional"/></typeDescriptor>
                         </plugin>
                         <plugin name="Yes, I'll download it">
-                            <description>Get "P.H.C.T. - Portal Hub Config Tool" from the Files tab of the mod page and install it with Vortex like any mod. It is completely optional (but highly recommended).
+                            <description>Great, you are prepared for this assessment. The Portal Hub Config Tool is the companion Graphical User Interfaced program that all Portal Hub Operators should use when operating the Portal Hub.
 
-The next page says how to add it to Vortex's Tools.</description>
+With it, you can easily assign portal slots, create all new Portal/Perforation designs, and even create connections to any new and undocumented Anteverses you come across!</description>
                             <image path="fomod\images\config-tool.png"/>
                             <conditionFlags><flag name="phct">get</flag></conditionFlags>
                             <typeDescriptor><type name="Optional"/></typeDescriptor>
                         </plugin>
                         <plugin name="No, I'll set portals up by hand">
-                            <description>Without the config tool you set the portals up in a file. The next page explains.</description>
+                            <description>You are either very confident or forgot to download the program. No worries, you can download it via this web address:
+https://www.nexusmods.com/abioticfactor/mods/338
+
+...Oh, you're serious about editing them by hand? While the use of the P.H.C.T. is HIGHLY recommended, manual editing is possible. Please navigate to the next screen to learn more.</description>
+                            <image path="fomod\images\hub-entrance.jpg"/>
                             <conditionFlags><flag name="phct">no</flag></conditionFlags>
                             <typeDescriptor><type name="Optional"/></typeDescriptor>
                         </plugin>
@@ -158,11 +149,19 @@ The next page says how to add it to Vortex's Tools.</description>
                 <group name="Warning" type="SelectAll">
                     <plugins order="Explicit">
                         <plugin name="You will edit config.lua by hand">
-                            <description>WARNING: without the Portal Hub Config Tool, you will need to alter the config by hand if you wish to alter the portals in the hub.
+                            <description>NOTICE
+[x] I know what I'm doing
 
-How: in AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\, copy config.example.lua and name the copy config.lua. Open it in Notepad: every setting is explained in it, with the IDs of all the worlds and commented examples. Save it and restart the game. (Edit config.lua, not config.example.lua: an update of Portal Hub replaces the example, and with Vortex the example is Vortex's own copy.)
+Here is how you can edit the Portal Hub Assignments by hand:
+Navigate to AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts, copy config.example.lua and name the copy config.lua.
 
-You can get the config tool from the mod page at any time; it opens a config.lua you wrote by hand like any other.</description>
+You can open the lua file in any text editor you wish.
+The lua file is annotated to best explain each setting. You can also use one of the Preset configs (chosen later in this assessment) to see how the lua is written in-action.
+
+To see your changes in-game, in real-time, you can reload all mods via UE4SS (default CTRL+O).
+
+Good luck!</description>
+                            <image path="fomod\images\hub-entrance.jpg"/>
                             <conditionFlags><flag name="phct_warning">seen</flag></conditionFlags>
                             <typeDescriptor><type name="Required"/></typeDescriptor>
                         </plugin>
@@ -180,18 +179,18 @@ You can get the config tool from the mod page at any time; it opens a config.lua
                 <group name="Optional: start it from Vortex's Tools" type="SelectAll">
                     <plugins order="Explicit">
                         <plugin name="Adding it to Vortex's Tools">
-                            <description>A mod cannot add itself to Vortex's Tools, so this is a one-time step by hand. These steps are also installed as a text file:
-AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\How to add the config tool to Vortex.txt
+                            <description>It's recommended that you add the P.H.C.T. to Vortex as a "Tool Shortcut":
 
-On Vortex's Dashboard, in the Tools panel, click Add Tool (or the ... menu, then Add) and fill in:
-- Name: Portal Hub Config Tool
-- Target: &lt;game&gt;\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\PortalHubConfig.exe
-- Start In: &lt;game&gt;\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\
-- Command Line and Environment Variables: leave empty. Icon: leave it, or pick PortalHubConfig.exe.
-- Run in shell: off. Run detached: on.
-(&lt;game&gt; is the game's folder, usually ...\Steam\steamapps\common\AbioticFactor.)
+Click on "Tools" in the sidebar, then choose "Add".
+Fill in the information with the following:
+Name: Up to you, you can name it anything you'd like
+Target: file location of the P.H.C.T. EXE
 
-Or start it from its own folder: Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\PortalHubConfig.exe.</description>
+The rest of the options can be left as-is.
+
+And voila, it's all set!
+
+Move on to the next screen to decide if you'd like to install some Demo Presets!</description>
                             <conditionFlags><flag name="vortex_tools">seen</flag></conditionFlags>
                             <typeDescriptor><type name="Required"/></typeDescriptor>
                         </plugin>
@@ -204,18 +203,19 @@ Or start it from its own folder: Binaries\Win64\ue4ss\PortalHubConfig\PortalHubC
             <optionalFileGroups order="Explicit">
                 <group name="Do you want to install one of the author's presets?" type="SelectExactlyOne">
                     <plugins order="Explicit">
-                        <plugin name="No, I don't want a preset (Or you already have a Portal Hub Assignment)">
-                            <description>Keeps your portal assignments (config.lua) as they are, or starts blank if you have none: only the game's own portals until you add yours.
-
-You can load any preset later in the config tool's PROFILES tab, which offers to back up your setup first.</description>
+                        <plugin name="No Preset, thanks. I want to start fresh">
+                            <description>You have chosen: NO PRESET
+This will not install any of our carefully curated presets into your Portal Hub Config/Assignment Tools. You will need to, either manually or through the P.H.C.T., set up your own Hub's Slot Assignments. You can always choose to load a preset later on through the Profiles Tab of the P.H.C.T.</description>
                             <image path="fomod\images\hub-empty.jpg"/>
                             <conditionFlags><flag name="wantpreset">no</flag></conditionFlags>
                             <typeDescriptor><type name="Optional"/></typeDescriptor>
                         </plugin>
-                        <plugin name="Yes, I want a Preset (this will overwrite any existing Portal Hub Assignment file)">
-                            <description>The next pages let you pick one of the author's four presets. It is written as config.lua (the Portal Hub Assignment file), REPLACING any config.lua you already have. Back yours up first if you want to keep it.
+                        <plugin name="Show me the options, I'd like to start with a preset">
+                            <description>You have chosen: YES PRESET
+This will install one of the following screen's presets into your Portal Hub for use immediately upon clocking into your shift at GATE Cascade. You can alter the assignments as you see fit or even go through other presets through use of the P.H.C.T.'s Profiles Tab.
 
-A preset is simply a way to see how the mod works as fast as possible. With Vortex, the preset's config.lua then belongs to this mod: uninstalling or disabling the mod removes it, and after you change it in the config tool, Vortex asks on its next deploy whether to keep your change.</description>
+Please move on to the next screen to answer a very important question before we choose the preset that's right for you!</description>
+                            <image path="fomod\images\preset-p4.jpg"/>
                             <conditionFlags><flag name="wantpreset">yes</flag></conditionFlags>
                             <typeDescriptor><type name="Optional"/></typeDescriptor>
                         </plugin>
@@ -224,24 +224,22 @@ A preset is simply a way to see how the mod works as fast as possible. With Vort
             </optionalFileGroups>
         </installStep>
 
-        <installStep name="Custom World Demo">
+        <installStep name="[REDACTED]">
             <visible>
                 <flagDependency flag="wantpreset" value="yes"/>
             </visible>
             <optionalFileGroups order="Explicit">
-                <group name="Have you installed the P.H.A.T. Custom World Demo (World A-D)?" type="SelectExactlyOne">
+                <group name="Have you downloaded and installed the Custom World Demo from the Optional Mods Section?" type="SelectExactlyOne">
                     <plugins order="Explicit">
-                        <plugin name="No">
-                            <description>The Custom World Demo is a separate download on the mod page: four small custom worlds (World A-D), a preview of Portal Hub 2.0. It is only needed for the P4 - Custom World Demo preset on the next page, which stays greyed out without it.
-
-You can install it later and load that preset in the config tool's PROFILES tab, or run this installer again (Vortex: Reinstall).</description>
-                            <image path="fomod\images\hub-empty.jpg"/>
+                        <plugin name="Nope">
+                            <description>If you would like to explore some examples of "Undocumented Anteverses", aka Custom Worlds, you will need to download the Custom World Demo add-on from the P.H.A.T.'s Nexus Mod Page under the "Optional" section.</description>
                             <conditionFlags><flag name="cwd">no</flag></conditionFlags>
                             <typeDescriptor><type name="Optional"/></typeDescriptor>
                         </plugin>
-                        <plugin name="Yes, it is installed">
-                            <description>The Custom World Demo puts twelve files in AbioticFactor\Content\Paks\~mods\ (WorldA_P.pak, .ucas, .utoc ... WorldD_P). With it, P4 - Custom World Demo can be picked on the next page. (The installer cannot look for those files itself, so it asks. The config tool checks them for real.)</description>
-                            <image path="fomod\images\preset-p4.jpg"/>
+                        <plugin name="Yeah">
+                            <description>Trying out for the Trans-Recon team, are we? With that installed, you'll be able to explore four, similar-yet-different Anteverses discovered by Cordona Corporations' very own World Exploration Team (led by W.E.T. Lead Researcher Dr. Lyle Traverson).
+
+To see these brand new worlds for yourself, please select the fourth preset option on the following page or in the P.H.C.T.'s Profile Tab.</description>
                             <conditionFlags><flag name="cwd">yes</flag></conditionFlags>
                             <typeDescriptor><type name="Optional"/></typeDescriptor>
                         </plugin>
@@ -260,7 +258,7 @@ You can install it later and load that preset in the config tool's PROFILES tab,
                         <plugin name="P1 - Grab-Bag">
                             <description>@ABOUT_P1@
 
-Written as config.lua, replacing any you have. You can change presets in the config tool's PROFILES tab at any time.</description>
+This replaces your existing config.lua file, if one exists already. If this is your first Onboarding Assessment, then no worries!</description>
                             <image path="fomod\images\preset-p1.jpg"/>
                             <conditionFlags><flag name="preset">pack1</flag></conditionFlags>
                             <typeDescriptor><type name="Recommended"/></typeDescriptor>
@@ -268,7 +266,7 @@ Written as config.lua, replacing any you have. You can change presets in the con
                         <plugin name="P2 - Plot-Centric">
                             <description>@ABOUT_P2@
 
-Written as config.lua, replacing any you have.</description>
+This replaces your existing config.lua file, if one exists already. If this is your first Onboarding Assessment, then no worries!</description>
                             <image path="fomod\images\preset-p2.jpg"/>
                             <conditionFlags><flag name="preset">pack2</flag></conditionFlags>
                             <typeDescriptor><type name="Optional"/></typeDescriptor>
@@ -276,9 +274,9 @@ Written as config.lua, replacing any you have.</description>
                         <plugin name="P3 - Portal Designer Demo">
                             <description>@ABOUT_P3@
 
-The demo designs always come with this package (Presets\demo-designs.lua, read by the hub beside your own designs; yours win on a same name), so they never touch your designs.lua.
+These demo designs will not overwrite any existing designs you may have, if any exist already.
 
-Written as config.lua, replacing any you have.</description>
+This replaces your existing config.lua file, if one exists already. If this is your first Onboarding Assessment, then no worries!</description>
                             <image path="fomod\images\preset-p3.jpg"/>
                             <conditionFlags><flag name="preset">pack3</flag></conditionFlags>
                             <typeDescriptor><type name="Optional"/></typeDescriptor>
@@ -286,7 +284,9 @@ Written as config.lua, replacing any you have.</description>
                         <plugin name="P4 - Custom World Demo">
                             <description>@ABOUT_P4@
 
-This preset needs the P.H.A.T. Custom World Demo download, which is not in this package. It is greyed out unless you said on the previous page that it is installed. Install the Custom World Demo first, then run this installer again (Vortex: Reinstall) or load the preset in the config tool's PROFILES tab. Written as config.lua, replacing any you have.</description>
+This preset needs the P.H.A.T. Custom World Demo download, which is not in this package. It is greyed out unless you said on the previous page that it is installed. Install the Custom World Demo first, then run this installer again (Vortex: Reinstall) or load the preset in the config tool's PROFILES tab.
+
+This replaces your existing config.lua file, if one exists already. If this is your first Onboarding Assessment, then no worries!</description>
                             <image path="fomod\images\preset-p4.jpg"/>
                             <conditionFlags><flag name="preset">pack4</flag></conditionFlags>
                             <typeDescriptor>
@@ -316,9 +316,11 @@ This preset needs the P.H.A.T. Custom World Demo download, which is not in this 
                 <group name="Warning" type="SelectAll">
                     <plugins order="Explicit">
                         <plugin name="About P4 - Custom World Demo">
-                            <description>WARNING: this preset only works with the P.H.A.T. Custom World Demo installed (twelve World?_P files in AbioticFactor\Content\Paks\~mods\). Without them its four portals lead nowhere.
+                            <description>-=WARNING=-
 
-Custom worlds are what Portal Hub 2.0 is about. In 1.0 they are an unsupported preview: expect rough edges. In multiplayer, every player needs the hub, the Custom World Demo and the same preset.</description>
+As a soon-to-be Certified Portal Hub Operator, you acknowledge that these Anteverses are undocumented, unknown, and potentially unsafe for personnel or equipment. Travelling to these U.A.'s with others has only had minimal testing due to the rest of Dr. Lucille Dinsley's team going on strike, so if your own rag-tag team of potential Trans-Reconists get separated physically or metaphysically, just know you've been warned!
+
+[I've tested this with a few people and it seems to work just fine, but expect bugs in Multiplayer! All players present will need to have the custom worlds installed to be able to visit them properly!]</description>
                             <image path="fomod\images\preset-p4.jpg"/>
                             <conditionFlags><flag name="cwd_warning">seen</flag></conditionFlags>
                             <typeDescriptor><type name="Required"/></typeDescriptor>
@@ -333,18 +335,60 @@ Custom worlds are what Portal Hub 2.0 is about. In 1.0 they are an unsupported p
                 <group name="All set" type="SelectAll">
                     <plugins order="Explicit">
                         <plugin name="Thank you for installing Portal Hub">
-                            <description>Thank you for installing the Cordona Corporations Portal Hub!
+                            <description>Congratulations [INSERT_NAME_HERE],
 
-Next: start the game and load a save; the hub portals appear when the portal room loads. NUMPAD 1 respawns them, NUMPAD 2 removes them. Change the portals in the config tool (or in config.lua), then restart the game.
+On behalf of Cordona Corporations, we are proud to bestow upon you the title of Portal Hub Operator! Be sure to receive your Portal Hub Operator's Handbook from the Assessment Taker on your way out! Happy World-Hopping, Operator!
 
-The project, its full README, the source code and every update are on GitHub:
-https://github.com/SadBoxMan/abiotic-factor-portal-hub-mod
-
-Bugs and questions: the mod page's comments and forum.
-
-Credits: by SadBoxMan (LuciDin), made with Claude Code. Runs on UE4SS by the UE4SS team. Abiotic Factor is by Deep Field Games; this mod is not made or endorsed by them. Some of the custom worlds' textures are from CicadaMarrionette's Mega Model Pack (https://lilithzone.itch.io/mega-model-pack), the rest are Unreal Engine's default editor textures.</description>
+[External Asset Credits: CicadaMarrionette's Mega Model Pack, https://lilithzone.itch.io/mega-model-pack, for a few textures for the Custom World Demos]</description>
                             <image path="fomod\images\thank-you.jpg"/>
                             <conditionFlags><flag name="thanks">seen</flag></conditionFlags>
+                            <typeDescriptor><type name="Required"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+        <installStep name="Final Word Part 1/3">
+            <optionalFileGroups order="Explicit">
+                <group name="Final Word Part 1/3" type="SelectAll">
+                    <plugins order="Explicit">
+                        <plugin name="Acknowledged">
+                            <description>To drop the act, thank you so much for downloading this mod. I worked quite hard on it, but I admit there might be some bugs here and there. Be sure to report anything odd or strange on the Mod Page's forums!</description>
+                            <image path="fomod\images\thank-you.jpg"/>
+                            <conditionFlags><flag name="finalword1">seen</flag></conditionFlags>
+                            <typeDescriptor><type name="Required"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+        <installStep name="Final Word Part 2/3">
+            <optionalFileGroups order="Explicit">
+                <group name="Final Word Part 2/3" type="SelectAll">
+                    <plugins order="Explicit">
+                        <plugin name="Acknowledged">
+                            <description>Oh, and if using this with friends, EVERYONE will need the hub installed, but only the Host needs to configure the hub. Hosts determine the destinations, clients determine the design, so if you want your friends to see the same portal designs you see, save and share a profile with them!
+
+If using any custom worlds in Multiplayer, EVERYONE will need to have the custom worlds downloaded and installed. Consider Multiplayer support in a rough Alpha at this stage. I will make it more robust and streamlined in the next update!</description>
+                            <image path="fomod\images\thank-you.jpg"/>
+                            <conditionFlags><flag name="finalword2">seen</flag></conditionFlags>
+                            <typeDescriptor><type name="Required"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
+        <installStep name="Final Word Part 3/3">
+            <optionalFileGroups order="Explicit">
+                <group name="Final Word Part 3/3" type="SelectAll">
+                    <plugins order="Explicit">
+                        <plugin name="Acknowledged">
+                            <description>One more thing: This mod in its entirety is open source and available on my github for perusal and dissection! Please don't go reuploading it! I am leaving this mod off of mod.io for now due to the external program dependency, so don't upload it there either!</description>
+                            <image path="fomod\images\thank-you.jpg"/>
+                            <conditionFlags><flag name="finalword3">seen</flag></conditionFlags>
                             <typeDescriptor><type name="Required"/></typeDescriptor>
                         </plugin>
                     </plugins>
