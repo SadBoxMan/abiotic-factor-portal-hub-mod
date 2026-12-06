@@ -2,7 +2,7 @@
 
 **The presets** are the author's ready-made portal rooms: four `config.lua` files made by the project's author, LuciDin, in the Portal Hub
 Config Tool. Since CRD-053 they are no longer downloads of their own: all four come inside the main download,
-`P.H.A.T. - Portal Hub Assignment Tool V1.02.zip`, in `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, and inside the
+`P.H.A.T. - Portal Hub Assignment Tool V1.0.zip`, in `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, and inside the
 config tool (its PROFILES tab's Quick Presets). A preset never replaces your own `config.lua` unless you load it (in the config tool, by hand, or with "Show me the options, I'd like to start with a preset" in
 Vortex's installer).
 
@@ -20,8 +20,8 @@ Vortex's installer).
 - **In Vortex's installer:** answer "Show me the options, I'd like to start with a preset" on the "Install a preset?" page and pick one: it
   is written as `config.lua`, **replacing any `config.lua` you have** (back yours up first). "No Preset, thanks. I want to start fresh"
   keeps your `config.lua` and skips the presets.
-- **In the config tool:** PROFILES tab > pick it > LOAD PROFILE. If your `config.lua` holds a setup of your own, the tool first
-  offers to back it up (`Scripts\Backups\`), and lists the backup so you can load it back.
+- **In the config tool:** PROFILES tab > pick it > LOAD PROFILE, which asks before it overwrites your `config.lua`. To keep your own
+  setup, press **BACKUP** first: it goes to `Scripts\Backups\` and is listed there, so you can load it back.
 - **By hand:** back up `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\config.lua` if you have one, copy the preset
   from `Mods\PortalHub\Presets\` into that `Scripts` folder, rename it to `config.lua`, and restart the game.
 

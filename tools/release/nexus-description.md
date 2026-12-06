@@ -48,7 +48,8 @@ slots, and each one can lead to any of the game's portal worlds, with its own lo
 
 The README on the project's GitHub page has every step, the by-hand config, the exit modes and the known issues.
 
-**Keys:** NUMPAD 1 respawns the hub portals, NUMPAD 2 removes them. That's all.
+**No keys.** If the hub portals are missing, restart the game (or Restart All Mods). The host can also type `ph_reload` (respawn
+them) or `ph_unload` (remove them) in the game's console, which UE4SS's console enabler switches on.
 
 **Multiplayer (experimental):** the host's hub runs the portals for everyone; joining players don't need the mod for the game's own
 worlds. Tested in two two-player sessions so far, so please report what you see.
@@ -85,9 +86,9 @@ welcome, not required. The project is on GitHub: https://github.com/SadBoxMan/ab
 
 ---
 
-**File descriptions (Files tab):** Main file, `P.H.A.T. - Portal Hub Assignment Tool V1.02.zip` "Portal Hub Assignment Tool 1.02": the
+**File descriptions (Files tab):** Main file, `P.H.A.T. - Portal Hub Assignment Tool V1.0.zip` "Portal Hub Assignment Tool 1.0": the
 hub mod with Vortex's installer questionnaire, its content pak (the Geo and custom portal rings), the author's four presets and
-`config.example.lua` (no exe). Optional files: `P.H.C.T. - Portal Hub Config Tool V1.11.zip` "Portal Hub Config Tool 1.11" (the Windows
+`config.example.lua` (no exe). Optional files: `P.H.C.T. - Portal Hub Config Tool V1.0.zip` "Portal Hub Config Tool 1.0" (the Windows
 editor, unsigned exe, with the presets; its source is on GitHub); `P.H.A.T. Custom World Demo V1.zip` "Custom World Demo" (World A-D, 2.0
 preview, unsupported; P4 uses it). The four separate preset zips of the earlier builds are gone (the presets are inside the main
 file and the config tool). The GitHub Release carries the same three files.

@@ -10,7 +10,7 @@ never have to touch a file by hand. It is **completely optional (but highly reco
 - Works with the game's own worlds. No game files are replaced: the hub is a UE4SS Lua mod.
 - Starts **blank**: only the game's own portals, until you add yours. Every portal world already has a Manual Hub Exit (section 5).
 - **The author's four presets are built in:** Vortex's installer can start you on one, so you see the hub at work on your first start,
-  and the config tool's **PROFILES** tab loads any of them later (offering to back up your own setup first). P4 demos a 2.0
+  and the config tool's **PROFILES** tab loads any of them later (its **BACKUP** button saves your own setup first). P4 demos a 2.0
   teaser: four small custom worlds (World A-D), a download of their own. Custom worlds are unsupported in 1.0 (see section 7).
 
 **The downloads** (on the mod's Nexus page and its GitHub Release; the files are the same in both places). Every zip starts with the
@@ -19,8 +19,8 @@ never have to touch a file by hand. It is **completely optional (but highly reco
 
 | Download | What is in it, inside `<game>\AbioticFactor\` |
 |---|---|
-| `P.H.A.T. - Portal Hub Assignment Tool V1.02.zip` (**main file, required**) | The hub in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\` (with `config.example.lua`, for setting portals up by hand), the author's four presets in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, and the content pak, the three `PortalHubLooks_P` files (the Geo and custom portal rings) in `Content\Paks\~mods\`. Plus Vortex's installer questionnaire (the `fomod` folder and `vortex_override_instructions.json`: for mod managers only) |
-| `P.H.C.T. - Portal Hub Config Tool V1.11.zip` (optional, highly recommended) | The config tool (editor), all in one folder: `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\` (the program `PortalHubConfig.exe` and what it needs, the presets included; its Python source is on the project's GitHub page) |
+| `P.H.A.T. - Portal Hub Assignment Tool V1.0.zip` (**main file, required**) | The hub in `Binaries\Win64\ue4ss\Mods\PortalHub\Scripts\` (with `config.example.lua`, for setting portals up by hand), the author's four presets in `Binaries\Win64\ue4ss\Mods\PortalHub\Presets\`, and the content pak, the three `PortalHubLooks_P` files (the Geo and custom portal rings) in `Content\Paks\~mods\`. Plus Vortex's installer questionnaire (the `fomod` folder and `vortex_override_instructions.json`: for mod managers only) |
+| `P.H.C.T. - Portal Hub Config Tool V1.0.zip` (optional, highly recommended) | The config tool (editor), all in one folder: `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\` (the program `PortalHubConfig.exe` and what it needs, the presets included; its Python source is on the project's GitHub page) |
 | `P.H.A.T. Custom World Demo V1.zip` (optional) | The four 2.0 teaser worlds, twelve `World?_P` files in `Content\Paks\~mods\` (section 7) |
 
 ## 1. Install UE4SS first (not included)
@@ -44,7 +44,7 @@ program as downloaded, see section 3). Two ways to install; pick one.
 
 ### (a) With Vortex (Nexus Mods' mod manager)
 
-1. Install `P.H.A.T. - Portal Hub Assignment Tool V1.02.zip` in Vortex like any mod (drag it onto the Mods page, or Mod Manager Download on
+1. Install `P.H.A.T. - Portal Hub Assignment Tool V1.0.zip` in Vortex like any mod (drag it onto the Mods page, or Mod Manager Download on
    Nexus). Vortex shows the **installer questionnaire**, page by page:
    - **Main Hub Mod**: what is always installed, then **Scrolling Text** ("We scrollin'?") and the **AI Use Disclaimer** (section 12).
    - **UE4SS:** is it installed? On "No, or not sure", a page says where to get it (section 1). The installer cannot look for other
@@ -67,7 +67,7 @@ program as downloaded, see section 3). Two ways to install; pick one.
    Enable it and deploy. Vortex puts the hub in `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\` and the content pak in
    `<game>\AbioticFactor\Content\Paks\~mods\`, and it **adds `PortalHub : 1` to `mods.txt` itself**: no step 2 of the manual route. To
    answer the questions again later, use Reinstall on the mod in Vortex.
-2. Install the others you want the same way: `P.H.C.T. - Portal Hub Config Tool V1.11.zip` and the Custom World Demo.
+2. Install the others you want the same way: `P.H.C.T. - Portal Hub Config Tool V1.0.zip` and the Custom World Demo.
 3. **The config tool in Vortex's Tools menu (optional):** a mod cannot add itself to Vortex's Tools, so this is a one-time step by
    hand. On Vortex's Dashboard, in the Tools panel, click **Add Tool** (or the `...` menu > Add) and fill in:
    - **Name:** `Portal Hub Config Tool`
@@ -83,7 +83,7 @@ program as downloaded, see section 3). Two ways to install; pick one.
 
 ### (b) By hand
 
-1. With the game closed, unzip `P.H.A.T. - Portal Hub Assignment Tool V1.02.zip` into `<game>\AbioticFactor\` (the folder that already has
+1. With the game closed, unzip `P.H.A.T. - Portal Hub Assignment Tool V1.0.zip` into `<game>\AbioticFactor\` (the folder that already has
    `Binaries` and `Content` in it), merging its `Binaries` and `Content` folders with the ones there. This puts the hub in
    `<game>\AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\` and its content pak (the three `PortalHubLooks_P` files: the Geo portal
    rings and the Rift's colour) in `<game>\AbioticFactor\Content\Paks\~mods\`. Keep those three files together. The presets land in
@@ -95,7 +95,7 @@ program as downloaded, see section 3). Two ways to install; pick one.
        PortalHub : 1
 
    (No zip carries a `mods.txt` or `enabled.txt`, so your own list of mods is never overwritten.)
-3. **The config tool:** unzip `P.H.C.T. - Portal Hub Config Tool V1.11.zip` into `<game>\AbioticFactor\` the same way. It puts one folder,
+3. **The config tool:** unzip `P.H.C.T. - Portal Hub Config Tool V1.0.zip` into `<game>\AbioticFactor\` the same way. It puts one folder,
    `<game>\AbioticFactor\Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\`, with the program in it: double-click
    `PortalHubConfig.exe` there (a desktop shortcut to it is handy).
 
@@ -137,10 +137,15 @@ shows the selected one's portal assignments (each slot's world, look and exit mo
 - **Your profiles:** **SAVE PROFILE** keeps the setup as it is in the editor (unsaved changes too) as
   `Scripts\Profiles\<name>.lua`. Besides the profile's name it asks, both optional, for a **Personnel Name** and a **Role** (one of
   the game's jobs; a Defense Analyst also picks a rank). They are kept as comment lines at the top of the file, and the preview shows
-  who saved the profile beside its name. The author's presets show J.C. Cordona, Chairman & CEO of Cordona Corporations.
-- **Backups:** **LOAD PROFILE** writes the profile into `config.lua`. If your `config.lua` holds a setup of its own (anything
-  other than the blank default), it first offers to back it up to `Scripts\Backups\config-before-<profile>-<date>-<time>.lua`. Backups
-  are listed here too, so one click loads yours back.
+  who saved the profile beside its name. The author's presets show their own authors: P1 J.C. Cordona, Chairman & CEO of Cordona
+  Corporations; P2 Cpt. Jules Barnes, Cordona Corp. Security Force; P3 Dr. Lucille Dinsley, Human Testing Program Supervisor; P4 Lyle
+  Traverson, Portal Exploration Team Specialist.
+- **Backups:** **BACKUP** (right of SAVE PROFILE) copies your `config.lua` as it is on disk to
+  `Scripts\Backups\config-backup-<date>-<time>.lua`. Backups are listed here too, so one click loads yours back.
+- **LOAD PROFILE** writes the profile into `config.lua`. It asks once, "Overwrite your current profile with <name>?" (and warns
+  when you have unsaved changes); it no longer offers a backup, so press **BACKUP** first if you want one.
+- **Deleting:** hover over one of your profiles or backups and click its **X**. It asks first and moves the file to the Windows
+  Recycle Bin, so you can still get it back from there. The Quick Presets can't be deleted, and `config.lua` is never touched.
 
 A profile is `config.lua` only: your saved designs (`designs.lua`) stay as they are, and a portal whose design you have since deleted
 is marked in the preview. Loading writes `config.lua`, never `config.example.lua`. Restart the game to apply it.
@@ -169,15 +174,15 @@ can't be shown there: the preview stays grey), and a **scale preview**: the port
 height, to the same scale. A portal's Manual Hub Exit turns to face you as you walk around it (door and arch shapes stay put; hub portals
 never turn).
 
-**DUPE**, **RENAME** and **DELETE** (it asks first) work on the selected design. Renaming updates every slot that uses it; deleting
+**DUPLICATE**, **RENAME** and **DELETE** (it asks first) work on the selected design. Renaming updates every slot that uses it; deleting
 puts those slots back on the Default Portal look. Your designs appear at the bottom of every slot's **PORTAL DESIGN** list. **SAVE CHANGES** writes
 them to `designs.lua` beside `config.lua`; a slot that uses one says `design = "Your name"` in `config.lua`. A portal's Manual Hub Exit
 always takes that portal's design.
 
-The author's nine demo designs (`DEMO: ...`, the ones P3 uses) are listed too, under **DEMO DESIGNS** and in every look list. They
-come with Portal Hub (`Mods\PortalHub\Presets\demo-designs.lua`) and can't be changed in the editor: **DUPE** makes your own copy to
-change. A design of your own with the same name takes its place. The **DEMO DESIGNS: SHOWN / HIDDEN** switch under the buttons hides
-them from the editor's lists once you no longer need them (a slot that uses one keeps it; the hub still draws it in game).
+The author's nine demo designs (`DEMO: ...`, the ones P3 uses) come with Portal Hub (`Mods\PortalHub\Presets\demo-designs.lua`).
+The editor lists them (under **DEMO DESIGNS** and in every look list) while your `config.lua` was made from P3, by the installer or
+from Quick Presets; otherwise it lists only the ones a portal uses. They can't be changed in the editor: **DUPLICATE** makes your own
+copy to change. A design of your own with the same name takes its place, and the hub still draws any demo design a portal names.
 
 **The exe is not signed.** Windows SmartScreen may say "Windows protected your PC". Click **More info**, then **Run anyway**. To stop it
 asking, right-click the downloaded zip **before extracting it** > Properties > tick **Unblock** > OK, then extract again. Some antivirus
@@ -235,18 +240,20 @@ not a hub portal leads there:
 - If no hub portal leads there, the MHE takes you to the **Failsafe Exit**: an invisible landing spot on the top tier of the portal room.
 
 Switch a world's MHE off on the editor's M.H.E. tab (`mhe = { train_start = false }` in `config.lua`). The spots are kept in
-`Mods\PortalHub\Scripts\manual_exits.lua`, one line per world (`[arrival pad id] = { x, y, z, yaw }`). You may edit it; press NUMPAD 1
-or restart the game to use the changes. A world set to **manual** with no MHE recorded falls back to **game**.
+`Mods\PortalHub\Scripts\manual_exits.lua`, one line per world (`[arrival pad id] = { x, y, z, yaw }`). You may edit it; restart the game (or type
+`ph_reload` in the game's console, section 6) to use the changes. A world set to **manual** with no MHE recorded falls back to **game**.
 
-## 6. Keys
+## 6. Console commands
 
-| Key | What it does |
+The hub has no keys. If the hub portals are missing, restart the game (or Restart All Mods). The host can also
+type these in the game's console (UE4SS's console enabler switches it on):
+
+| Command | What it does |
 |---|---|
-| NUMPAD 1 | Respawns the hub portals and reads `manual_exits.lua` again. Use it if portals are missing. |
-| NUMPAD 2 | Removes the hub portals until NUMPAD 1 or the next load. |
+| `ph_reload` | Respawns the hub portals and reads `manual_exits.lua` and `designs.lua` again. |
+| `ph_unload` | Removes the hub portals until `ph_reload` or the next load. |
 
-These are the hub's only keys. The game binds NUMPAD 1 and 2 only to two developer debug actions (camera shake), which are not in its
-Controls list, so they don't clash with normal play.
+They work for the host only: in someone else's game they do nothing, because the portals are the host's.
 
 ## 7. Presets and the 2.0 teaser worlds (optional)
 
@@ -264,7 +271,7 @@ config tool:
 **The demo designs:** P3's nine designs (all named `DEMO: ...`) come with the main download in `Mods\PortalHub\Presets\demo-designs.lua`. The hub reads that file beside your own `designs.lua`, so any portal may use a demo design by name; a design of your own with the same name wins. Nothing writes your `designs.lua` for them, and an update replaces `demo-designs.lua` (keep designs of your own in `designs.lua`).
 
 **Three ways to use one:** pick it in Vortex's installer (section 2a); load it in the config tool's **PROFILES** tab (section 3,
-Profiles), which offers to back up your own setup first; or by hand: back up `Mods\PortalHub\Scripts\config.lua` (if you have one yet),
+Profiles; press **BACKUP** first to keep your own setup); or by hand: back up `Mods\PortalHub\Scripts\config.lua` (if you have one yet),
 copy the preset from `Mods\PortalHub\Presets\` over it, keeping the name `config.lua`, and restart the game. You can change it in the
 editor afterwards like any other config.
 
@@ -302,7 +309,7 @@ player's own machine.
   UE4SS 1.25.0 it can leave a mod's old hooks or timers behind, and the game may crash later, even an hour on. The hub takes its own hook
   off when mods restart and runs all its timed work on the game thread; other mods may not.
 - **"Ref was not function" in UE4SS's log** means UE4SS lost a queued action. In our tests it came right after a Restart All Mods. If the
-  hub portals are missing, press NUMPAD 1 in the portal room; if the hub stops reacting, restart the game.
+  hub portals are missing, restart the game (or Restart All Mods); if the hub stops reacting, restart the game.
 - **Rare crashes inside UE4SS** were seen in long test sessions with several mods installed. One cause was found and fixed in the hub (its
   timers ran Lua on a second thread at the same time as the game); a long test after the fix, with 11 Restart All Mods, had none. If the
   game crashes, a crash report in `%LOCALAPPDATA%\AbioticFactor\Saved\Crashes\` and UE4SS's `UE4SS.log` help us find out.

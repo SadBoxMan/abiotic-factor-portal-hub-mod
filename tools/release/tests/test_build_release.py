@@ -316,13 +316,24 @@ check(br.zip_names(br.VERSION, br.EDITOR_VERSION)["editor"] == "P.H.C.T. - Porta
 check(br.PACKAGE_VERSION == "1.03" and br.zip_names(br.VERSION, br.EDITOR_VERSION, br.PACKAGE_VERSION) ==
       {"main": "P.H.A.T. - Portal Hub Assignment Tool V1.03", "editor": "P.H.C.T. - Portal Hub Config Tool V1.13",
        "worlds": "P.H.A.T. Custom World Demo V1"},
-      "this build: the P.H.A.T. V1.03 (LuciDin, 6 Dec, CRD-061), the config tool V1.13, the Custom World Demo V1")
+      "without a public number: the P.H.A.T. V1.03 (internal, CRD-061), the config tool V1.13, the Custom World Demo V1")
+# CRD-053 (LuciDin, 6 Dec: "Everything says 1.0"): the public number names the P.H.A.T. and the config tool; the Demo stays V1
+check(br.PUBLIC_VERSION == "1.0" and br.zip_names(br.VERSION, br.EDITOR_VERSION, br.PACKAGE_VERSION, br.PUBLIC_VERSION) ==
+      {"main": "P.H.A.T. - Portal Hub Assignment Tool V1.0", "editor": "P.H.C.T. - Portal Hub Config Tool V1.0",
+       "worlds": "P.H.A.T. Custom World Demo V1"},
+      "this build: the P.H.A.T. and the config tool V1.0 (the public number), the Custom World Demo V1")
+check(br.exe_build.PHCT_VERSION[:2] == (1, 13) and br.PACKAGE_VERSION == "1.03",
+      "the internal numbers stay: the exe's version info 1.13, the package 1.03")
+check(all(raises(lambda n=n: (setattr(br, "PUBLIC_VERSION", n), br.releases_dir(False))) for n in br.NEVER_OUTPUT)
+      and not setattr(br, "PUBLIC_VERSION", "1.0") and br.releases_dir(False).endswith("1.0"),
+      "the builder never writes into Releases\\1.0.0 or a FINAL REVIEW folder")
+check({"1.0.0", "FINAL REVIEW", "FINAL REVIEW 1.1", "FINAL REVIEW 1.0 public"} <= set(br.NEVER_OUTPUT), "NEVER_OUTPUT names all four")
 check(br.package_tag("1.02") == "V1.02" and raises(lambda: br.package_tag("1.0.2")) and raises(lambda: br.package_tag("V1")),
       "package_tag keeps his version as written, major.minor only")
-check(os.path.basename(br.releases_dir(False)) == "1.03" and os.path.basename(br.releases_dir(True)) == "testing",
-      "a build from HEAD goes to Releases\\1.03, a test build to Releases\\testing")
+check(os.path.basename(br.releases_dir(False)) == "1.0" and os.path.basename(br.releases_dir(True)) == "testing",
+      "a build from HEAD goes to Releases\\1.0 (LuciDin, 6 Dec), a test build to Releases\\testing")
 bsrc0 = open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read()
-check("zip_names(VERSION)" not in bsrc0 and bsrc0.count("zip_names(VERSION, EDITOR_VERSION, PACKAGE_VERSION)") == 4,
+check("zip_names(VERSION)" not in bsrc0 and bsrc0.count("zip_names(VERSION, EDITOR_VERSION, PACKAGE_VERSION, PUBLIC_VERSION)") == 4,
       "every build step names its zip with the config tool's own version passed in")
 with tempfile.TemporaryDirectory() as d:
     open(os.path.join(d, "P.H.A.T. Preset 2 - Story V1.zip"), "wb").close()
@@ -535,11 +546,11 @@ try:
               "the no-tool page: NOTICE as its title, 'I know what I'm doing' as the choice, then his steps (6 Dec)")
         check("https://www.nexusmods.com/abioticfactor/mods/35" in plugins["Install UE4SS before you play"].findtext("description"),
               "the UE4SS warning links UE4SS's page")
-        check(root.findtext("moduleName") == "P.H.A.T. - Portal Hub Assignment Tool " + br.package_tag(br.PACKAGE_VERSION), "the installer's title is the package's name and version")
+        check(root.findtext("moduleName") == "P.H.A.T. - Portal Hub Assignment Tool " + br.package_tag(br.PUBLIC_VERSION), "the installer's title is the package's name and public version")
         info = ET.parse(os.path.join(st, "fomod", "info.xml")).getroot()
-        check(info.findtext("Version") == br.PACKAGE_VERSION and info.find("Version").get("MachineVersion") == br.PACKAGE_VERSION
-              and info.findtext("Website") == br.GITHUB_URL, "info.xml: the P.H.A.T.'s version (1.03) and the GitHub page")
-        check(root.findtext("moduleName") == "P.H.A.T. - Portal Hub Assignment Tool V1.03", "the installer's title carries V1.03")
+        check(info.findtext("Version") == br.PUBLIC_VERSION == "1.0" and info.find("Version").get("MachineVersion") == br.PUBLIC_VERSION
+              and info.findtext("Website") == br.GITHUB_URL, "info.xml: the public version (1.0; LuciDin: 'Both say 1.0') and the GitHub page")
+        check(root.findtext("moduleName") == "P.H.A.T. - Portal Hub Assignment Tool V1.0", "the installer's title carries V1.0")
 
         # each break the check must catch (the copy is restored after each)
         def broken(fn, change):
@@ -852,7 +863,7 @@ with tempfile.TemporaryDirectory() as d:
           "tk_prune: _tk_data/images goes (Tk's demo pictures), tk.tcl stays")
 
 # --- output folders (LuciDin, 26 Nov): the zips only, per version; test builds apart in testing; the work files stay in Release
-check(br.releases_dir(False) == os.path.join(br.ROOT, "Releases", br.PACKAGE_VERSION), "a build from HEAD goes to Releases/<PACKAGE_VERSION> (1.03)")
+check(br.releases_dir(False) == os.path.join(br.ROOT, "Releases", br.PUBLIC_VERSION), "a build from HEAD goes to Releases/<PUBLIC_VERSION> (1.0)")
 check(br.releases_dir(True) == os.path.join(br.ROOT, "Releases", "testing"), "a --worktree test build goes to Releases/testing")
 check(br.OUT == os.path.join(br.ROOT, "Release") and br.OUT != br.RELEASES_ROOT, "the work area stays in Release, apart from the zips")
 gi_lines = [l.strip() for l in gi.splitlines()]
