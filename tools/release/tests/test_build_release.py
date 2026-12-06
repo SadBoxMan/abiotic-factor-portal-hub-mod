@@ -546,6 +546,24 @@ try:
         PNG = b"\x89PNG\r\n\x1a\n" + b"\0" * 64
         JPG = b"\xff\xd8\xff\xe0" + b"\0" * 64
 
+        def chunk(kind, data=b""):
+            return len(data).to_bytes(4, "big") + kind + data + b"\0\0\0\0"
+        SIG = b"\x89PNG\r\n\x1a\n"
+        IHDR = chunk(b"IHDR", b"\0" * 13)
+        APNG = SIG + IHDR + chunk(b"acTL", b"\0" * 8) + chunk(b"IDAT")      # an animated PNG's chunk order (CRC not checked)
+        STILL = SIG + IHDR + chunk(b"IDAT") + chunk(b"IEND")
+        check(br.is_animated_png(APNG) and not br.is_animated_png(STILL) and not br.is_animated_png(JPG)
+              and not br.is_animated_png(SIG + IHDR + chunk(b"IDAT") + chunk(b"acTL", b"\0" * 8)),
+              "is_animated_png: acTL before IDAT only; a still PNG, a JPEG and a late acTL are stills")
+        # the picture tests start from the staged installer with its own pictures taken out, and put them back after
+        mc_real = open(mc_path, "rb").read()
+        real_pics = {}
+        if os.path.isdir(img_dir):
+            for name in os.listdir(img_dir):
+                real_pics[name] = open(os.path.join(img_dir, name), "rb").read()
+                os.remove(os.path.join(img_dir, name))
+        open(mc_path, "wb").write(re.sub(rb'\s*<(?:image|moduleImage) path="[^"]*"\s*/>', b"", mc_real))
+
         def with_pictures(xml_edits, files):
             keep = open(mc_path, "rb").read()
             os.makedirs(img_dir, exist_ok=True)
@@ -570,18 +588,26 @@ try:
             ([on_choice], {}, "not in the package"),
             ([("</typeDescriptor>", '</typeDescriptor>\n                            <image path="fomod\\images\\t.png"/>')], {"t.png": PNG}, "right after <description>"),
             ([on_choice], {"t.png": JPG}, "not what its name says"),
-            ([on_choice], {"t.png": PNG + b"\0" * br.IMAGE_MAX_BYTES}, "too big"),
+            ([on_choice], {"t.png": PNG + b"\0" * br.IMAGE_MAX_BYTES}, "too big (%d KB, at most %d for a still)" % ((len(PNG) + br.IMAGE_MAX_BYTES) // 1024, br.IMAGE_MAX_BYTES // 1024)),
+            ([on_choice], {"t.png": APNG + b"\0" * br.ANIMATED_MAX_BYTES}, "for an animated PNG"),
             ([("</description>", '</description>\n                            <image path="fomod\\images\\t.gif"/>')], {}, "not .png / .jpg"),
             ([], {"stray.png": PNG}, "never installed"),
         ]
         for edits, files, what in pic_cases:
             pr = with_pictures(edits, files)
             check(any(what in x for x in pr), "fomod_problems catches a picture fault (%s): %s" % (what, pr[:2]))
+        pr = with_pictures([on_choice], {"t.png": APNG + b"\0" * (4 * br.IMAGE_MAX_BYTES)})
+        check(pr == [] and br.IMAGE_MAX_BYTES < len(APNG) + 4 * br.IMAGE_MAX_BYTES < br.ANIMATED_MAX_BYTES,
+              "an animated PNG over the still cap but under its own cap passes (LuciDin's animated AI Use card): %s" % pr[:2])
         many = {"p%d.png" % i: PNG + b"\0" * (br.IMAGE_MAX_BYTES - 200) for i in range(br.IMAGES_MAX_BYTES // br.IMAGE_MAX_BYTES + 1)}
         many_edits = [("</description>", "</description>\n" + "".join('<image path="fomod\\images\\%s"/>' % n for n in sorted(many)))]
         pr = with_pictures(many_edits, many)
         check(any("too big together" in x for x in pr), "fomod_problems catches pictures too big together: %s" % pr[:2])
-        os.rmdir(img_dir)
+        open(mc_path, "wb").write(mc_real)
+        for name, data in real_pics.items():
+            open(os.path.join(img_dir, name), "wb").write(data)
+        if not real_pics:
+            os.rmdir(img_dir)
         check(br.fomod_problems(st) == [], "the staged copy is whole again after the picture tests")
         open(os.path.join(st, "fomod", "extra.txt"), "w").close()
         check(any("never installed" in x for x in br.fomod_problems(st)), "a packaged file the FOMOD never installs is caught")

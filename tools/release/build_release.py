@@ -30,7 +30,8 @@ Format: his hand-made main zip's (write_zip).
                                 existing one (LuciDin, 28 Nov: "If they got this far they should know the risks"), from Presets\
         fomod\How to add the config tool to Vortex.txt   installed in Mods\PortalHub\ when the player uses the config tool
         fomod\images\        the installer's pictures (CRD-058): only those ModuleConfig.xml names, from tools\release\fomod\images\;
-                                PNG or JPEG, each at most IMAGE_MAX_BYTES, all at most IMAGES_MAX_BYTES
+                                PNG or JPEG, each still at most IMAGE_MAX_BYTES, an animated PNG at most ANIMATED_MAX_BYTES,
+                                all at most IMAGES_MAX_BYTES
         vortex_override_instructions.json   gives the install Vortex's UE4SS-combo mod type (a FOMOD install otherwise gets none and
                                 would deploy under ~mods); so the FOMOD's destinations start with AbioticFactor\ (that type's root is
                                 the game's top folder)
@@ -152,8 +153,11 @@ OVERRIDE_SRC = "tools/release/" + OVERRIDE
 # (<moduleImage path> and each choice's <image path>) are packed; each is PNG or JPEG and kept small (the package was ~200 KB).
 FOMOD_IMAGES_DST = FOMOD_DST + "images/"
 IMAGE_MAGIC = {".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff"}
-IMAGE_MAX_BYTES = 300 * 1024         # one picture
-IMAGES_MAX_BYTES = 2 * 1024 * 1024   # all of them together
+IMAGE_MAX_BYTES = 300 * 1024         # one still picture
+# An animated PNG (an acTL chunk before the image data) gets its own cap: LuciDin wants the animated AI Use card in the installer
+# (5 Dec: "and I want this in the Installer"; the seal turning once in 10 s at 30 fps is 4.6 MB). Stills keep IMAGE_MAX_BYTES.
+ANIMATED_MAX_BYTES = 6 * 1024 * 1024
+IMAGES_MAX_BYTES = 8 * 1024 * 1024   # all of them together: the animated card plus the stills
 MOD_ROOT = "AbioticFactor/"          # the UE4SS-combo mod type deploys to the game's top folder: every FOMOD destination starts here
 GITHUB_URL = "https://github.com/SadBoxMan/abiotic-factor-portal-hub-mod"
 # The zip names (LuciDin, 26 Nov ~20:45), "V1" standing for version_tag(VERSION). P.H.A.T. = Portal Hub Assignment Tool (the mod),
@@ -298,6 +302,22 @@ def is_fomod_image(rel):
     rel = _rel(rel)
     name = rel[len(FOMOD_IMAGES_DST):]
     return rel.startswith(FOMOD_IMAGES_DST) and name != "" and "/" not in name and os.path.splitext(name)[1].lower() in IMAGE_MAGIC
+
+
+def is_animated_png(data):
+    """True if the PNG bytes carry an acTL chunk before their first IDAT (the APNG marker; a viewer without APNG shows frame one)."""
+    if not data.startswith(IMAGE_MAGIC[".png"]):
+        return False
+    i = 8
+    while i + 8 <= len(data):
+        length = int.from_bytes(data[i:i + 4], "big")
+        kind = data[i + 4:i + 8]
+        if kind == b"acTL":
+            return True
+        if kind in (b"IDAT", b"IEND"):
+            return False
+        i += 12 + length
+    return False
 
 
 def allowed_main_path(rel):
@@ -528,8 +548,11 @@ def fomod_problems(stage):
             total += len(data)
             if not data.startswith(IMAGE_MAGIC[os.path.splitext(rel)[1].lower()]):
                 p.append("installer picture is not what its name says (PNG / JPEG): " + rel)
-            if len(data) > IMAGE_MAX_BYTES:
-                p.append("installer picture too big (%d KB, at most %d): %s" % (len(data) // 1024, IMAGE_MAX_BYTES // 1024, rel))
+            animated = is_animated_png(data)
+            cap = ANIMATED_MAX_BYTES if animated else IMAGE_MAX_BYTES
+            if len(data) > cap:
+                p.append("installer picture too big (%d KB, at most %d for %s): %s" % (len(data) // 1024, cap // 1024,
+                                                                                    "an animated PNG" if animated else "a still", rel))
     if total > IMAGES_MAX_BYTES:
         p.append("installer pictures too big together (%d KB, at most %d)" % (total // 1024, IMAGES_MAX_BYTES // 1024))
     gated = set()      # the <file> elements allowed to write config.lua: in a conditional pattern needing wantpreset = yes and a preset
