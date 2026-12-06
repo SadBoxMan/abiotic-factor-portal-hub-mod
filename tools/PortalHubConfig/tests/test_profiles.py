@@ -21,7 +21,7 @@ REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
 PRESET_AUTHORS = ["J.C. Cordona, Chairman & CEO of Cordona Corporations",          # P1; P2-P4 LuciDin's names, 6 Dec (CRD-060)
                   "Cpt. Jules Barnes, Cordona Corp. Security Force",
                   "Dr. Lucille Dinsley, Human Testing Program Supervisor",
-                  "Lyle Traverson, Portal Exploration Team Specialist"]
+                  "Lyle Traverson, World Exploration Team Specialist"]
 EXAMPLE = os.path.join(REPO, "mod", "PortalHub", "Scripts", "config.example.lua")
 PRESETS = os.path.join(REPO, "tools", "PortalHubConfig", "presets")
 checks = fails = 0

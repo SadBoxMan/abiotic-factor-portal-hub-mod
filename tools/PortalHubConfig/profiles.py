@@ -38,7 +38,7 @@ QUICK = [
     ("pack2-story.lua", "P2 - Plot-Centric", (), "Cpt. Jules Barnes, Cordona Corp. Security Force"),
     # P3 uses the demo designs (demo-designs.lua, CRD-053)
     ("pack3-custom-portal-demo.lua", "P3 - Portal Designer Demo", (), "Dr. Lucille Dinsley, Human Testing Program Supervisor"),
-    ("pack4-custom-worlds.lua", "P4 - Custom World Demo", WORLD_PAKS, "Lyle Traverson, Portal Exploration Team Specialist"),
+    ("pack4-custom-worlds.lua", "P4 - Custom World Demo", WORLD_PAKS, "Lyle Traverson, World Exploration Team Specialist"),
 ]
 # The Quick Preset whose config.lua shows the author's demo designs in the tool's lists (CRD-060, LuciDin 6 Dec: only "When the profile
 # is installed via the Installer" or "selected via the Quick Presets options"); both copy the preset's bytes, so config.lua's header

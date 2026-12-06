@@ -1,6 +1,6 @@
 -- Portal Hub preset: P3 - Portal Designer Demo. Made by the author, LuciDin, in the Portal Hub config editor (29 November 2026).
 -- This preset is a showcase of the Portal Designer with not-so-carefully crafted custom demonstration designs for each available slot.
--- It is recommended that the Portal Hub Operator removes the "Demo Designs" after they become familiar with how the Designer works to cut down on the bloat that the Portal Designer can potentially cause.
+-- It is recommended that the Portal Hub Operator creates a few designs of their own to familiarize themself with the Portal Designer System.
 -- To use it: load it in the config tool's PROFILES tab (it offers to back up your config.lua first), or back up
 -- Mods\PortalHub\Scripts\config.lua, copy this file over it (keep the name config.lua) and restart the game.
 -- Released under CC0 like the rest of Portal Hub.
