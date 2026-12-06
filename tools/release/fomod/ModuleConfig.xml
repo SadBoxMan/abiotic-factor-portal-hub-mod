@@ -41,6 +41,7 @@ What LuciDin did himself:
 Please report any in-game bugs to the Mod Author through the use of the Mod Page comments/forum.
 
 The whole history of the work is public on GitHub.</description>
+                            <image path="fomod\images\ai-use.png"/>
                             <conditionFlags><flag name="ai_disclaimer">seen</flag></conditionFlags>
                             <typeDescriptor><type name="Required"/></typeDescriptor>
                         </plugin>
