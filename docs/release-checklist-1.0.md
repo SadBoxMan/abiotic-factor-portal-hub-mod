@@ -39,7 +39,7 @@ no `config.lua`, and the config tool (completely optional, but highly recommende
 | `P.H.C.T. - Portal Hub Config Tool V1.11.zip` | the exe folder only, `Binaries\Win64\ue4ss\PortalHubConfig\PortalHubConfig\`: the exe, the stills the tool can show, the scientist picture and the presets (LuciDin, 5 Dec: no `.bat`, no source copy, no unused stills, no C runtime) |
 | `P.H.A.T. Custom World Demo V1.zip` | `World[A-D]_P.pak/.ucas/.utoc` (four sets) in `Content\Paks\~mods\` |
 
-**The installer's pages (LuciDin's order, 28 Nov; final form 5-6 Dec, CRD-058):** Main Hub Mod (required); AI Use Disclaimer; UE4SS (asked; a warning page on "No,
+**The installer's pages (LuciDin's order, 28 Nov; final form 5-6 Dec, CRD-058):** Main Hub Mod (required); Scrolling Text (one choice, "We scrollin'?", LuciDin 6 Dec); AI Use Disclaimer; UE4SS (asked; a warning page on "No,
 or not sure"); Portal Hub Config Tool (have / will download / no; on no, a NOTICE page with one choice, "I know what I'm doing"; the Vortex Tools steps on yes, also installed
 as a text file); Install a preset? (LuciDin, 28 Nov: "No Preset, thanks. I want to start fresh" skips the next two pages;
 "Show me the options, I'd like to start with a preset" goes on, and the picked preset is written as `config.lua` over any existing one: "If they got this

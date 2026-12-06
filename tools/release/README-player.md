@@ -46,7 +46,7 @@ program as downloaded, see section 3). Two ways to install; pick one.
 
 1. Install `P.H.A.T. - Portal Hub Assignment Tool V1.02.zip` in Vortex like any mod (drag it onto the Mods page, or Mod Manager Download on
    Nexus). Vortex shows the **installer questionnaire**, page by page:
-   - **Main Hub Mod**: what is always installed, then the **AI Use Disclaimer** (section 12).
+   - **Main Hub Mod**: what is always installed, then **Scrolling Text** ("We scrollin'?") and the **AI Use Disclaimer** (section 12).
    - **UE4SS:** is it installed? On "No, or not sure", a page says where to get it (section 1). The installer cannot look for other
      mods' files in this game, so it asks; the config tool checks for real when it starts.
    - **Portal Hub Config Tool:** have it, will download it, or no. On "No", a NOTICE page says that you will then change the portals
