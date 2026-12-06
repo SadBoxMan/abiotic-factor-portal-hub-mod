@@ -3,7 +3,8 @@
 -- exit portal stands and the way it faces. A world's MHE is a portal back to the hub: to the hub portal leading to that world (exits = "manual"
 -- makes that portal lead to the MHE as well), or, with no hub portal to that world, to the Failsafe Exit.
 -- failsafe = { x, y, z, yaw } is where such a player arrives in the hub room (an invisible landing; z is the floor).
--- Switch a world's MHE off in config.lua (mhe = { [arrival pad id] = false }). Changes are used after NUMPAD 1 or a mods restart.
+-- Switch a world's MHE off in config.lua (mhe = { [arrival pad id] = false }).
+-- Changes are used after ph_reload in the game's console, or after you restart the game (or Restart All Mods).
 -- The spots shipped here were placed by the project's author in game (the lab's F2 saves a spot, INSERT records it here).
 
 return {

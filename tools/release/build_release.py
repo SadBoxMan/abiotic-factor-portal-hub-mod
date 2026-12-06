@@ -18,7 +18,7 @@ file); the Custom World Demo stays its own download (28 Nov: so players can exam
 gone (28 Nov: the presets are inside the package and the config tool). UE4SS is never bundled (its Nexus page, mods/35, is linked).
 Layout (LuciDin, 26 November, CRD-051): every zip's root holds Binaries\ and / or Content\, the level inside <game>\AbioticFactor\, so a
 manual install is one unzip into <game>\AbioticFactor\; no README, LICENSE or FILES.txt inside; never a mods.txt, mods.json or enabled.txt.
-Names (LuciDin, 26 Nov): zip_names(); "V1" is version_tag(VERSION), the config tool's "V1.11" version_tag(EDITOR_VERSION) (CRD-059).
+Names (LuciDin, 26 Nov): zip_names(); "V1" is version_tag(VERSION), the config tool's "V1.13" version_tag(EDITOR_VERSION) (CRD-059, CRD-060).
 Format: his hand-made main zip's (write_zip).
   (a) P.H.A.T. - Portal Hub Assignment Tool V1.zip, the package, with Vortex's installer questionnaire (FOMOD, CRD-053):
         fomod\info.xml, fomod\ModuleConfig.xml   from tools\release\fomod\, with @VERSION@, @VERSION_TAG@, @AI_COMMITS@ and
@@ -47,7 +47,7 @@ Format: his hand-made main zip's (write_zip).
         Content\Paks\~mods\PortalHubLooks_P.pak/.ucas/.utoc   the Portal Hub's own content pak set (all three, always together),
                                 from World Projects\Builds at HEAD.  No .exe.
         A manual install unzips it all into <game>\AbioticFactor\: the fomod folder and the override file are for mod managers only.
-  (b) P.H.C.T. - Portal Hub Config Tool V1.11.zip, one folder Binaries\Win64\ue4ss\PortalHubConfig\:
+  (b) P.H.C.T. - Portal Hub Config Tool V1.13.zip, one folder Binaries\Win64\ue4ss\PortalHubConfig\:
         PortalHubConfig\        the config editor (one-folder exe, unsigned), built here by PyInstaller from HEAD's sources, with the
                                 stills (previews\), the scientist picture (assets\) and the Quick Presets (presets\) bundled: the build
                                 checks all three are in. Built by tools\release\exe_build.py (CRD-059, the same build as
@@ -61,7 +61,7 @@ Never shipped: the lab, CordonaProbe, PortalLogger, PortalPoC, the test mods, th
 
 Checks before each zip is written (a failure stops the build):
     every staged path is on that download's allowlist; no file anywhere holds a name from External Mods (UE4SS excepted) or the private
-    folder; the only key binds in the shipped Lua are KNOWN_BINDS (no END, no DEV_KEYS = true); a preset that turns forced
+    folder; the shipped Lua binds no key at all (no RegisterKeyBind, no DEV_KEYS = true; CRD-061); a preset that turns forced
     completion on is named (a note, not a refusal: the author's choice); the staged Lua passes the syntax check; test_hub_client_mode.py and
     test_hub_reload.py pass on the staged main.lua; the FOMOD parses and holds together (fomod_problems); the editor's exe has every
     committed still, the scientist picture and the presets.
@@ -89,9 +89,10 @@ OUT = os.path.join(ROOT, "Release")                        # the work area: stag
 VERSION = "1.0.0"
 # The P.H.A.T.'s own version (LuciDin, 6 Dec: "Version number: 1.02", for the P.H.A.T. only, read as written: zip and installer title
 # "V1.02", Vortex's version "1.02", builds in Releases\1.02\). The Custom World Demo stays on VERSION (V1), the config tool on its exe's.
-PACKAGE_VERSION = "1.02"
+# The no-keys hotfix (CRD-061) ticks it to 1.03 (LuciDin, 6 Dec: "Internally, 1.03. Publicly, this will be 1.0").
+PACKAGE_VERSION = "1.03"
 # The config tool's own version (CRD-059; LuciDin, 5 Dec: the compliant exe is P.H.C.T. 1.1, its zip "P.H.C.T. ... V1.1", and the
-# trimmed one 1.11, "Label the trimmed version 1.11", while the
+# trimmed one 1.11, "Label the trimmed version 1.11"; the hotfix 1.13, CRD-060, 6 Dec), while the
 # P.H.A.T. and the Custom World Demo stay V1): taken from the exe's version info, so the zip name and the exe always agree.
 EDITOR_VERSION = "%d.%d.%d" % exe_build.PHCT_VERSION[:3]
 # The finished downloads and nothing else (LuciDin, 26 Nov), git-ignored like Release\: a build from HEAD goes to Releases\<PACKAGE_VERSION>\,
@@ -204,15 +205,9 @@ ALLOWED_TOKENS = {"ue4ss"}          # External Mods holds UE4SS too: a dependenc
 # Never in any zip: they would overwrite the player's own (LuciDin, 26 Nov: first test whether UE4SS switches a fresh mod on by itself).
 NEVER_SHIPPED = ("mods.txt", "mods.json", "enabled.txt")
 
-# Every key the shipped Lua may bind, with what the game itself binds there by default. Checked 10 November 2026 (v1.5.0.31876) by a
-# text search of the ActionMappings / AxisMappings / DebugExecBindings / ConsoleKeys lines in Content\Paks\pakchunk0-Windows.pak
-# (pak dated 3 November) and the in-game Settings > Input Bindings list (findings/two-player-test-plan.md, section 2).
-KNOWN_BINDS = {
-    "NUM_ONE": ("NUMPAD 1", "respawn the hub portals, read manual_exits.lua again",
-                "DebugCameraShake (a developer debug action, not in the Controls list)"),
-    "NUM_TWO": ("NUMPAD 2", "remove the hub portals",
-                "DebugDecreaseCameraShake (a developer debug action, not in the Controls list)"),
-}
+# No key ships (LuciDin, 6 Dec, CRD-061: "Dev Keys should NEVER be in the final release unless it's a strictly Dev Version!"). Every
+# RegisterKeyBind in main.lua sits in its DEV_KEYS block, which strip_dev_keys cuts; dev_key_problems refuses any bind left in shipped Lua.
+# (NUMPAD 1/2 shipped until then as KNOWN_BINDS; the game binds them to developer debug actions only, checked 10 November 2026.)
 TESTS_ON_PACKAGED = ["test_hub_client_mode.py", "test_hub_reload.py"]   # the two hub tests that take a main.lua path and need no dev key
 
 
@@ -260,16 +255,18 @@ def strip_dev_keys(b):
     return nl.join(lines)
 
 
+KEY_BIND_CALL = re.compile(r"\bRegisterKeyBind\w*\s*\(\s*([^,)]*)")     # RegisterKeyBind and any variant (RegisterKeyBindAsync...)
+
+
 def key_binds(text):
-    """Every Key.X a Lua file binds (RegisterKeyBind), in order."""
-    return re.findall(r"RegisterKeyBind\(\s*Key\.(\w+)", text)
+    """The key of every RegisterKeyBind call (any variant) in a Lua file, in order: Key.X as "X", anything else as written."""
+    return [re.sub(r"^Key\.", "", k.strip()) for k in KEY_BIND_CALL.findall(text)]
 
 
 def dev_key_problems(text):
     p = []
     for k in key_binds(text):
-        if k not in KNOWN_BINDS:
-            p.append("binds Key.%s, which is not a known release key" % k)
+        p.append("binds %s: a release build binds no key (CRD-061)" % (k or "a key"))
     if re.search(r"DEV_KEYS\s*=\s*true", text):
         p.append("DEV_KEYS = true")
     if "Key.END" in text:
@@ -755,10 +752,9 @@ def build_main(names, head):
 
     with open(lua[0], encoding="utf-8") as f:
         binds = key_binds(f.read())
-    print("key binds shipped (checked against the game's default bindings):")
-    for k in binds:
-        label, what, game = KNOWN_BINDS[k]
-        print("  %-9s %s | game default: %s" % (label, what, game))
+    if binds:                     # refused above already; a second guard so no key can ever reach the zip
+        refuse("package", ["the packaged main.lua binds %s" % ", ".join(binds)])
+    print("key binds shipped: none (CRD-061)")
     return write_package(root, stage, zip_names(VERSION, EDITOR_VERSION, PACKAGE_VERSION)["main"], "Portal Hub %s, the package (FOMOD)" % VERSION, names, head)
 
 

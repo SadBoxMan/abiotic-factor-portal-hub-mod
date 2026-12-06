@@ -34,8 +34,8 @@ def raises(fn):
 
 # --- strip_dev_keys on a small file, both line endings
 src = ("local DEV_KEYS = true       -- comment\n"
-       "RegisterKeyBind(Key.NUM_ONE, function() end)\n"
        "if DEV_KEYS then\n"
+       "    RegisterKeyBind(Key.NUM_ONE, function() end)\n"
        "    RegisterKeyBind(Key.END, function()\n"
        "        x()\n"
        "    end)\n"
@@ -44,8 +44,8 @@ src = ("local DEV_KEYS = true       -- comment\n"
 for nl in ("\n", "\r\n"):
     out = br.strip_dev_keys(src.replace("\n", nl).encode()).decode()
     check("local DEV_KEYS = false" in out and "DEV_KEYS = true" not in out, "DEV_KEYS switched off (%r)" % nl)
-    check("Key.END" not in out and "if DEV_KEYS then" not in out, "dev-key block removed (%r)" % nl)
-    check("log('done')" in out and "Key.NUM_ONE" in out, "the rest kept (%r)" % nl)
+    check("Key.END" not in out and "Key.NUM_ONE" not in out and "if DEV_KEYS then" not in out, "dev-key block removed (%r)" % nl)
+    check("log('done')" in out and br.key_binds(out) == [] and br.dev_key_problems(out) == [], "the rest kept, no key left (%r)" % nl)
     check(("\r\n" in out) == (nl == "\r\n") and ("\n" not in out.replace("\r\n", "") if nl == "\r\n" else True), "line endings kept (%r)" % nl)
 check(raises(lambda: br.strip_dev_keys(b"local DEV_KEYS = false\n")), "no 'DEV_KEYS = true': refused")
 check(raises(lambda: br.strip_dev_keys(b"local DEV_KEYS = true\nlocal DEV_KEYS = true\n")), "two of them: refused")
@@ -54,7 +54,16 @@ check(raises(lambda: br.strip_dev_keys(b"local DEV_KEYS = true\nif DEV_KEYS then
 
 # --- key binds and dev-key problems
 check(br.key_binds("RegisterKeyBind(Key.NUM_ONE, f)\nRegisterKeyBind( Key.END, g)") == ["NUM_ONE", "END"], "key_binds finds both")
-check(br.dev_key_problems("RegisterKeyBind(Key.NUM_ONE, f) RegisterKeyBind(Key.NUM_TWO, g)") == [], "NUMPAD 1/2 only: fine")
+check(br.key_binds("RegisterKeyBind(Key.F, {ModifierKey.CONTROL}, f) RegisterKeyBindAsync(Key.G, g) RegisterKeyBind (k, h)") == ["F", "G", "k"],
+      "key_binds: with modifiers, any RegisterKeyBind variant, a key held in a variable")
+# CRD-061 (LuciDin, 6 Dec: "Dev Keys should NEVER be in the final release unless it's a strictly Dev Version!"): no key at all
+check(len(br.dev_key_problems("RegisterKeyBind(Key.NUM_ONE, f) RegisterKeyBind(Key.NUM_TWO, g)")) == 2, "NUMPAD 1/2 bound: both refused")
+check(br.dev_key_problems("RegisterKeyBindAsync(Key.NUM_ONE, f)") != [] and br.dev_key_problems("RegisterKeyBind(k, f)") != [],
+      "a variant or a key in a variable: refused too")
+check(not hasattr(br, "KNOWN_BINDS"), "no list of allowed release keys any more")
+_out = br.strip_dev_keys(b"local DEV_KEYS = true\nRegisterKeyBind(Key.NUM_ONE, f)\nif DEV_KEYS then\n  RegisterKeyBind(Key.END, g)\nend\n").decode()
+check(br.key_binds(_out) == ["NUM_ONE"] and any("NUM_ONE" in p for p in br.dev_key_problems(_out)),
+      "a bind left outside the DEV_KEYS block survives the strip and is refused")
 check(any("END" in p for p in br.dev_key_problems("RegisterKeyBind(Key.END, f)")), "END bound: flagged")
 check(any("F5" in p for p in br.dev_key_problems("RegisterKeyBind(Key.F5, f)")), "unknown key: flagged")
 check(br.dev_key_problems("local DEV_KEYS = true") != [], "DEV_KEYS = true: flagged")
@@ -64,9 +73,11 @@ with open(os.path.join(br.ROOT, "mod", "PortalHub", "Scripts", "main.lua"), "rb"
     repo = f.read()
 pk = br.strip_dev_keys(repo).decode("utf-8")
 check(br.dev_key_problems(pk) == [], "packaged repo main.lua: no dev-key problem")
-check(br.key_binds(pk) == ["NUM_ONE", "NUM_TWO"], "packaged repo main.lua binds NUMPAD 1 and 2 only")
-check(set(br.key_binds(repo.decode("utf-8"))) - set(br.key_binds(pk)) == {"END", "PAUSE"},
-      "only the dev keys were removed (END: Player 2 pretend; PAUSE: the DLC guard test, CRD-033)")
+check(br.key_binds(pk) == [] and "RegisterKeyBind" not in pk, "packaged repo main.lua binds no key at all (CRD-061)")
+check('state.add_command("ph_reload"' in pk and 'state.add_command("ph_unload"' in pk and "RegisterConsoleCommandHandler" in pk,
+      "packaged repo main.lua keeps the console commands ph_reload / ph_unload (LuciDin, 6 Dec: the keyless way to respawn / remove)")
+check(set(br.key_binds(repo.decode("utf-8"))) == {"NUM_ONE", "NUM_TWO", "END", "PAUSE"},
+      "the repo (dev) main.lua keeps its dev keys: NUMPAD 1/2, END (Player 2 pretend), PAUSE (the DLC guard test, CRD-033)")
 _rl = repo.decode("utf-8").splitlines()
 _s = _rl.index("if DEV_KEYS then")
 _block = next(i for i in range(_s + 1, len(_rl)) if _rl[i] == "end") - _s + 1
@@ -302,14 +313,14 @@ check(br.EDITOR_VERSION == "%d.%d.%d" % br.exe_build.PHCT_VERSION[:3] == "1.13.0
 check(br.zip_names(br.VERSION, br.EDITOR_VERSION)["editor"] == "P.H.C.T. - Portal Hub Config Tool V1.13"
       and br.zip_names(br.VERSION, br.EDITOR_VERSION)["main"] == "P.H.A.T. - Portal Hub Assignment Tool V1",
       "zip_names without a package version still names the package V1")
-check(br.PACKAGE_VERSION == "1.02" and br.zip_names(br.VERSION, br.EDITOR_VERSION, br.PACKAGE_VERSION) ==
-      {"main": "P.H.A.T. - Portal Hub Assignment Tool V1.02", "editor": "P.H.C.T. - Portal Hub Config Tool V1.13",
+check(br.PACKAGE_VERSION == "1.03" and br.zip_names(br.VERSION, br.EDITOR_VERSION, br.PACKAGE_VERSION) ==
+      {"main": "P.H.A.T. - Portal Hub Assignment Tool V1.03", "editor": "P.H.C.T. - Portal Hub Config Tool V1.13",
        "worlds": "P.H.A.T. Custom World Demo V1"},
-      "this build: the P.H.A.T. V1.02 (LuciDin, 6 Dec), the config tool V1.13, the Custom World Demo V1")
+      "this build: the P.H.A.T. V1.03 (LuciDin, 6 Dec, CRD-061), the config tool V1.13, the Custom World Demo V1")
 check(br.package_tag("1.02") == "V1.02" and raises(lambda: br.package_tag("1.0.2")) and raises(lambda: br.package_tag("V1")),
       "package_tag keeps his version as written, major.minor only")
-check(os.path.basename(br.releases_dir(False)) == "1.02" and os.path.basename(br.releases_dir(True)) == "testing",
-      "a build from HEAD goes to Releases\\1.02, a test build to Releases\\testing")
+check(os.path.basename(br.releases_dir(False)) == "1.03" and os.path.basename(br.releases_dir(True)) == "testing",
+      "a build from HEAD goes to Releases\\1.03, a test build to Releases\\testing")
 bsrc0 = open(os.path.join(br.ROOT, "tools", "release", "build_release.py"), encoding="utf-8").read()
 check("zip_names(VERSION)" not in bsrc0 and bsrc0.count("zip_names(VERSION, EDITOR_VERSION, PACKAGE_VERSION)") == 4,
       "every build step names its zip with the config tool's own version passed in")
@@ -527,8 +538,8 @@ try:
         check(root.findtext("moduleName") == "P.H.A.T. - Portal Hub Assignment Tool " + br.package_tag(br.PACKAGE_VERSION), "the installer's title is the package's name and version")
         info = ET.parse(os.path.join(st, "fomod", "info.xml")).getroot()
         check(info.findtext("Version") == br.PACKAGE_VERSION and info.find("Version").get("MachineVersion") == br.PACKAGE_VERSION
-              and info.findtext("Website") == br.GITHUB_URL, "info.xml: the P.H.A.T.'s version (1.02) and the GitHub page")
-        check(root.findtext("moduleName") == "P.H.A.T. - Portal Hub Assignment Tool V1.02", "the installer's title carries V1.02")
+              and info.findtext("Website") == br.GITHUB_URL, "info.xml: the P.H.A.T.'s version (1.03) and the GitHub page")
+        check(root.findtext("moduleName") == "P.H.A.T. - Portal Hub Assignment Tool V1.03", "the installer's title carries V1.03")
 
         # each break the check must catch (the copy is restored after each)
         def broken(fn, change):
@@ -841,7 +852,7 @@ with tempfile.TemporaryDirectory() as d:
           "tk_prune: _tk_data/images goes (Tk's demo pictures), tk.tcl stays")
 
 # --- output folders (LuciDin, 26 Nov): the zips only, per version; test builds apart in testing; the work files stay in Release
-check(br.releases_dir(False) == os.path.join(br.ROOT, "Releases", br.PACKAGE_VERSION), "a build from HEAD goes to Releases/<PACKAGE_VERSION> (1.02)")
+check(br.releases_dir(False) == os.path.join(br.ROOT, "Releases", br.PACKAGE_VERSION), "a build from HEAD goes to Releases/<PACKAGE_VERSION> (1.03)")
 check(br.releases_dir(True) == os.path.join(br.ROOT, "Releases", "testing"), "a --worktree test build goes to Releases/testing")
 check(br.OUT == os.path.join(br.ROOT, "Release") and br.OUT != br.RELEASES_ROOT, "the work area stays in Release, apart from the zips")
 gi_lines = [l.strip() for l in gi.splitlines()]

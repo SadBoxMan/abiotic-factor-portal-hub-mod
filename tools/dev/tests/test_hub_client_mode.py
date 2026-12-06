@@ -4,7 +4,8 @@
 # parts: its own hum volume on every hub-room pad it sees (again when a host portal arrives, counting the portals really there), its own look
 # on a host portal that leads where its own portal in that slot does (once per pad), and the vignette claim / lighting on its own screen.
 # Also: the local player controller (IsLocalController) is the one tracked, on the host too; clientMode = false switches client mode off; no
-# controller yet means looking again before acting; NUMPAD 1 / 2 on a client.
+# controller yet means looking again before acting; NUMPAD 1 / 2 on a client (dev keys: a packaged main.lua binds no key at all, CRD-061,
+# and is checked for that instead).
 #   python test_hub_client_mode.py [path to a main.lua, default the repo's]
 import sys, os, math
 sys.path.insert(0, os.path.join(os.environ.get("TEMP", ""), "pylib"))   # lupa fallback (pip install --target %TEMP%\pylib lupa)
@@ -14,6 +15,7 @@ import lupa
 S = os.path.dirname(os.path.abspath(__file__))
 HUB = os.path.join(S, "..", "..", "..", "mod", "PortalHub", "Scripts")
 MAIN = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HUB, "main.lua")
+DEV = "local DEV_KEYS = true" in open(MAIN, encoding="utf-8").read()     # the repo's (dev) main.lua; the builder's packaged copy has no keys
 
 GAME = r'''
 local Slots = require("slots")
@@ -24,6 +26,10 @@ NOTIFY, HOOKS, KEYS = {}, {}, {}
 function NotifyOnNewObject(cls, fn) NOTIFY[cls] = NOTIFY[cls] or {}; table.insert(NOTIFY[cls], fn) end
 function RegisterHook(name, fn) local id = 201 + #HOOKS; HOOKS[#HOOKS + 1] = { name = name, fn = fn, id = id }; return id, id end
 function RegisterKeyBind(key, a, b) KEYS[key] = b or a end
+CMDS, SAID = {}, {}
+function RegisterConsoleCommandHandler(name, fn) CMDS[name] = fn end
+AR = { Log = function(self, s) SAID[#SAID + 1] = s end }
+function console(name) return CMDS[name](name, {}, AR) end
 function n_notify(cls) return NOTIFY[cls] and #NOTIFY[cls] or 0 end
 
 -- a teleporter as it stands on this machine (replicated = the host's, seen on a client: the engine will not destroy it here)
@@ -210,10 +216,21 @@ h.use("B", "hub_A4"); h.ex("B.moves = 0"); h.use("B", "train_end")
 check("host: a dynamic exit moves the hub entrant on to the hub portal", h.ev("B.moves") == 1)
 h.use("B", "hub_B1_manual")
 check("host: manualBuffs gives the true exit's buff", list(h.ev("B.buffs").values()) == ["Buff_Hygroscopic"], list(h.ev("B.buffs").values()))
-n = h.n(); h.ex("KEYS.NUM_TWO()")
-check("host: NUMPAD 2 removes the hub's pads", h.ev("find('hub_A3') == nil and find('hub_A4') == nil") and h.has("removed", n))
-h.ex("KEYS.NUM_ONE()"); h.pump()
-check("host: NUMPAD 1 spawns them again", h.ev("find('hub_A3') ~= nil and find('hub_A4') ~= nil"))
+if DEV:
+    n = h.n(); h.ex("KEYS.NUM_TWO()")
+    check("host: NUMPAD 2 removes the hub's pads", h.ev("find('hub_A3') == nil and find('hub_A4') == nil") and h.has("removed", n))
+    h.ex("KEYS.NUM_ONE()"); h.pump()
+    check("host: NUMPAD 1 spawns them again", h.ev("find('hub_A3') ~= nil and find('hub_A4') ~= nil"))
+else:
+    check("packaged main.lua: no key bound at all (CRD-061)", h.ev("next(KEYS) == nil"))
+# CRD-061 console commands (LuciDin, 6 Dec), in dev and packaged builds alike
+check("console commands ph_reload and ph_unload registered", h.ev("type(CMDS.ph_reload) == 'function' and type(CMDS.ph_unload) == 'function'"))
+n = h.n(); r = h.ev("console('ph_unload')")
+check("host: ph_unload removes the hub's pads, says so in the console, and is handled (true)",
+      r is True and h.ev("find('hub_A3') == nil and find('hub_A4') == nil") and h.has("removed", n) and h.ev("SAID[#SAID]").startswith("[PortalHub] removing"))
+n = h.n(); r = h.ev("console('ph_reload')"); h.pump()
+check("host: ph_reload spawns them again", r is True and h.ev("find('hub_A3') ~= nil and find('hub_A4') ~= nil")
+      and h.has("ph_reload: respawning the hub portals", n) and h.ev("SAID[#SAID]").startswith("[PortalHub] respawning"))
 check("host: no client-mode lines after load", not any(l.startswith("[PortalHub] client mode:") and "client mode: on" not in l for l in h.logs()),
       [l for l in h.logs() if "client mode" in l])
 
@@ -295,12 +312,23 @@ h.pump()
 check("... then all counted (8)", h.ev("room_hums()") == " ".join([dyn(8)] * 11), h.ev("room_hums()"))
 check("a host portal arrived in C-1: the world the client's config puts there is loaded then", h.has("the host has a portal in C-1, where your config puts extra_start")
       and h.ev("LOADER_SPAWNS") == 2)
-h.ex("KEYS.NUM_ONE()"); h.pump(); h.ex("KEYS.NUM_ONE()"); h.pump()
-check("NUMPAD 1 on a client: nothing spawned or destroyed", h.ev("SPAWNS") == 0 and h.ev("DESTROY_CALLS") == 0)
+if DEV:
+    h.ex("KEYS.NUM_ONE()"); h.pump(); h.ex("KEYS.NUM_ONE()"); h.pump()
+else:
+    h.pump(); h.pump()
+check("NUMPAD 1 on a client (packaged: no key, the same wait): nothing spawned or destroyed", h.ev("SPAWNS") == 0 and h.ev("DESTROY_CALLS") == 0)
 check("... and a pad's look and light are applied once only (brightness does not multiply again)",
       h.ev(a3 + ".PointLight.Intensity") == 2000 and h.ev("#" + a3 + ".ParticleLoop.assets") == 1)
-n = h.n(); h.ex("KEYS.NUM_TWO()")
-check("NUMPAD 2 on a client: nothing destroyed, and the log says why", h.ev("DESTROY_CALLS") == 0 and h.has("NUMPAD 2 does nothing here", n))
+if DEV:
+    n = h.n(); h.ex("KEYS.NUM_TWO()")
+    check("NUMPAD 2 on a client: nothing destroyed, and the log says why", h.ev("DESTROY_CALLS") == 0 and h.has("NUMPAD 2 does nothing here", n))
+else:
+    check("packaged main.lua on a client: no key bound either", h.ev("next(KEYS) == nil"))
+h.ev("console('ph_reload')"); h.pump()
+n = h.n(); h.ev("console('ph_unload')"); h.pump()
+check("ph_reload / ph_unload on a client: nothing spawned or destroyed; refused in the console and the log (host only)",
+      h.ev("SPAWNS") == 0 and h.ev("DESTROY_CALLS") == 0 and h.has("ph_unload: UNAUTHORIZED! You are not the licensed Portal Hub Operator for this session!", n)
+      and h.ev("SAID[#SAID]") == "[PortalHub] UNAUTHORIZED! You are not the licensed Portal Hub Operator for this session!")
 
 h.ex("C = player('C')")
 def use(who, pad): h.ex("use(%s, %r)" % (who, pad)); h.pump()
@@ -369,6 +397,44 @@ check("no teleporter watch", h.ev("n_notify(TELEPORTER)") == 0)
 h.ex("C = player('C'); hx = mkpad('hub_X9', 'cordonatest_start', 0, 0, 0, true)")
 h.ex("use(C, 'hub_X9')"); h.pump()
 check("route_return runs as before", h.ev("dest_of('cordonatest_start')") == "hub_X9")
+s0, d0 = h.ev("SPAWNS"), h.ev("DESTROY_CALLS")
+h.ev("console('ph_unload')"); h.pump(); h.ev("console('ph_reload')"); h.pump()
+check("clientMode = false does not open the console commands to a client: nothing spawned or destroyed, both refused",
+      h.ev("SPAWNS") == s0 and h.ev("DESTROY_CALLS") == d0 and h.has("ph_unload: UNAUTHORIZED!") and h.has("ph_reload: UNAUTHORIZED!"))
+
+print("=== console commands with no player yet (main menu): refused, nothing done")
+h = Hub(portals(TEST))
+s0, d0 = h.ev("SPAWNS"), h.ev("DESTROY_CALLS")
+h.ex("PC.IsValid = function() return false end; CONTROLLERS = {}"); h.ev("console('ph_unload')"); h.pump()
+check("no player controller: ph_unload refused (not the host as far as anyone knows), nothing destroyed",
+      h.ev("DESTROY_CALLS") == d0 and h.ev("SAID[#SAID]") == "[PortalHub] no player yet, so ph_unload does nothing: load a game first")
+
+print("=== console commands fail closed (DISP-10): a role that cannot be read is not the host")
+h = Hub(portals(TEST))
+check("host: the portals are there to start with", h.ev("find('hub_A3') ~= nil"))
+d0 = h.ev("DESTROY_CALLS")
+h.ex("PC.HasAuthority = nil; PC.GetLocalRole = nil"); n = h.n(); h.ev("console('ph_unload')"); h.pump()
+check("neither HasAuthority nor GetLocalRole readable when typed: refused, nothing destroyed (net_role alone would say host)",
+      h.ev("DESTROY_CALLS") == d0 and h.ev("find('hub_A3') ~= nil")
+      and h.ev("SAID[#SAID]") == "[PortalHub] ERR - Credentials could not be verified! Your request for Portal Hub Operator access has been denied!"
+      and h.has("ph_unload: ERR - Credentials could not be verified! Your request for Portal Hub Operator access has been denied!", n))
+h.ex("PC.HasAuthority = function() error('unreadable') end; PC.GetLocalRole = function() return 'x' end"); n = h.n()
+h.ev("console('ph_reload')"); h.pump()
+check("both reads throw or give no usable value when typed: refused too", h.has("ph_reload: ERR - Credentials could not be verified!", n))
+h = Hub(portals(TEST))
+d0 = h.ev("DESTROY_CALLS")
+h.ex("DEFER = {}; REAL_EIGT = ExecuteInGameThread; ExecuteInGameThread = function(f) DEFER[#DEFER + 1] = f end")
+n = h.n(); r = h.ev("console('ph_unload')")
+check("host when typed: the console says so and the work waits for the game thread", r is True and h.ev("#DEFER") == 1
+      and h.ev("SAID[#SAID]").startswith("[PortalHub] removing"))
+h.ex("ExecuteInGameThread = REAL_EIGT; PC.HasAuthority = nil; PC.GetLocalRole = function() error('unreadable') end; DEFER[1]()"); h.pump()
+check("unreadable by the time the game thread runs it: nothing destroyed, logged",
+      h.ev("DESTROY_CALLS") == d0 and h.ev("find('hub_A3') ~= nil") and h.has("ph_unload: not the host now (unknown); nothing done", n))
+h.ex("PC.GetLocalRole = function() return 3 end"); n = h.n(); h.ev("console('ph_unload')"); h.pump()
+check("no HasAuthority, GetLocalRole 3 (authority): host, the portals are removed", h.ev("find('hub_A3') == nil") and h.has("removed", n))
+h.ex("PC.GetLocalRole = function() return 2 end"); n = h.n(); h.ev("console('ph_reload')"); h.pump()
+check("no HasAuthority, GetLocalRole 2 (a client's own controller): refused", h.has("ph_reload: UNAUTHORIZED!", n)
+      and h.ev("find('hub_A3') == nil"))
 
 print("=== CRD-032: unloading takes the AttemptTeleport hook off, on a client as on the host; a failing UnregisterHook is only logged")
 for who, before in (("host", ""), ("client", "AUTH = false")):
@@ -386,8 +452,12 @@ except Exception as e:
     ok = False
 check("a throwing UnregisterHook does not escape the unload callback, and is logged",
       ok and h.has("unloading: the AttemptTeleport hook could not be unregistered: ", n), h.logs(n))
-h = Hub(portals(TEST), before="ModRef = nil")
-check("no ModRef (an older UE4SS): logged, the hub loads as before", h.has("unload callback not available") and h.has("loaded - NUMPAD 1"))
+h = Hub(portals(TEST), before="ModRef = nil; RegisterConsoleCommandHandler = nil")
+check("a UE4SS without console commands: logged, nothing breaks", h.has("console command ph_reload is not available in this UE4SS")
+      and h.has("console command ph_unload is not available"))
+check("no ModRef (an older UE4SS): logged, the hub loads as before", h.has("unload callback not available")
+      and h.has("loaded - console commands: ph_reload")
+      and h.has("; dev keys: NUMPAD 1" if DEV else "removes them") and (DEV or not h.has("NUMPAD")))
 
 errs = [l for hb in HUBS for l in hb.logs() if "failed" in l or "error" in l]
 check("no 'failed' or 'error' lines in any run's log", not errs, errs)

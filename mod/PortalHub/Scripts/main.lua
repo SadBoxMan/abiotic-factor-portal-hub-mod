@@ -3,7 +3,8 @@
 -- return trip back through the portal the player came in by, and lowers the hub's portal hum as portals are added.
 -- In someone else's game (no authority here) the hub stands down: the host's hub runs the portals, exits and worlds, and this one only sets
 -- the hum (see "client mode" further down).
---   NUMPAD 1 = respawn the configured portals now      NUMPAD 2 = remove all hub portals
+-- Console commands (the game's console): ph_reload = respawn the configured portals now      ph_unload = remove all hub portals
+-- A release build binds no key at all (LuciDin, 6 Dec, CRD-061); dev builds also have NUMPAD 1 / 2 for the same (the DEV_KEYS block).
 
 local UEHelpers = require("UEHelpers")
 local Slots = require("slots")
@@ -225,7 +226,7 @@ end
 local DEFAULT_EXIT_MODE = exit_mode(Config.exitMode) or "game"
 if DEFAULT_EXIT_MODE == "manual" then DEFAULT_EXIT_MODE = "game" end      -- the global choice is modes 1-3 only (reported in resolve_config)
 -- The MHEs (Manual Hub Exits, manual_exits.lua) are read again each time the hub portals are spawned, so one recorded with the lab's INSERT
--- is used after NUMPAD 1, without restarting the mods. The file itself is read (not require: UE4SS keeps a module it has loaded even after
+-- is used at the next spawn (ph_reload in the console, Restart All Mods, a dev build's NUMPAD 1), without restarting the game. The file itself is read (not require: UE4SS keeps a module it has loaded even after
 -- package.loaded is cleared, 9 November); require is only the fallback when the file cannot be opened. mheKey says whether it changed.
 local MHE_PATH = rawget(_G, "PORTALHUB_MHE_PATH") or "ue4ss/Mods/PortalHub/Scripts/manual_exits.lua"   -- relative to UE4SS's working folder
 local MANUAL_EXITS, mheKey = {}, nil
@@ -907,8 +908,8 @@ end
 -- look itself for Garden / Torii). After the MHEs spawn, face_start runs one shared check on the game thread (state.later) while any such
 -- MHE exists: every FACE_IDLE_MS it reads the player's place; with one within FACE_NEAR it steps every FACE_MS instead, turning each near
 -- one sideways towards the player, and drops back when the player walks away. No MHE that turns = no check at all. A host or solo player
--- only (a client spawns no MHEs). Generation-checked: a respawn (NUMPAD 1, a reload) starts a new check and the old one ends; removed pads
--- (NUMPAD 2) drop out and an empty list ends it. Calls: K2_GetActorLocation / Rotation, K2_SetRelativeRotation.
+-- only (a client spawns no MHEs). Generation-checked: a respawn (a dev build's NUMPAD 1, a reload) starts a new check and the old one ends; removed pads
+-- (a dev build's NUMPAD 2) drop out and an empty list ends it. Calls: K2_GetActorLocation / Rotation, K2_SetRelativeRotation.
 function Designs.face_add(actor, part, kind)
     local okL, l = pcall(function() return actor:K2_GetActorLocation() end)
     local okR, r = pcall(function() return actor:K2_GetActorRotation() end)
@@ -1434,7 +1435,7 @@ local function set_portals_active(id, on)
     end
 end
 
-local STALE_S = 10      -- a world check loop or the tracker that has not run for this long (os.clock seconds) was dropped; NUMPAD 1 restarts it
+local STALE_S = 10      -- a world check loop or the tracker that has not run for this long (os.clock seconds) was dropped; spawn_all (a dev build's NUMPAD 1) restarts it
 
 -- What the presence tracker (further down) knows about where the player is. inside, claim, lit, saved, lightAt and held all describe the
 -- map that was loaded when they were set; forget_old_map clears them.
@@ -2642,7 +2643,7 @@ local HUB_EXITS = {                                  -- arrival pad id -> its ex
 local TRUE_EXIT_BUFFS = {   -- arrival pad id -> the buff rows its true exit gives, for manualBuffs (also read from its listed exits when loaded)
     anteverse_a_start = { "Buff_Hygroscopic" },        -- Far Garden: anteverse_a_exit, 9 November (lab pad-use survey)
 }
-local DEV_KEYS = true       -- END pretends to be a second player, for testing the dynamic mode alone (switch off for release)
+local DEV_KEYS = true       -- the dev keys (NUMPAD 1/2, END, PAUSE); the release builder sets this false and cuts their block: no key ships
 local FIND_NEAR_M = 1000    -- a pad this close to a world's arrival pad counts as part of that world (the widest seen: Village Den, ~730 m;
                             -- the Cabin's arrival pad is ~1.7 km from the hub room and ~630 m from Torii's)
 local FIND_FAR_M = 1500     -- and a teleport that takes the player this far from the pad counts as leaving the world
@@ -3161,7 +3162,7 @@ spawn_all = function()
     local mheChanged, mheCount = load_manual_exits()
     Designs.said = {}
     Designs.face_reset()                                     -- CRD-048: the MHEs are spawned again below
-    local designsChanged, designCount = Designs.load()       -- CRD-044: designs saved in the editor apply after NUMPAD 1
+    local designsChanged, designCount = Designs.load()       -- CRD-044: editor designs apply at the next spawn (ph_reload)
     local before = DLC.checked and (tostring(DLC.owned["Stone Garden"]) .. tostring(DLC.owned.Torii)) or nil
     DLC.check_owned("the portals spawn")          -- CRD-033: DLC destinations are allowed only where this session owns the DLC
     local dlcChanged = before ~= (tostring(DLC.owned["Stone Garden"]) .. tostring(DLC.owned.Torii))
@@ -3195,7 +3196,7 @@ schedule_spawn = function(delay_ms)
     local before = state.spawns or 0
     state.later(delay_ms, function()
         state.pending = false
-        -- the hub portals were spawned while this one waited (the tracker, CRD-028, or NUMPAD 1): spawning again would only replace them
+        -- the hub portals were spawned while this one waited (the tracker, CRD-028, or a dev build's NUMPAD 1): spawning again would only replace them
         if (state.spawns or 0) ~= before then log("the hub portals were spawned in the meantime; not spawning them again") return end
         spawn_all()
     end)
@@ -3223,22 +3224,67 @@ ExecuteInGameThread(function()
         log("the portal room is already loaded; spawning the hub portals")
         schedule_spawn(500)
     else
-        log("the portal room is not loaded yet; the hub portals will spawn when you get near it (or press NUMPAD 1 in the room)")
+        log("the portal room is not loaded yet; the hub portals will spawn when you get near it (or type ph_reload in the game's console)")
     end
 end)
 
 -- ModRef.OnUnload (UE4SS 3.x) is called just before Restart All Mods closes this Lua state; older builds without it ignore the field.
 if not pcall(function() ModRef.OnUnload = state.unregister_hook end) then log("unload callback not available in this UE4SS; the hook stays until the game restarts") end
 
-RegisterKeyBind(Key.NUM_ONE, function() log("NUMPAD 1 pressed"); ExecuteInGameThread(spawn_all) end)
-RegisterKeyBind(Key.NUM_TWO, function()
-    ExecuteInGameThread(function()
-        if is_client() then log("client mode: NUMPAD 2 does nothing here; the portals are the host's") return end
-        log("removed " .. destroy_hub_pads() .. " pad(s)")
-        apply_hum(0)
+-- Respawn / remove the hub portals: the console commands ph_reload / ph_unload (shipped) and the dev keys NUMPAD 1 / 2 (dev builds only).
+-- Fields of state, not locals: the main chunk is at Lua's limit of 200 locals.
+function state.hub_reload(by) log(by .. ": respawning the hub portals"); spawn_all() end
+function state.hub_unload(by)
+    if is_client() then log("client mode: " .. by .. " does nothing here; the portals are the host's") return end
+    log("removed " .. destroy_hub_pads() .. " pad(s)")
+    apply_hum(0)
+end
+
+-- Console commands (LuciDin, 6 Dec, CRD-061), typed in the game's console (UE4SS's stock console enabler opens it): ph_reload respawns the
+-- configured portals, reading manual_exits.lua and designs.lua again; ph_unload removes the hub portals until ph_reload or the next load
+-- (host only). The work runs on the game thread; the console gets one line back. Registered in a pcall: a UE4SS without console commands,
+-- or a failing registration, is only logged and the hub runs on.
+-- Host only, always (LuciDin, 6 Dec: "making sure these are host only is paramount"): the commands act only where this machine's own
+-- controller has authority (a solo game counts), read from the controller itself, so clientMode = false does not open them to a client;
+-- no player yet counts as not the host. Checked when typed (for the console's answer) and again on the game thread before acting.
+-- Fails closed (DISP-10): net_role() counts an unreadable controller as the host for the rest of the hub; the commands do not. Host only
+-- when HasAuthority() reads true, or (without it) GetLocalRole() reads ROLE_AUTHORITY; "client" when either reads otherwise; "unknown"
+-- when neither can be read; nil with no player controller.
+function state.strict_role()
+    local okP, _, pc = pcall(local_pawn)
+    if not (okP and pc) then return nil end
+    local ok, a = pcall(function() return pc:HasAuthority() end)
+    if ok and type(a) == "boolean" then return a and "host" or "client" end
+    local okR, r = pcall(function() return pc:GetLocalRole() end)
+    if okR and type(r) == "number" then return (r == ROLE_AUTHORITY) and "host" or "client" end
+    return "unknown"
+end
+function state.add_command(name, fn, said)        -- a function, so its locals stay out of the main chunk's
+    local ok, err = pcall(RegisterConsoleCommandHandler, name, function(_, _, ar)
+        local role = state.strict_role()
+        local reply = role == "host" and said           -- the two refusals in LuciDin's words (6 Dec)
+            or role == "client" and "UNAUTHORIZED! You are not the licensed Portal Hub Operator for this session!"
+            or role == "unknown" and "ERR - Credentials could not be verified! Your request for Portal Hub Operator access has been denied!"
+            or ("no player yet, so " .. name .. " does nothing: load a game first")
+        if ar then pcall(function() ar:Log("[PortalHub] " .. reply) end) end
+        if role ~= "host" then log(name .. ": " .. reply) return true end
+        ExecuteInGameThread(function()
+            local now = state.strict_role()
+            if now ~= "host" then log(name .. ": not the host now (" .. tostring(now or "no player") .. "); nothing done") return end
+            fn(name)
+        end)
+        return true
     end)
-end)
+    if not ok then log("console command " .. name .. " is not available in this UE4SS: " .. tostring(err)) end
+end
+state.add_command("ph_reload", state.hub_reload, "respawning the hub portals (manual_exits.lua and designs.lua read again)")
+state.add_command("ph_unload", state.hub_unload, "removing the hub portals (in someone else's game this does nothing: they are the host's)")
+
+-- Every key bind lives in this block: the release builder cuts it whole and refuses a packaged hub with any key bind left (CRD-061:
+-- dev keys never ship). Players use the console commands above, or restart the game.
 if DEV_KEYS then
+    RegisterKeyBind(Key.NUM_ONE, function() ExecuteInGameThread(function() state.hub_reload("NUMPAD 1") end) end)
+    RegisterKeyBind(Key.NUM_TWO, function() ExecuteInGameThread(function() state.hub_unload("NUMPAD 2") end) end)
     RegisterKeyBind(Key.END, function()
         ExecuteInGameThread(function()
             hubExit.spoof = (not hubExit.spoof) and "Player 2 (pretend)" or nil
@@ -3322,4 +3368,5 @@ if DEV_KEYS then
         end)
     end)
 end
-log("loaded - NUMPAD 1 respawn portals, NUMPAD 2 remove them" .. (DEV_KEYS and ", END pretend to be Player 2 (Hub Exits test), PAUSE DLC guard test" or ""))
+log("loaded - console commands: ph_reload respawns the portals, ph_unload removes them" .. (DEV_KEYS and "; dev keys: NUMPAD 1 / 2 the "
+    .. "same, END pretend to be Player 2 (Hub Exits test), PAUSE DLC guard test" or ""))
