@@ -1,8 +1,9 @@
 """The author's demo designs in the config tool (CRD-053): Mods\\PortalHub\\Presets\\demo-designs.lua, the file the hub reads beside the
 player's designs.lua. The tool lists them in every look list (after the player's own) and in the Designer under DEMO DESIGNS, read only
-(DUPE makes an own copy; no edit, rename or delete), never flags them as missing (slot look, PROFILES preview of P3), lets a design of the
-player's own with the same name hide the demo one (as the hub does), and never writes demo-designs.lua. The Designer's DEMO DESIGNS
-switch hides them from the lists (a tool setting; LuciDin, 1 Dec). The real editor, window hidden.
+(DUPLICATE makes an own copy; no edit, rename or delete), never flags them as missing (slot look, PROFILES preview of P3), lets a design
+of the player's own with the same name hide the demo one (as the hub does), and never writes demo-designs.lua. Since CRD-060 (LuciDin,
+6 Dec) the lists show them only for a config.lua made from P3 (the installer's copy or a Quick Preset load), else only those a portal
+uses; the manual DEMO DESIGNS switch (1 Dec) is gone. The real editor, window hidden.
 Run:  python tools\\PortalHubConfig\\tests\\test_demo_designs.py
 """
 import os
@@ -59,8 +60,7 @@ MALL_BLOCK = open(DEMO_SRC, encoding="utf-8").read().split('["DEMO: Mall Door"] 
 check('scene = "TC_Portal_Warehouse",' in MALL_BLOCK,
       "DEMO: Mall Door names its Mall scene, so it keeps the Mall now new designs start on Facility offices (CRD-055, LuciDin 1 Dec)")
 answers = []
-HIDE_DIR = tempfile.mkdtemp(prefix="crd053-hide-")
-gui.DEMO_HIDDEN_FILE = os.path.join(HIDE_DIR, "PortalHubConfig", "demo-designs-hidden.txt")     # never the player's own setting
+P1 = os.path.join(PRESETS, "pack1-demo.lua")
 gui.ask = lambda *a, **k: answers.pop(0)
 gui.ask_text = lambda parent, title, msg, initial, chk: None
 
@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory() as d:
     check(app.pr_warn.cget("text") == "", "the PROFILES preview of P3 flags no design as missing")
     cells = {s: labs[2].cget("text") for s, (_, labs) in app.pr_cells.items()}
     check("DEMO: Rift" in cells["C-2"], "the preview shows the demo design's name")
-    # the Designer: DEMO DESIGNS, read only, DUPE only
+    # the Designer: DEMO DESIGNS, read only, DUPLICATE only
     app.show_tab("designer")
     app.d_pick("DEMO: Geo Door")
     root.update()
@@ -100,9 +100,10 @@ with tempfile.TemporaryDirectory() as d:
     check(d is not None and d.demo and d.name == "DEMO: Geo Door", "a demo design can be picked in the Designer")
     rows = [w.cget("text") for w in app.d_list.inner.winfo_children() if isinstance(w, tk.Label)]
     check("DEMO DESIGNS" in rows, "the Designer list has a DEMO DESIGNS heading")
-    check(app.d_dup_btn.enabled and not app.d_ren_btn.enabled and not app.d_del_btn.enabled, "a demo design: DUPE on, RENAME and DELETE off")
+    check(app.d_dup_btn.enabled and not app.d_ren_btn.enabled and not app.d_del_btn.enabled, "a demo design: DUPLICATE on, RENAME and DELETE off")
+    check(app.d_dup_btn.cget("text") == "DUPLICATE", "the button reads DUPLICATE (DUPE until 1.11; LuciDin, 6 Dec)")
     check(not app.d_ring.enabled, "a demo design's settings are greyed out")
-    check("Demo design" in app.d_info_tip.text and "DUPE" in app.d_info_tip.text, "its note says it comes with Portal Hub and how to copy it")
+    check("Demo design" in app.d_info_tip.text and "DUPLICATE makes" in app.d_info_tip.text, "its note says it comes with Portal Hub and how to copy it")
     tint = d.tint_hex
     app.d_pick_tint("#2EE65C")
     app.d_height_set(200)
@@ -114,7 +115,7 @@ with tempfile.TemporaryDirectory() as d:
     app.d_duplicate()
     mine = app.design()
     check(mine is not None and not mine.demo and mine.name == "DEMO: Geo Door copy" and app.designs.get(mine.name) is mine,
-          "DUPE makes an own copy in designs.lua")
+          "DUPLICATE makes an own copy in designs.lua")
     check(mine.ring == "Door_Con" and mine.tint_hex == d.tint_hex, "the copy has the demo design's settings")
     check(app.d_ren_btn.enabled and app.d_ring.enabled, "the copy can be edited")
     # save: only designs.lua (with the copy); the demo file is untouched
@@ -147,50 +148,63 @@ with tempfile.TemporaryDirectory() as d:
     check("Demo Designs" not in labels, "no demo file: no Demo Designs heading")
     root.destroy()
 
-# 4. the DEMO DESIGNS switch (LuciDin, 1 Dec: "Tool can hide them"): a tool setting; the hub still draws them
+# 4. only with P3 (CRD-060, LuciDin 6 Dec: "When the profile is installed via the Installer" / "selected via the "Quick Presets" options")
+p3_text = open(P3, encoding="utf-8").read()
+p1_text = open(P1, encoding="utf-8").read()
+check(pf.from_preset(p3_text) and not pf.from_preset(p1_text), "from_preset: P3's header yes, P1's no")
+check(pf.from_preset(chr(0xFEFF) + p3_text), "from_preset: a BOM doesn't hide P3's header")
+check(pf.from_preset(pf.set_byline(p3_text, "Alex", "Summer Intern")), "from_preset: a profile saved from P3 (byline lines on top) still counts")
+check(not pf.from_preset("return {" + chr(10) + "-- Portal Hub preset: P3 - Portal Designer Demo." + chr(10) + "}" + chr(10)), "from_preset: only the header counts, not a line inside")
+check(not pf.from_preset(p3_text.replace("preset: P3 -", "preset: P33 -")), "from_preset: P3 exactly")
 with tempfile.TemporaryDirectory() as d:
-    cl = game(d, config=P3)
-    demo_path = os.path.join(os.path.dirname(os.path.dirname(cl)), "Presets", "demo-designs.lua")
-    demo_bytes = rb(demo_path)
+    cl = game(d, config=P1)
     cfg_bytes = rb(cl)
     root = tk.Tk()
     root.withdraw()
     app = gui.App(root, cl)
+    check(not app.demo_p3 and len(app.demo) == 9, "P1 as config.lua: not P3, the demo designs are still read (a portal may name one)")
+    check(app.listed_demo() == [], "P1, no portal uses one: no demo design is listed")
+    app.select("A-3")
+    labels = [it[0] for it in app.look_items()]
+    check("Demo Designs" not in labels and not any(n in labels for n in DEMO_NAMES), "P1: the look list has no demo designs")
     app.show_tab("designer")
     root.update()
-    check(app.d_demo_btn.enabled and app.d_demo_btn.cget("text") == "DEMO DESIGNS: SHOWN", "the switch is on the Designer, demo designs shown")
-    app.d_pick("DEMO: Rift")
-    app.d_toggle_demo()
+    rows = [w.cget("text") for w in app.d_list.inner.winfo_children() if isinstance(w, tk.Label)]
+    check("DEMO DESIGNS" not in rows, "P1: the Designer lists no demo designs")
+    check(not hasattr(app, "d_demo_btn") and not hasattr(gui, "DEMO_HIDDEN_FILE"), "the manual DEMO DESIGNS switch is gone")
+    # a portal that uses one keeps it listed (never hide a look a slot has), only that one
+    p = app.portal("A-3")
+    p.design = "DEMO: Rift"
+    app.refresh_designer()
     root.update()
     rows = [w.cget("text") for w in app.d_list.inner.winfo_children() if isinstance(w, tk.Label)]
-    check(app.demo_hidden and app.d_demo_btn.cget("text") == "DEMO DESIGNS: HIDDEN", "the switch hides them")
-    check("DEMO DESIGNS" not in rows and app.design_sel not in app.demo, "hidden: not in the Designer list, and a demo design is no longer selected")
-    check(os.path.isfile(gui.DEMO_HIDDEN_FILE), "hidden is remembered (a file in the tool's settings folder)")
-    app.select("A-4")                                   # P3's A-4 uses DEMO: Geo Arch
+    check(app.listed_demo() == ["DEMO: Rift"] and "DEMO DESIGNS" in rows, "a portal uses DEMO: Rift: that one is listed in the Designer")
+    app.select("B-1")
     labels = [it[0] for it in app.look_items()]
-    check("DEMO: Geo Arch" in labels and "DEMO: Rift" not in labels, "hidden: a look list keeps only the demo design its slot uses")
-    check(app.look_label("DEMO: Geo Arch").endswith("(demo design)") and app.is_saved_design("DEMO: Geo Arch"),
-          "hidden: a portal that uses one is not flagged (the hub still draws it)")
-    check(rb(cl) == cfg_bytes and rb(demo_path) == demo_bytes and not app.is_dirty(), "hiding changes no file but the tool's own setting")
+    check("DEMO: Rift" in labels and "DEMO: Geo Arch" not in labels, "another slot's look list offers the used one only")
+    check(app.look_label("DEMO: Rift").endswith("(demo design)"), "and it is not flagged missing")
+    p.design = ""
+    app.refresh_designer()
+    check(app.listed_demo() == [], "no portal uses it any more: gone from the lists")
+    # LOAD PROFILE of P3 (the Quick Presets option): the demo designs appear; P1 again: they go
+    app.show_tab("profiles")
+    quick = {x.title[:2]: x for x in pf.quick_presets()}
+    answers[:] = [1]
+    app.pick_profile(quick["P3"].path)
+    app.load_selected_profile()
+    root.update()
+    check(rb(cl) == rb(P3) and app.demo_p3 and sorted(app.listed_demo()) == sorted(DEMO_NAMES), "P3 loaded from Quick Presets: all nine listed")
+    app.show_tab("designer")
+    root.update()
+    rows = [w.cget("text") for w in app.d_list.inner.winfo_children() if isinstance(w, tk.Label)]
+    check("DEMO DESIGNS" in rows, "P3 loaded: the Designer lists them")
+    answers[:] = [1]
+    app.show_tab("profiles")
+    app.pick_profile(quick["P1"].path)
+    app.load_selected_profile()
+    root.update()
+    check(rb(cl) == cfg_bytes and not app.demo_p3 and app.listed_demo() == [], "P1 loaded again: no demo designs listed")
     root.destroy()
-    root = tk.Tk()
-    root.withdraw()
-    app = gui.App(root, cl)
-    check(app.demo_hidden, "the next start remembers hidden")
-    app.d_toggle_demo()
-    check(not app.demo_hidden and not os.path.exists(gui.DEMO_HIDDEN_FILE) and "DEMO: Rift" in [it[0] for it in app.look_items()],
-          "shown again: the setting file is gone and the lists have them")
-    root.destroy()
-with tempfile.TemporaryDirectory() as d:
-    cl = game(d, demo=False, config=P3)
-    root = tk.Tk()
-    root.withdraw()
-    app = gui.App(root, cl)
-    app.d_toggle_demo()
-    check(not app.d_demo_btn.enabled and not app.demo_hidden and not os.path.exists(gui.DEMO_HIDDEN_FILE),
-          "no demo designs: the switch is greyed out and does nothing")
-    root.destroy()
-shutil.rmtree(HIDE_DIR, ignore_errors=True)
 
 print(f"{checks} checks, {checks - fails} passed, {fails} failed")
 sys.exit(1 if fails else 0)

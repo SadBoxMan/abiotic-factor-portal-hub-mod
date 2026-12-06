@@ -297,15 +297,15 @@ check(br.zip_names("1.1.0")["main"] == "P.H.A.T. - Portal Hub Assignment Tool V1
 zn11 = br.zip_names("1.0.0", "1.1.0")
 check(zn11 == {"main": "P.H.A.T. - Portal Hub Assignment Tool V1", "editor": "P.H.C.T. - Portal Hub Config Tool V1.1",
                "worlds": "P.H.A.T. Custom World Demo V1"}, "the config tool's own version names only its zip")
-check(br.EDITOR_VERSION == "%d.%d.%d" % br.exe_build.PHCT_VERSION[:3] == "1.11.0" and br.exe_build.PHCT_VERSION[3] == 0,
-      "EDITOR_VERSION is the exe's version info (1.11.0.0; LuciDin, 5 Dec: 'Label the trimmed version 1.11')")
-check(br.zip_names(br.VERSION, br.EDITOR_VERSION)["editor"] == "P.H.C.T. - Portal Hub Config Tool V1.11"
+check(br.EDITOR_VERSION == "%d.%d.%d" % br.exe_build.PHCT_VERSION[:3] == "1.13.0" and br.exe_build.PHCT_VERSION[3] == 0,
+      "EDITOR_VERSION is the exe's version info (1.13.0.0; LuciDin, 6 Dec: '1.13')")
+check(br.zip_names(br.VERSION, br.EDITOR_VERSION)["editor"] == "P.H.C.T. - Portal Hub Config Tool V1.13"
       and br.zip_names(br.VERSION, br.EDITOR_VERSION)["main"] == "P.H.A.T. - Portal Hub Assignment Tool V1",
       "zip_names without a package version still names the package V1")
 check(br.PACKAGE_VERSION == "1.02" and br.zip_names(br.VERSION, br.EDITOR_VERSION, br.PACKAGE_VERSION) ==
-      {"main": "P.H.A.T. - Portal Hub Assignment Tool V1.02", "editor": "P.H.C.T. - Portal Hub Config Tool V1.11",
+      {"main": "P.H.A.T. - Portal Hub Assignment Tool V1.02", "editor": "P.H.C.T. - Portal Hub Config Tool V1.13",
        "worlds": "P.H.A.T. Custom World Demo V1"},
-      "this build: the P.H.A.T. V1.02 (LuciDin, 6 Dec), the config tool V1.11, the Custom World Demo V1")
+      "this build: the P.H.A.T. V1.02 (LuciDin, 6 Dec), the config tool V1.13, the Custom World Demo V1")
 check(br.package_tag("1.02") == "V1.02" and raises(lambda: br.package_tag("1.0.2")) and raises(lambda: br.package_tag("V1")),
       "package_tag keeps his version as written, major.minor only")
 check(os.path.basename(br.releases_dir(False)) == "1.02" and os.path.basename(br.releases_dir(True)) == "testing",
@@ -744,15 +744,15 @@ with tempfile.TemporaryDirectory() as d:
     sizes = sorted((ico[6 + 16 * k] or 256) for k in range(n_ico)) if ico[:4] == b"\x00\x00\x01\x00" else []
     check(sizes == [16, 24, 32, 48, 64, 128, 256], "the committed icon (LuciDin's art, CC0) is an .ico with every size from 16 to 256: %s" % sizes)
     vtext = open(cmd[cmd.index("--version-file") + 1], encoding="utf-8").read()
-    check("filevers=(1, 11, 0, 0)" in vtext and "'ProductVersion', 'Ver 1.11'" in vtext and "'FileVersion', '1.11.0.0'" in vtext,
-          "exe_build: version info reads 1.11.0.0 / Ver 1.11 (LuciDin, 5 Dec)")
+    check("filevers=(1, 13, 0, 0)" in vtext and "'ProductVersion', 'Ver 1.13'" in vtext and "'FileVersion', '1.13.0.0'" in vtext,
+          "exe_build: version info reads 1.13.0.0 / Ver 1.13 (LuciDin, 6 Dec)")
     check(all(repr(v) in vtext for v in ("Abiotic Factor P.H.C.T.", "Portal Hub Config Tool", "Cordona Corporations", "CC0 1.0 Universal",
                                          "Companion tool for the Portal Hub Assignment Tool Mod for Abiotic Factor.", "PortalHubConfig.exe"))
           and "[1033, 1200]" in vtext, "exe_build: version info in LuciDin's wording, US English")
     try:
         from PyInstaller.utils.win32 import versioninfo
         vi = eval(vtext, vars(versioninfo))                     # how PyInstaller reads --version-file
-        check(vi.ffi.fileVersionMS == (1 << 16) | 11, "exe_build: PyInstaller reads the version file (1.11)")
+        check(vi.ffi.fileVersionMS == (1 << 16) | 13, "exe_build: PyInstaller reads the version file (1.13)")
     except ImportError:
         print("  (PyInstaller not installed: version file not parsed)")
 

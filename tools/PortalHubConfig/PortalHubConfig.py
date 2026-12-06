@@ -49,9 +49,9 @@ STILL_MIN_W, STILL_MIN_H = 300, 300     # the Designer's preview box at least th
 SCALE_W, SCALE_H = 200, 300             # the scale preview: a tall narrow column
 SETTINGS_FILE = os.path.join(os.environ.get("APPDATA", ""), "PortalHubConfig", "config-path.txt")
 GAME_FILE = os.path.join(os.environ.get("APPDATA", ""), "PortalHubConfig", "game-path.txt")
-# The Designer's DEMO DESIGNS switch (LuciDin, 1 Dec: "Tool can hide them"): this file there = the demo designs are hidden from the tool's
-# lists (the hub still draws any portal that uses one). A tool setting only: config.lua, designs.lua and demo-designs.lua are not touched.
-DEMO_HIDDEN_FILE = os.path.join(os.environ.get("APPDATA", ""), "PortalHubConfig", "demo-designs-hidden.txt")
+# The author's demo designs are listed only for a config.lua made from P3, or where a portal uses one (CRD-060, LuciDin 6 Dec); the
+# Designer's manual DEMO DESIGNS switch (1 Dec) is gone ("Remove it. There is already a "Dupe" button").
+PROFILE_TRASH = None    # what deletes a profile's file: None = the Windows Recycle Bin (profiles.recycle); the tests set their own
 PAD_ID_RX = re.compile(r"^[A-Za-z0-9_\-]+$")
 
 MONO = "Consolas"
@@ -761,11 +761,13 @@ def ask_profile(parent, title, text, check):
     d = Dialog(parent, title)
     tk.Label(d.body, text=text, bg=T["chassis"], fg=T["fg"], font=font(10), justify="left", wraplength=px(440)).pack(anchor="w")
     var, who = tk.StringVar(), tk.StringVar()
-    box = Field(d.body, var, width=40)
-    box.pack(fill="x", pady=(px(8), 0))
 
-    def label(host, words):
-        tk.Label(host, text=words, bg=T["chassis"], fg=T["fg"], font=font(9, True), anchor="w").pack(fill="x", pady=(px(8), px(2)))
+    def label(host, words, top=8):
+        tk.Label(host, text=words, bg=T["chassis"], fg=T["fg"], font=font(9, True), anchor="w").pack(fill="x", pady=(px(top), px(2)))
+
+    label(d.body, "Profile Name", top=20)                # under the info text, a few lines down (LuciDin, 6 Dec)
+    box = Field(d.body, var, width=40)
+    box.pack(fill="x")
 
     label(d.body, "Personnel Name (optional)")
     who_box = Field(d.body, who, width=40)
@@ -1201,7 +1203,7 @@ class App:
         # designs.lua; a design of the player's own with the same name wins (and hides the demo one), as in the hub
         demo, self.demo_problem = read_demo_designs(demo_designs_path(self.path))
         self.demo = {d.name: d for d in demo if self.designs.get(d.name) is None}
-        self.demo_hidden = os.path.isfile(DEMO_HIDDEN_FILE)
+        self.demo_p3 = pf.from_preset(self.cfg.text)        # config.lua made from P3 (installer or Quick Preset): all demo designs listed
         names = self.designs.names() + self.listed_demo()
         if self.design_sel not in names:
             self.design_sel = names[0] if names else None
@@ -1373,14 +1375,11 @@ class App:
         grid = tk.Frame(left, bg=T["chassis"])
         grid.pack(fill="x", pady=(px(8), 0))
         self.d_new_btn = Btn(grid, "NEW", self.d_new, primary=True)
-        self.d_dup_btn = Btn(grid, "DUPE", self.d_duplicate)
+        self.d_dup_btn = Btn(grid, "DUPLICATE", self.d_duplicate)      # "DUPE" until 1.11 (LuciDin, 6 Dec)
         self.d_ren_btn = Btn(grid, "RENAME", self.d_rename)
         self.d_del_btn = Btn(grid, "DELETE", self.d_delete)
         for i, b in enumerate((self.d_new_btn, self.d_dup_btn, self.d_ren_btn, self.d_del_btn)):
             b.grid(row=i // 2, column=i % 2, sticky="ew", padx=(0 if i % 2 == 0 else px(6), 0), pady=(0 if i < 2 else px(6), 0))
-        self.d_demo_btn = Btn(grid, "DEMO DESIGNS: SHOWN", self.d_toggle_demo, small=True)      # LuciDin, 1 Dec: the tool can hide them
-        self.d_demo_btn.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(px(6), 0))
-        Tip(self.d_demo_btn, "Hides the author's demo designs from this tool's lists, or shows them again. Portals that use one still show it in game.")
         grid.columnconfigure(0, weight=1)
         grid.columnconfigure(1, weight=1)
 
@@ -1591,9 +1590,16 @@ class App:
         host.pack(fill="both", expand=True)
         self.profile_list = Scrolled(host, T["crt"])
         self.profile_list.pack(fill="both", expand=True)
-        b = Btn(left, "SAVE PROFILE", self.save_as_profile)
-        b.pack(fill="x", pady=(px(8), 0))
+        btns = tk.Frame(left, bg=T["chassis"])
+        btns.pack(fill="x", pady=(px(8), 0))
+        b = Btn(btns, "SAVE PROFILE", self.save_as_profile)
+        b.grid(row=0, column=0, sticky="ew")
         Tip(b, "Save the current assignments as a profile. Carries assignments and designs chosen for each slot")
+        self.pr_backup = Btn(btns, "BACKUP", self.backup_config)          # CRD-060, LuciDin 6 Dec: right of SAVE PROFILE
+        self.pr_backup.grid(row=0, column=1, sticky="ew", padx=(px(6), 0))
+        Tip(self.pr_backup, "Back up your current slot assignments (config.lua) to Backups.")
+        btns.columnconfigure(0, weight=1)
+        btns.columnconfigure(1, weight=1)
 
         right = tk.Frame(main, bg=T["panel"], padx=px(14), pady=px(10), highlightthickness=1, highlightbackground=T["line"])
         right.pack(side="left", fill="both", expand=True, padx=(px(12), 0))
@@ -1677,7 +1683,75 @@ class App:
                 for w in widgets:
                     w.bind("<Button-1>", lambda e, k=x.path: self.pick_profile(k))
                     self.profile_list.bind_wheel(w)
+                if x.kind != "quick":                       # CRD-060: an X on hover deletes a custom profile or a backup
+                    self.profile_x(r, widgets, x, hot)
         self.draw_profile_preview(sel)
+
+    def profile_x(self, row, widgets, x, hot):
+        """The X that a custom profile's or backup's row shows while the pointer is over it (LuciDin, 6 Dec)."""
+        bg = T["accent"] if hot else T["crt"]
+        fg = T["on_accent"] if hot else T["bad"]
+        kill = tk.Label(row, text="x", bg=bg, fg=fg, font=font(9, True), cursor="hand2", padx=px(5), pady=0,      # a lowercase x in a box
+                        highlightthickness=1, highlightbackground=fg, highlightcolor=fg)
+        kill.bind("<Button-1>", lambda e, p=x: self.delete_profile(p))
+        Tip(kill, "Delete (to the Recycle Bin)")
+        row.x_label = kill
+
+        def show(_e=None):
+            kill.place(relx=1.0, rely=0.5, anchor="e")
+            kill.lift()
+
+        def hide(_e=None):
+            def check():
+                try:
+                    px_, py_ = row.winfo_pointerxy()
+                    under = row.winfo_containing(px_, py_)
+                except (tk.TclError, KeyError):
+                    under = None
+                if under is None or not (str(under) == str(row) or str(under).startswith(str(row) + ".")):
+                    kill.place_forget()
+            row.after(30, check)
+
+        for w in widgets + [kill]:
+            w.bind("<Enter>", show, add="+")
+            w.bind("<Leave>", hide, add="+")
+        self.profile_list.bind_wheel(kill)
+
+    def delete_profile(self, x):
+        """The row's X: a custom profile or a backup goes to the Windows Recycle Bin, after a question (CRD-060). config.lua is never
+        touched (a loaded profile is a copy)."""
+        why = pf.deletable(x, self.path)
+        if why:
+            self.status.configure(fg=T["status_bad"], text=f"Can't delete {x.title}: {why}")
+            return
+        what = "backup" if x.kind == "backup" else "profile"
+        if not ask(self.root, f"Delete {what}", f"Delete the {what} {x.title}? It goes to the Windows Recycle Bin, so you can still get it "
+                                                "back from there.", [("DELETE", 1), ("CANCEL", 0)]):
+            return
+        try:
+            pf.delete_profile(x, self.path, PROFILE_TRASH)
+        except OSError as err:
+            self.status.configure(fg=T["status_bad"], text=f"Could not delete {x.title}: {err}")
+            return
+        if self.profile_sel == x.path:
+            self.profile_sel = None
+        self.refresh_profiles()
+        self.status.configure(fg=T["status_good"], text=f"Moved the {what} {x.title} to the Recycle Bin.")
+
+    def backup_config(self):
+        """BACKUP (CRD-060): config.lua as it is on disk, byte for byte, to Scripts\\Backups\\config-backup-<date>-<time>.lua."""
+        if not os.path.isfile(self.path) or os.path.basename(self.path).lower() == pf.EXAMPLE_NAME:
+            self.status.configure(fg=T["status_bad"], text="There is no config.lua to back up yet: save your changes first.")
+            return
+        try:
+            saved = pf.make_backup(self.path)
+        except OSError as err:
+            self.status.configure(fg=T["status_bad"], text=f"Could not back up config.lua: {err}")
+            return
+        self.profile_sel = saved
+        self.refresh_profiles()
+        extra = " Your unsaved changes here are not in it." if self.is_dirty() else ""
+        self.status.configure(fg=T["status_good"], text=f"Backed up config.lua to Backups\\{os.path.basename(saved)}.{extra}")
 
     def pick_profile(self, path):
         self.profile_sel = path
@@ -1702,7 +1776,7 @@ class App:
         if x is None:
             return ""
         if x.kind == "quick":
-            return f"QUICK PRESET // {pf.PRESET_BY}"
+            return f"QUICK PRESET // {x.author or pf.PRESET_BY}"
         if x.kind == "profile":
             who = pf.byline(x.author, x.role, x.rank)
             return f"{x.title} // {who}" if who else x.title
@@ -1760,22 +1834,12 @@ class App:
         if why or not self.pr_load.enabled:
             return
         self.commit_focus()
-        if self.is_dirty() and not ask(self.root, "Load profile", f"Drop your unsaved changes here and load {x.title}?",
-                                       [("LOAD ANYWAYS", 1), ("CANCEL", 0)]):
+        # one question, LOAD / CANCEL (CRD-060, LuciDin 6 Dec); backups are the BACKUP button's now
+        q = f"Overwrite your current profile with {x.title}?" + ("\n\nYour unsaved changes here will be lost." if self.is_dirty() else "")
+        if not ask(self.root, "Load profile", q, [("LOAD", 1), ("CANCEL", 0)]):
             return
-        need = pf.needs_backup(self.path)
-        if need:
-            choice = ask(self.root, "Back up first?", f"Your {need}. Back it up before {x.title} replaces it?\n\n"
-                                                      "The backup goes to Scripts\\Backups\\ and is listed under BACKUPS here, so you can load it back.",
-                         [("BACK UP AND LOAD", "backup"), ("LOAD WITHOUT BACKUP", "plain"), ("CANCEL", None)])
-            if choice is None:
-                return
-        else:
-            if not ask(self.root, "Load profile", f"Write {x.title} into config.lua?", [("LOAD", 1), ("CANCEL", 0)]):
-                return
-            choice = "plain"
         try:
-            saved = pf.load_profile(x, self.path, backup=choice == "backup")
+            saved = pf.load_profile(x, self.path)
         except (OSError, LuaError) as err:
             self.status.configure(fg=T["status_bad"], text=f"Could not load {x.title}: {err}")
             return
@@ -1990,8 +2054,12 @@ class App:
         self.pad.set_bad(bad)
 
     def listed_demo(self):
-        """The demo designs the lists show: all, or none while the DEMO DESIGNS switch hides them."""
-        return [] if self.demo_hidden else list(self.demo)
+        """The demo designs the lists show (CRD-060): all for a config.lua made from P3, else only those a portal uses (never hide a look
+        a slot has)."""
+        if self.demo_p3:
+            return list(self.demo)
+        used = {p.design for p in self.cfg.portals.values() if p.design}
+        return [n for n in self.demo if n in used]
 
     def any_design(self, name):
         """A saved design of the player's own, else one of the author's demo designs (CRD-053), else None."""
@@ -2269,10 +2337,8 @@ class App:
 
     def refresh_designer(self):
         names = self.designs.names()
-        if self.design_sel in self.demo and self.demo_hidden:          # a demo design was shown, now hidden: pick another
-            self.design_sel = names[0] if names else None
-        self.d_demo_btn.configure(text="DEMO DESIGNS: HIDDEN" if self.demo_hidden else "DEMO DESIGNS: SHOWN")
-        self.d_demo_btn.set_enabled(bool(self.demo))
+        if self.design_sel in self.demo and self.design_sel not in self.listed_demo():     # a demo design no longer listed: pick another
+            self.design_sel = names[0] if names else (self.listed_demo() or [None])[0]
         self.tab_btns["designer"].configure(text=f"PORTAL DESIGNER  {len(names)}" if names else "PORTAL DESIGNER")
         self.d_problem.pack_forget()
         if self.designs_problem:
@@ -2375,7 +2441,7 @@ class App:
         self.d_mhe.set_enabled(on and d.mhe_height is not None)
         notes = []
         if d.demo:
-            notes.append("Demo design: it comes with Portal Hub (Presets\\demo-designs.lua) and can't be changed here. DUPE makes your own "
+            notes.append("Demo design: it comes with Portal Hub (Presets\\demo-designs.lua) and can't be changed here. DUPLICATE makes your own "
                          "copy to change.")
         if d.raw:
             notes.append("ERR - The P.H.C.T. is unable to parse the data on this design. Manual editing required in designs.lua!")
@@ -2401,22 +2467,6 @@ class App:
         else:
             self.d_info.place_forget()
         self.guard = False
-
-    def d_toggle_demo(self):
-        """The DEMO DESIGNS switch: hide the demo designs from the lists, or show them again (remembered in DEMO_HIDDEN_FILE)."""
-        if not self.demo:
-            return
-        self.demo_hidden = not self.demo_hidden
-        try:
-            if self.demo_hidden:
-                os.makedirs(os.path.dirname(DEMO_HIDDEN_FILE), exist_ok=True)
-                with open(DEMO_HIDDEN_FILE, "w", encoding="utf-8") as f:
-                    f.write("The Portal Hub config tool hides the demo designs while this file is here.\n")
-            elif os.path.isfile(DEMO_HIDDEN_FILE):
-                os.remove(DEMO_HIDDEN_FILE)
-        except OSError:
-            pass                                            # not remembered; the switch still works until the tool closes
-        self.refresh_designer()
 
     def d_pick(self, name):
         self.commit_focus()

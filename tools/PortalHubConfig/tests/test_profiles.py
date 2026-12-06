@@ -1,6 +1,7 @@
 """The PROFILES tab (CRD-053, LuciDin 28 Nov): the Quick Presets, the player's profiles and the backups; loading writes config.lua
-(never config.example.lua) after the backup offer when config.lua holds a setup of its own; SAVE AS PROFILE; Preset 4 needs the
-World A-D paks (a real check). The logic in profiles.py first, then the real editor driven with its window hidden.
+(never config.example.lua) after one LOAD / CANCEL question (CRD-060; the backup offer until 1.11); the BACKUP button; the hover X that
+sends a custom profile or a backup to the Recycle Bin (never a Quick Preset); SAVE AS PROFILE; Preset 4 needs the World A-D paks (a
+real check); each Quick Preset's author line. The logic in profiles.py first, then the real editor driven with its window hidden.
 Run:  python tools\\PortalHubConfig\\tests\\test_profiles.py
 """
 import datetime
@@ -17,6 +18,10 @@ import profiles as pf  # noqa: E402
 from luaconfig import HubConfig  # noqa: E402
 
 REPO = os.path.normpath(os.path.join(HERE, "..", "..", ".."))
+PRESET_AUTHORS = ["J.C. Cordona, Chairman & CEO of Cordona Corporations",          # P1; P2-P4 LuciDin's names, 6 Dec (CRD-060)
+                  "Cpt. Jules Barnes, Cordona Corp. Security Force",
+                  "Dr. Lucille Dinsley, Human Testing Program Supervisor",
+                  "Lyle Traverson, Portal Exploration Team Specialist"]
 EXAMPLE = os.path.join(REPO, "mod", "PortalHub", "Scripts", "config.example.lua")
 PRESETS = os.path.join(REPO, "tools", "PortalHubConfig", "presets")
 checks = fails = 0
@@ -55,11 +60,9 @@ check(all(x.kind == "quick" and os.path.isfile(x.path) for x in q), "every Quick
 check(q[3].needs == pf.WORLD_PAKS and len(pf.WORLD_PAKS) == 12 and not any(x.needs for x in q[:3]), "only Preset 4 needs the World A-D paks")
 check(q[0].about.startswith("A full suite of carefully curated Anteverses") and "To use it" not in q[0].about, "a preset's description comes from its header")
 check("four brand new Anteverses" in q[3].about and "\n\n" in q[3].about, "Preset 4's description names its new worlds and keeps its blank line")
-for x in q:
-    cfg = HubConfig(path=None, text=rb(x.path).decode("utf-8"))
-    check(not pf.is_blank(cfg), x.title + ": a preset is not blank")
+check([x.author for x in q] == PRESET_AUTHORS, "each Quick Preset has its maker (P2-P4 their own, CRD-060)")
 
-# ------------------------------------------------------------------ blank, backup offer, names
+# ------------------------------------------------------------------ backups, delete, names
 with tempfile.TemporaryDirectory() as d:
     cl = game(d)
     check(pf.paks_dir(cl) == os.path.join(d, "AbioticFactor", "Content", "Paks", "~mods"), "the ~mods folder is found from config.lua's folder")
@@ -83,28 +86,56 @@ with tempfile.TemporaryDirectory() as d:
         open(os.path.join(pf.paks_dir(cl2), "worldb_p.ucas"), "wb").close()
         check(pf.missing_paks(q[3], cl2) == [], "the files may be split between ~mods and a subfolder, in any case")
 
-    check(pf.needs_backup(cl) == "", "no config.lua yet: nothing to back up")
-    check(pf.is_blank(HubConfig(cl)), "the shipped example (no config.lua yet) is blank")
-    shutil.copy(EXAMPLE, cl)
-    check(pf.needs_backup(cl) == "", "a config.lua that is just the blank example: no backup offered")
     open(cl, "wb").write(ONE.encode())
-    check(pf.needs_backup(cl) != "", "a config.lua with a portal of its own: the backup is offered")
-    for change in ('humMode = "manual"', 'mhe = { train_start = false }', 'worlds = { w = { loaderAsset = "/Game/X" } }'):
-        open(cl, "w", encoding="utf-8").write("return {\n    %s,\n}\n" % change)
-        check(pf.needs_backup(cl) != "", "differs from the blank default (%s): the backup is offered" % change.split(" ")[0])
-    open(cl, "w", encoding="utf-8").write("return { portals = { \n")
-    check("can't be read" in pf.needs_backup(cl), "an unreadable config.lua is offered a backup too (it is kept as it is)")
-    open(cl, "wb").write(ONE.encode())
+    b0 = pf.backup_path(cl, now=NOW)
+    check(os.path.basename(b0) == "config-backup-2026-11-28-1436.lua" and os.path.dirname(b0) == os.path.join(os.path.dirname(cl), "Backups"),
+          "the BACKUP button's name and folder: Scripts\\Backups\\config-backup-<date>-<time>.lua (CRD-060)")
 
     b1 = pf.backup_path(cl, "Preset 1 - Demo", NOW)
     check(os.path.basename(b1) == "config-before-preset-1-demo-2026-11-28-1436.lua" and os.path.dirname(b1) == os.path.join(os.path.dirname(cl), "Backups"),
           "the backup's name and folder: Scripts\\Backups\\config-before-<profile>-<date>-<time>.lua (LuciDin)")
     made = pf.make_backup(cl, "Preset 1 - Demo", NOW)
     check(made == b1 and rb(made) == rb(cl), "the backup is config.lua byte for byte")
-    check(pf.needs_backup(cl) == "", "once backed up byte for byte, no second backup is offered")
     made2 = pf.make_backup(cl, "Preset 1 - Demo", NOW)
     check(made2.endswith("-1436-2.lua") and rb(made) == rb(made2), "a second backup in the same minute gets -2: never overwritten")
     check([x.kind for x in pf.backups(cl)] == ["backup", "backup"], "the backups are listed")
+
+    # what may be deleted (CRD-060): a custom profile or a backup in its own folder, never a Quick Preset or another file
+    bk = pf.backups(cl)[0]
+    check(pf.deletable(bk, cl) == "", "a backup may be deleted")
+    check("Quick Presets" in pf.deletable(q[0], cl) and pf.deletable(None, cl) != "", "a Quick Preset may never be deleted")
+    check(pf.deletable(pf.Profile("profile", "config", cl), cl) != "", "config.lua itself, posing as a profile: refused (not in Profiles)")
+    check(pf.deletable(pf.Profile("backup", "x", os.path.join(os.path.dirname(cl), "Backups", "gone.lua")), cl) != "", "a file that is gone: refused")
+    # nothing outside Scripts\Profiles and Scripts\Backups, whatever path a row claims (DISP-10's check)
+    sd = os.path.dirname(cl)
+    os.makedirs(os.path.join(sd, "Profiles", "deeper"), exist_ok=True)
+    for f in ("designs.lua", os.path.join("Profiles", "notes.txt"), os.path.join("Profiles", "deeper", "x.lua")):
+        open(os.path.join(sd, f), "wb").write(b"-- x\n")
+    outside = [("profile", cl), ("backup", cl),                                          # config.lua
+               ("profile", os.path.join(sd, "designs.lua")),                             # Scripts itself
+               ("profile", os.path.join(sd, "Profiles", "..", "config.lua")),            # climbing out of Profiles
+               ("backup", os.path.join(sd, "Backups", "..", "designs.lua")),             # climbing out of Backups
+               ("profile", os.path.join(sd, "Profiles", "notes.txt")),                   # not a .lua
+               ("profile", os.path.join(sd, "Profiles", "deeper", "x.lua")),             # a folder inside Profiles
+               ("profile", bk.path),                                                     # a backup posing as a profile
+               ("backup", q[1].path), ("quick", q[1].path)]                              # a Quick Preset's file
+    for kind, path in outside:
+        p = pf.Profile(kind, "x", path)
+        check(pf.deletable(p, cl) != "", "refused: %s %s" % (kind, os.path.relpath(path, d)))
+        hit = []
+        try:
+            pf.delete_profile(p, cl, trash=hit.append)
+        except OSError:
+            pass
+        check(hit == [] and os.path.exists(path), "the trash is never called for it, the file stays: %s" % os.path.relpath(path, d))
+    try:
+        pf.delete_profile(q[0], cl, trash=lambda p: None)
+        check(False, "delete_profile refuses a Quick Preset")
+    except OSError:
+        check(os.path.isfile(q[0].path), "delete_profile refuses a Quick Preset")
+    got = []
+    pf.delete_profile(bk, cl, trash=got.append)
+    check(got == [bk.path], "delete_profile hands a backup to the trash function")
 
     for bad in ("", " ", "a/b", "..", "x" * 41, "CON", "nul.lua", "trailing.", "-dash"):
         check(pf.name_problem(bad) != "", "a bad profile name is refused: %r" % bad)
@@ -319,32 +350,47 @@ with tempfile.TemporaryDirectory() as d:
     app.refresh_profiles()
     check(app.pr_load.enabled, "with the paks in ~mods, Preset 4 can be loaded")
 
-    # load Preset 2 over a setup of his own: the backup is offered; BACK UP AND LOAD
+    # load Preset 2 over a setup of his own: one question, LOAD / CANCEL, no backup made (CRD-060, LuciDin 6 Dec)
     app.pick_profile(q[1].path)
-    answers[:] = ["backup"]
+    answers[:] = [1]
     app.load_selected_profile()
-    check(asked and asked[-1][0] == "Back up first?" and asked[-1][2] == ["BACK UP AND LOAD", "LOAD WITHOUT BACKUP", "CANCEL"],
-          "a config.lua with a setup of its own: the backup question, three answers")
+    check(asked and asked[-1][0] == "Load profile" and asked[-1][1] == "Overwrite your current profile with P2 - Plot-Centric?"
+          and asked[-1][2] == ["LOAD", "CANCEL"], "LOAD asks 'Overwrite your current profile with <name>?', LOAD / CANCEL")
+    check(not any(a[0] == "Back up first?" for a in asked), "the old back-up-first question is gone")
     check(rb(cl) == rb(q[1].path), "config.lua now holds Preset 2")
-    bks = pf.backups(cl)
-    check(len(bks) == 1 and rb(bks[0].path) == ONE.encode(), "the old config.lua is in Scripts\\Backups")
+    check(pf.backups(cl) == [], "loading makes no backup by itself")
     check(app.cfg.text == rb(q[1].path).decode("utf-8") and not app.is_dirty(), "the editor shows the loaded preset, nothing unsaved")
-    check("Loaded P2 - Plot-Centric into config.lua" in app.status.cget("text") and "Backups\\" in app.status.cget("text"), "the status line says so")
+    check("Loaded P2 - Plot-Centric into config.lua" in app.status.cget("text") and "backup" not in app.status.cget("text"), "the status line says so")
     check(not os.path.exists(os.path.join(os.path.dirname(cl), "designs.lua")), "loading wrote no designs.lua")
 
     # CANCEL leaves everything alone
     app.pick_profile(q[0].path)
-    answers[:] = [None]
+    answers[:] = [0]
     app.load_selected_profile()
-    check(rb(cl) == rb(q[1].path) and len(pf.backups(cl)) == 1, "CANCEL: config.lua and the backups unchanged")
+    check(rb(cl) == rb(q[1].path) and pf.backups(cl) == [], "CANCEL: config.lua unchanged, no backup")
 
-    # the backup is listed and loads back; the loaded preset is already a byte-for-byte copy of a Quick Preset? no: it is not a backup
-    app.refresh_profiles()
-    check(len(app.all_profiles()[2][1]) == 1, "the backup is listed under BACKUPS")
-    app.pick_profile(pf.backups(cl)[0].path)
-    answers[:] = ["plain"]
+    # BACKUP (right of SAVE PROFILE): config.lua byte for byte to Backups\config-backup-<date>-<time>.lua, listed and selected
+    check(app.pr_backup.cget("text") == "BACKUP" and app.pr_backup.grid_info()["column"] == 1, "a BACKUP button right of SAVE PROFILE")
+    app.backup_config()
+    bks = pf.backups(cl)
+    check(len(bks) == 1 and rb(bks[0].path) == rb(q[1].path) and os.path.basename(bks[0].path).startswith("config-backup-"),
+          "BACKUP copies config.lua to Backups\\config-backup-<date>-<time>.lua")
+    check(app.selected_profile().path == bks[0].path and len(app.all_profiles()[2][1]) == 1, "the backup is listed under BACKUPS and selected")
+    check("Backed up config.lua to Backups\\config-backup-" in app.status.cget("text"), "the status line names it")
+    check(app.pr_kind.cget("text").startswith("BACKUP // 20"), "its preview line has the date")
+    app.backup_config()
+    check(len(pf.backups(cl)) == 2, "a second BACKUP in the same minute never overwrites the first")
+    os.remove(pf.backups(cl)[0].path)
+    # the old config.lua comes back by loading a backup of it
+    open(cl, "wb").write(ONE.encode())
+    app.do_reload()
+    app.backup_config()
+    app.pick_profile(next(b.path for b in pf.backups(cl) if rb(b.path) == ONE.encode()))
+    open(cl, "wb").write(rb(q[1].path))
+    app.do_reload()
+    answers[:] = [1]
     app.load_selected_profile()
-    check(rb(cl) == ONE.encode(), "LOAD WITHOUT BACKUP: the backup is back in config.lua")
+    check(rb(cl) == ONE.encode(), "loading the backup puts it back in config.lua")
 
     # unsaved edits: asked first
     app.cfg.hum_mode = "manual"
@@ -379,7 +425,40 @@ with tempfile.TemporaryDirectory() as d:
     check(app.pr_kind.cget("text") == "My room // Lt. Smith, Defense Analyst", "the preview shows who saved it")
     check(rb(mine).startswith(b"-- Personnel Name: Smith"), "the author is in the saved file")
     app.pick_profile(q[0].path)
-    check(app.pr_kind.cget("text") == "QUICK PRESET // J.C. Cordona, Chairman & CEO of Cordona Corporations", "a Quick Preset's author line")
+    check(app.pr_kind.cget("text") == "QUICK PRESET // J.C. Cordona, Chairman & CEO of Cordona Corporations", "P1's author line")
+    for n in (1, 2, 3):                                 # P2-P4 have their own (CRD-060, LuciDin 6 Dec)
+        app.pick_profile(q[n].path)
+        check(app.pr_kind.cget("text") == "QUICK PRESET // " + PRESET_AUTHORS[n], "P%d's author line is its own" % (n + 1))
+
+    # delete (CRD-060): the X a custom profile's or backup's row shows on hover; the file goes to the Recycle Bin after a question
+    trashed = []
+    gui.PROFILE_TRASH = lambda path: (trashed.append(path), os.remove(path))     # never the real Recycle Bin in a test
+    app.refresh_profiles()
+    rows = [w for w in app.profile_list.inner.winfo_children() if isinstance(w, tk.Frame)]
+    with_x = [w for w in rows if hasattr(w, "x_label")]
+    check(len(rows) == 4 + 1 + len(pf.backups(cl)) and len(with_x) == 1 + len(pf.backups(cl)),
+          "every custom profile and backup row has an X, no Quick Preset row has one")
+    check(with_x[0].x_label.cget("text") == "x" and int(with_x[0].x_label.cget("highlightthickness")) == 1 and not with_x[0].x_label.winfo_ismapped(), "the X is hidden until hovered")
+    before = rb(cl)
+    answers[:] = [0]
+    app.delete_profile(pf.saved_profiles(cl)[0])
+    check(asked[-1][0] == "Delete profile" and asked[-1][2] == ["DELETE", "CANCEL"] and "Recycle Bin" in asked[-1][1]
+          and os.path.isfile(mine) and not trashed, "the X asks first (DELETE / CANCEL); CANCEL keeps the file")
+    app.pick_profile(mine)
+    answers[:] = [1]
+    app.delete_profile(pf.saved_profiles(cl)[0])
+    check(trashed == [mine] and not os.path.exists(mine) and pf.saved_profiles(cl) == [], "DELETE sends the profile's file to the Recycle Bin")
+    check(rb(cl) == before, "deleting a profile never touches config.lua")
+    check(app.selected_profile().title == "P1 - Grab-Bag", "the deleted profile was selected: the selection goes back to the first")
+    check("Moved the profile My room to the Recycle Bin." in app.status.cget("text"), "the status line says where it went")
+    bk = pf.backups(cl)[0]
+    answers[:] = [1]
+    app.delete_profile(bk)
+    check(trashed[-1] == bk.path and asked[-1][0] == "Delete backup", "a backup can be deleted too")
+    n = len(asked)
+    app.delete_profile(q[2])
+    check(len(asked) == n and os.path.isfile(q[2].path) and "can't be deleted" in app.status.cget("text"), "a Quick Preset can never be deleted")
+    gui.PROFILE_TRASH = None
     root.destroy()
 
 # no config.lua yet (a fresh install, maybe with a preset as config.example.lua): loading asks only to confirm
@@ -393,7 +472,7 @@ with tempfile.TemporaryDirectory() as d:
     app.pick_profile(q[2].path)
     answers[:] = [1]
     app.load_selected_profile()
-    check(asked and asked[-1][0] == "Load profile" and "Back up" not in asked[-1][1], "no config.lua yet: just a confirm, no backup question")
+    check(asked and asked[-1][0] == "Load profile" and asked[-1][2] == ["LOAD", "CANCEL"], "no config.lua yet: the same LOAD / CANCEL question")
     check(rb(cl) == rb(q[2].path) and not pf.backups(cl), "config.lua created from Preset 3, no backup made")
     root.destroy()
 

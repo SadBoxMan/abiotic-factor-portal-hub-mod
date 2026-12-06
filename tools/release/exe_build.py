@@ -32,7 +32,7 @@ import zipfile
 import tk_prune      # tools/release/tk_prune.py (CRD-053)
 
 NAME = "PortalHubConfig"
-PHCT_VERSION = (1, 11, 0, 0)                # LuciDin, 5 Dec: the compliant exe was P.H.C.T. 1.1; the trimmed one is 1.11
+PHCT_VERSION = (1, 13, 0, 0)                # LuciDin, 6 Dec: the hotfix before the mod goes public is 1.13 (CRD-060; 1.11 trimmed, 5 Dec)
 VERSION_STRINGS = {                         # LuciDin's wording, 5 Dec (his list, items 1-10)
     "FileDescription": "Abiotic Factor P.H.C.T.",
     "ProductName": "Portal Hub Config Tool",
