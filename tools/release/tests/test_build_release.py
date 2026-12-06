@@ -424,10 +424,10 @@ try:
         mc_text = open(mc_path, encoding="utf-8").read()
         root = ET.fromstring(mc_text)
         steps = {s.get("name"): s for s in root.iter("installStep")}
-        check(list(steps) == br.FOMOD_STEPS and br.FOMOD_STEPS[:4] == ["Main Hub Mod", "AI Use Disclaimer", "UE4SS", "UE4SS is needed"]
-              and br.FOMOD_STEPS[4] == "Portal Hub Config Tool"
+        check(list(steps) == br.FOMOD_STEPS and br.FOMOD_STEPS[:5] == ["Main Hub Mod", "Scrolling Text", "AI Use Disclaimer", "UE4SS", "UE4SS is needed"]
+              and br.FOMOD_STEPS[5] == "Portal Hub Config Tool"
               and br.FOMOD_STEPS[-4:] == ["Thank you", "Final Word Part 1/3", "Final Word Part 2/3", "Final Word Part 3/3"],
-              "his order (5-6 Dec): the hub first, then AI use, UE4SS, the config tool, the preset question, the demo, the presets, thank you, then his three Final Word pages")
+              "his order (5-6 Dec): the hub first, then Scrolling Text (6 Dec), AI use, UE4SS, the config tool, the preset question, the demo, the presets, thank you, then his three Final Word pages")
         pics = {pl.get("name"): (pl.find("image").get("path") if pl.find("image") is not None else None) for pl in root.iter("plugin")}
         want = {"Portal Hub (required)": "fomod\\images\\welcome.jpg", "No, I'll set portals up by hand": "fomod\\images\\hub-entrance.jpg",
                 "I know what I'm doing": "fomod\\images\\hub-entrance.jpg", "Nope": None, "Yeah": None}
@@ -446,7 +446,13 @@ try:
               "No on 'Install a preset?' skips the demo question and the presets page; Yes goes on to them (LuciDin, 28 Nov)")
         check(br.FOMOD_STEPS.index("Install a preset?") == br.FOMOD_STEPS.index("[REDACTED]") - 1 == br.FOMOD_STEPS.index("Presets") - 2,
               "'Install a preset?' comes right before the demo question and the presets page")
-        for always in ("AI Use Disclaimer", "Main Hub Mod", "UE4SS", "Portal Hub Config Tool", "Install a preset?", "Thank you",
+        scroll = steps["Scrolling Text"].find("optionalFileGroups/group")
+        check(scroll.get("name") == "Text that scrolls" and scroll.get("type") == "SelectAll"
+              and [pl.get("name") for pl in scroll.iter("plugin")] == ["We scrollin'?"]
+              and scroll.find("plugins/plugin/image").get("path") == "fomod\\images\\scroll.png"
+              and scroll.findtext("plugins/plugin/description").startswith("Be sure to use your mouse's scroll wheel (if available)"),
+              "his Scrolling Text page (6 Dec): title, group, choice, picture and text")
+        for always in ("AI Use Disclaimer", "Main Hub Mod", "Scrolling Text", "UE4SS", "Portal Hub Config Tool", "Install a preset?", "Thank you",
                        "Final Word Part 1/3", "Final Word Part 2/3", "Final Word Part 3/3"):
             check(visible_on(always) is None, "always shown: " + always)
         ask = steps["Install a preset?"].find("optionalFileGroups/group")

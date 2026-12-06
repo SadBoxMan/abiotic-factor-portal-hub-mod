@@ -22,7 +22,7 @@ Names (LuciDin, 26 Nov): zip_names(); "V1" is version_tag(VERSION), the config t
 Format: his hand-made main zip's (write_zip).
   (a) P.H.A.T. - Portal Hub Assignment Tool V1.zip, the package, with Vortex's installer questionnaire (FOMOD, CRD-053):
         fomod\info.xml, fomod\ModuleConfig.xml   from tools\release\fomod\, with @VERSION@, @VERSION_TAG@, @AI_COMMITS@ and
-                                @ALL_COMMITS@ filled in here. The pages, in LuciDin's order: the hub (required), AI use, UE4SS (asked; a
+                                @ALL_COMMITS@ filled in here. The pages, in LuciDin's order: the hub (required), scrolling text, AI use, UE4SS (asked; a
                                 warning page on no), the config tool (asked; a warning page on no, the Vortex Tools steps on yes),
                                 "Install a preset?" (No skips the rest; Yes: the Custom World Demo (asked), the presets (P4
                                 greyed out unless the demo was said to be installed; a warning page for it)), thank you. Vortex cannot
@@ -463,7 +463,7 @@ def fill_fomod(text, version, ai_commits, all_commits, abouts=None, tag=None):
 
 
 # The installer's pages, in LuciDin's order (28 Nov): a page added, renamed or moved must be changed here too, on purpose.
-FOMOD_STEPS = ["Main Hub Mod", "AI Use Disclaimer", "UE4SS", "UE4SS is needed", "Portal Hub Config Tool", "Without the config tool",
+FOMOD_STEPS = ["Main Hub Mod", "Scrolling Text", "AI Use Disclaimer", "UE4SS", "UE4SS is needed", "Portal Hub Config Tool", "Without the config tool",
                "The config tool in Vortex", "Install a preset?", "[REDACTED]", "Presets", "Custom worlds are a preview", "Thank you",
                "Final Word Part 1/3", "Final Word Part 2/3", "Final Word Part 3/3"]
 PLUGIN_TYPES = {"Required", "Optional", "Recommended", "NotUsable", "CouldBeUsable"}

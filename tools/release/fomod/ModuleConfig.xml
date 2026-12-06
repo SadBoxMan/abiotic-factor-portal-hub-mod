@@ -44,6 +44,21 @@ Note: Time taken to answer each question may or may not impact your final score.
             </optionalFileGroups>
         </installStep>
 
+        <installStep name="Scrolling Text">
+            <optionalFileGroups order="Explicit">
+                <group name="Text that scrolls" type="SelectAll">
+                    <plugins order="Explicit">
+                        <plugin name="We scrollin'?">
+                            <description>Be sure to use your mouse's scroll wheel (if available) to read all text on the following screens! Failure to read all text could result in loss of GATE Cascade Personnel/Equipment, which you as the Portal Hub Operator will be held liable!</description>
+                            <image path="fomod\images\scroll.png"/>
+                            <conditionFlags><flag name="scrolling">seen</flag></conditionFlags>
+                            <typeDescriptor><type name="Required"/></typeDescriptor>
+                        </plugin>
+                    </plugins>
+                </group>
+            </optionalFileGroups>
+        </installStep>
+
         <installStep name="AI Use Disclaimer">
             <optionalFileGroups order="Explicit">
                 <group name="Please read" type="SelectAll">
