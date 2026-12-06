@@ -430,7 +430,7 @@ try:
               "his order (5-6 Dec): the hub first, then AI use, UE4SS, the config tool, the preset question, the demo, the presets, thank you, then his three Final Word pages")
         pics = {pl.get("name"): (pl.find("image").get("path") if pl.find("image") is not None else None) for pl in root.iter("plugin")}
         want = {"Portal Hub (required)": "fomod\\images\\welcome.jpg", "No, I'll set portals up by hand": "fomod\\images\\hub-entrance.jpg",
-                "You will edit config.lua by hand": "fomod\\images\\hub-entrance.jpg", "Nope": None, "Yeah": None}
+                "I know what I'm doing": "fomod\\images\\hub-entrance.jpg", "Nope": None, "Yeah": None}
         check(all(pics.get(k) == v for k, v in want.items()) and root.find("moduleImage") is None,
               "his pictures (5 Dec): welcome on the hub, the wide hub shot on 'by hand' and its warning, none on the Demo answers (no main image to fall back to)")
 
@@ -512,8 +512,10 @@ try:
               and "EVERYONE will need the hub installed" in finals[1].findtext("plugins/plugin/description")
               and "Please don't go reuploading it!" in finals[2].findtext("plugins/plugin/description"),
               "his three Final Word pages: one 'Acknowledged' choice each, the thank-you picture, his text")
-        check(plugins["You will edit config.lua by hand"].findtext("description").startswith("NOTICE\n[x] I know what I'm doing"),
-              "the no-tool warning says it in his words (6 Dec)")
+        notice = steps["Without the config tool"].find("optionalFileGroups/group")
+        check(notice.get("name") == "NOTICE" and [pl.get("name") for pl in notice.iter("plugin")] == ["I know what I'm doing"]
+              and plugins["I know what I'm doing"].findtext("description").startswith("Here is how you can edit the Portal Hub Assignments by hand:"),
+              "the no-tool page: NOTICE as its title, 'I know what I'm doing' as the choice, then his steps (6 Dec)")
         check("https://www.nexusmods.com/abioticfactor/mods/35" in plugins["Install UE4SS before you play"].findtext("description"),
               "the UE4SS warning links UE4SS's page")
         check(root.findtext("moduleName") == "P.H.A.T. - Portal Hub Assignment Tool " + br.package_tag(br.PACKAGE_VERSION), "the installer's title is the package's name and version")

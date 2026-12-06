@@ -146,13 +146,10 @@ https://www.nexusmods.com/abioticfactor/mods/338
                 <flagDependency flag="phct" value="no"/>
             </visible>
             <optionalFileGroups order="Explicit">
-                <group name="Warning" type="SelectAll">
+                <group name="NOTICE" type="SelectAll">
                     <plugins order="Explicit">
-                        <plugin name="You will edit config.lua by hand">
-                            <description>NOTICE
-[x] I know what I'm doing
-
-Here is how you can edit the Portal Hub Assignments by hand:
+                        <plugin name="I know what I'm doing">
+                            <description>Here is how you can edit the Portal Hub Assignments by hand:
 Navigate to AbioticFactor\Binaries\Win64\ue4ss\Mods\PortalHub\Scripts, copy config.example.lua and name the copy config.lua.
 
 You can open the lua file in any text editor you wish.
